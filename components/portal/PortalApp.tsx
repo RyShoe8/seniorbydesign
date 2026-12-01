@@ -1,4 +1,5 @@
 "use client";
+import { smartsheetHint } from "@/lib/smartsheet/field-hints";
 import {
   PortalShell,
   PortalPortfolio,
@@ -437,7 +438,7 @@ export default function PortalApp({
         <section className="portal-panel">
           <h2>Import a company</h2>
           <p>Upload a JSON object with name and slug fields. You can review and edit them before creating the company.</p>
-          <input type="file" aria-label="Company JSON file" accept=".json,application/json" onChange={async e => {
+          <input title={smartsheetHint()} type="file" aria-label="Company JSON file" accept=".json,application/json" onChange={async e => {
             const file = e.target.files?.[0];
             if (!file) return;
             try {
@@ -461,8 +462,8 @@ export default function PortalApp({
               const fields = Object.fromEntries(new FormData(e.currentTarget));
               run(async () => { await api("organizations", { action: "create", type: "company", ...fields }); setSource(""); router.push("/portal/organizations"); });
             }}>
-              <label>Company name<input name="name" defaultValue={company.name} required /></label>
-              <label>Permanent slug<input name="slug" defaultValue={company.slug} pattern="[a-z0-9]+(-[a-z0-9]+)*" required /></label>
+              <label title={smartsheetHint()}>Company name<input title={smartsheetHint()} name="name" defaultValue={company.name} required /></label>
+              <label title={smartsheetHint()}>Permanent slug<input title={smartsheetHint()} name="slug" defaultValue={company.slug} pattern="[a-z0-9]+(-[a-z0-9]+)*" required /></label>
               <button disabled={busy}>Confirm and create company</button>
             </form>;
           })()}
@@ -673,9 +674,9 @@ export default function PortalApp({
             Review assignments before committing. Existing project approvals and
             earlier revisions are preserved.
           </p>
-          <label>
+          <label title={smartsheetHint()}>
             JSON file
-            <input
+            <input title={smartsheetHint()}
               type="file"
               accept=".json,application/json"
               onChange={async (e) => {
@@ -698,53 +699,53 @@ export default function PortalApp({
             </p>
             {importRows.map((r, i) => (
               <div className="portal-panel" key={i}>
-                <label>
+                <label title={smartsheetHint()}>
                   Project name
-                  <input
+                  <input title={smartsheetHint()}
                     value={r.name}
                     onChange={(e) => correctImport(r, "name", e.target.value)}
                   />
                 </label>
-                <label>
+                <label title={smartsheetHint()}>
                   Company name
-                  <input
+                  <input title={smartsheetHint()}
                     value={r.company}
                     onChange={(e) =>
                       correctImport(r, "company", e.target.value)
                     }
                   />
                 </label>
-                <label>
+                <label title={smartsheetHint()}>
                   Company slug
-                  <input
+                  <input title={smartsheetHint()}
                     value={r.companyId}
                     onChange={(e) =>
                       correctImport(r, "companyId", e.target.value)
                     }
                   />
                 </label>
-                <label>
+                <label title={smartsheetHint()}>
                   Operator name
-                  <input
+                  <input title={smartsheetHint()}
                     value={r.operator}
                     onChange={(e) =>
                       correctImport(r, "operator", e.target.value)
                     }
                   />
                 </label>
-                <label>
+                <label title={smartsheetHint()}>
                   Payment
-                  <select
+                  <select title={smartsheetHint()}
                     value={r.payment}
                     onChange={(e) =>
                       correctImport(r, "payment", e.target.value)
                     }
                   >
-                    <option value={r.payment}>{r.payment}</option>
+                    <option title={smartsheetHint()} value={r.payment}>{r.payment}</option>
                     {["Awaiting Confirmation", "Awaiting Payment", "Paid"]
                       .filter((v) => v !== r.payment)
                       .map((v) => (
-                        <option key={v}>{v}</option>
+                        <option title={smartsheetHint()} key={v}>{v}</option>
                       ))}
                   </select>
                 </label>
@@ -753,7 +754,7 @@ export default function PortalApp({
           </details>
           <details>
             <summary>Review or correct JSON</summary>
-            <textarea
+            <textarea title={smartsheetHint()}
               aria-label="JSON source"
               rows={12}
               value={source}
@@ -915,20 +916,20 @@ export default function PortalApp({
                 });
               }}
             >
-              <label>
+              <label title={smartsheetHint()}>
                 Type
-                <select name="type">
-                  <option value="company">Client company</option>
-                  <option value="operator">Operator</option>
+                <select title={smartsheetHint()} name="type">
+                  <option title={smartsheetHint()} value="company">Client company</option>
+                  <option title={smartsheetHint()} value="operator">Operator</option>
                 </select>
               </label>
-              <label>
+              <label title={smartsheetHint()}>
                 Name
-                <input name="name" required />
+                <input title={smartsheetHint()} name="name" required />
               </label>
-              <label>
+              <label title={smartsheetHint()}>
                 Permanent slug
-                <input
+                <input title={smartsheetHint()}
                   name="slug"
                   required
                   pattern="[a-z0-9]+(-[a-z0-9]+)*"
@@ -960,26 +961,26 @@ export default function PortalApp({
             {manageable.length === 1 ? (
               <input type="hidden" name="organization" value={manageable[0]._id} />
             ) : (
-              <label>
+              <label title={smartsheetHint()}>
                 Organization
-                <select name="organization" required>
+                <select title={smartsheetHint()} name="organization" required>
                   {manageable.map((o) => (
-                    <option key={o._id} value={o._id}>
+                    <option title={smartsheetHint()} key={o._id} value={o._id}>
                       {o.name}
                     </option>
                   ))}
                 </select>
               </label>
             )}
-            <label>
+            <label title={smartsheetHint()}>
               Email
-              <input name="email" type="email" required />
+              <input title={smartsheetHint()} name="email" type="email" required />
             </label>
-            <label>
+            <label title={smartsheetHint()}>
               Access
-              <select name="role">
-                <option value="member">Team member: can view projects and documents</option>
-                <option value="admin">Account administrator: can also approve quotes and invite people</option>
+              <select title={smartsheetHint()} name="role">
+                <option title={smartsheetHint()} value="member">Team member: can view projects and documents</option>
+                <option title={smartsheetHint()} value="admin">Account administrator: can also approve quotes and invite people</option>
               </select>
             </label>
             {staff && (

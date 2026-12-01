@@ -1,4 +1,5 @@
 "use client";
+import { smartsheetHint } from "@/lib/smartsheet/field-hints";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
@@ -79,16 +80,16 @@ export default function AccountSettings() {
           <form onSubmit={(e) => { e.preventDefault(); run("details", { action: "update-profile", ...profile }); }}>
             <h2>Your details</h2>
             {message("details")}
-            <label>Full name<input autoComplete="name" required maxLength={150} value={profile.fullName} onChange={(e) => setProfile({ ...profile, fullName: e.target.value })} /></label>
-            <label>Position<input autoComplete="organization-title" maxLength={150} value={profile.position} onChange={(e) => setProfile({ ...profile, position: e.target.value })} /></label>
-            <label>Phone number (optional)<input type="tel" autoComplete="tel" maxLength={50} value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} /></label>
+            <label title={smartsheetHint()}>Full name<input title={smartsheetHint()} autoComplete="name" required maxLength={150} value={profile.fullName} onChange={(e) => setProfile({ ...profile, fullName: e.target.value })} /></label>
+            <label title={smartsheetHint()}>Position<input title={smartsheetHint()} autoComplete="organization-title" maxLength={150} value={profile.position} onChange={(e) => setProfile({ ...profile, position: e.target.value })} /></label>
+            <label title={smartsheetHint()}>Phone number (optional)<input title={smartsheetHint()} type="tel" autoComplete="tel" maxLength={50} value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} /></label>
             <button disabled={busy === "details"}>{busy === "details" ? "Saving…" : "Save details"}</button>
           </form>
 
           <form onSubmit={(e) => { e.preventDefault(); run("email", { action: "change-email", email: newEmail, currentPassword: emailPassword }, signInAgain); }}>
             <h2>Email address</h2>
             {message("email")}
-            <label>New email<input type="email" autoComplete="email" required value={newEmail} onChange={(e) => setNewEmail(e.target.value)} /></label>
+            <label title={smartsheetHint()}>New email<input title={smartsheetHint()} type="email" autoComplete="email" required value={newEmail} onChange={(e) => setNewEmail(e.target.value)} /></label>
             <label>Current password<PasswordInput autoComplete="current-password" required value={emailPassword} onChange={(e) => setEmailPassword(e.target.value)} /></label>
             <p className="portal-muted">You sign in with this address and project updates are sent to it. You will be asked to sign in again.</p>
             <button disabled={busy === "email"}>{busy === "email" ? "Saving…" : "Change email"}</button>

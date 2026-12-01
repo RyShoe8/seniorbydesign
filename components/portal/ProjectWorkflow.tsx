@@ -1,4 +1,5 @@
 "use client";
+import { smartsheetHint } from "@/lib/smartsheet/field-hints";
 import { useState } from "react";
 import type { DisplayProject } from "./PortalWorkspace";
 import { displayDate, StatusBadge } from "./PortalWorkspace";
@@ -46,15 +47,15 @@ export function ProjectOperations({ project, section, staff, canManage, busy, wo
       void workflow(staff ? "status" : action, { ...data, field: staff ? field : undefined });
     }}>
       {staff ? <>
-        {!payment && <label>Status field<select value={field} onChange={e => setField(e.target.value)}><option value="order">Order status</option><option value="install">Anticipated installation</option></select></label>}
-        <label>{field === "install" ? "Estimated installation date" : "Official status"}
-          {field === "install" ? <input key="install" name="value" type="date" defaultValue={project.install || ""} /> : <select key={field} name="value" defaultValue={payment ? paymentLabel(project) : orderLabel(project)}>{(payment ? Array.from(new Set([paymentLabel(project), ...paymentStages])) : Array.from(new Set([orderLabel(project), ...orderStages]))).map(value => <option key={value}>{value}</option>)}</select>}
+        {!payment && <label title={smartsheetHint(field)}>Status field<select title={smartsheetHint(field)} value={field} onChange={e => setField(e.target.value)}><option title={smartsheetHint()} value="order">Order status</option><option title={smartsheetHint("install")} value="install">Anticipated installation</option></select></label>}
+        <label title={smartsheetHint(field)}>{field === "install" ? "Estimated installation date" : "Official status"}
+          {field === "install" ? <input title={smartsheetHint("install")} key="install" name="value" type="date" defaultValue={project.install || ""} /> : <select title={smartsheetHint(field)} key={field} name="value" defaultValue={payment ? paymentLabel(project) : orderLabel(project)}>{(payment ? Array.from(new Set([paymentLabel(project), ...paymentStages])) : Array.from(new Set([orderLabel(project), ...orderStages]))).map(value => <option title={smartsheetHint(field)} key={value}>{value}</option>)}</select>}
         </label>
       </> : <>
-        <label>Update type<select value={action} onChange={e => setAction(e.target.value)}>{payment ? <option value="report-payment">Report payment sent</option> : <><option value="report-delivery">Report delivery received</option><option value="delivery-issue">Report delivery issue</option><option value="request-install">Request installation date</option></>}</select></label>
-        {action === "request-install" && <label>Requested installation date<input name="value" type="date" required /></label>}
+        <label title={smartsheetHint()}>Update type<select title={smartsheetHint()} value={action} onChange={e => setAction(e.target.value)}>{payment ? <option title={smartsheetHint()} value="report-payment">Report payment sent</option> : <><option title={smartsheetHint()} value="report-delivery">Report delivery received</option><option title={smartsheetHint()} value="delivery-issue">Report delivery issue</option><option title={smartsheetHint()} value="request-install">Request installation date</option></>}</select></label>
+        {action === "request-install" && <label title={smartsheetHint()}>Requested installation date<input title={smartsheetHint()} name="value" type="date" required /></label>}
       </>}
-      <label>Details / reason<textarea name="note" rows={3} required maxLength={2000} placeholder="Include dates, references, and relevant details." /></label>
+      <label title={smartsheetHint()}>Details / reason<textarea title={smartsheetHint()} name="note" rows={3} required maxLength={2000} placeholder="Include dates, references, and relevant details." /></label>
       <button disabled={busy}>{staff ? "Confirm status update" : "Send update to SBD"}</button>
     </form></details>}
   </section>;

@@ -1,4 +1,5 @@
 "use client";
+import { smartsheetHint } from "@/lib/smartsheet/field-hints";
 import { useEffect, useState } from "react";
 import type { DisplayProject } from "./PortalWorkspace";
 
@@ -47,7 +48,7 @@ export default function FileIngest({ project, onChanged }: { project: DisplayPro
       } catch (error) { setMessage(error instanceof Error ? error.message : "Scan failed"); }
       finally { setBusy(false); }
     }}>
-      <label>Project folder in Comm - Remodels<input type="url" name="folder" required /></label>
+      <label title={smartsheetHint()}>Project folder in Comm - Remodels<input title={smartsheetHint()} type="url" name="folder" required /></label>
       <button disabled={busy}>Scan SharePoint folder</button>
     </form> : <p className="portal-muted">Automatic folder scanning needs a Microsoft application connection. You can import downloaded SharePoint files below.</p>}
     {files.length > 0 && <ul>{files.map(file => <li key={file.url}><button className="portal-text-button" onClick={() => setPicked(file)}>{file.name}</button> — {file.category || "Needs review"}<small>{file.reason}</small></li>)}</ul>}
@@ -66,12 +67,12 @@ export default function FileIngest({ project, onChanged }: { project: DisplayPro
       } catch (error) { setMessage(error instanceof Error ? error.message : "Import failed"); }
       finally { setBusy(false); }
     }}>
-      <label>SharePoint source file link<input name="url" type="url" defaultValue={picked?.url || ""} required /></label>
-      <label>File name<input name="name" defaultValue={picked?.name || ""} maxLength={300} placeholder="Leave blank to use the source filename" /></label>
-      <label>Category<select name="category" defaultValue={picked?.category || ""} required><option value="">Choose after reviewing</option>{categories.map(category => <option key={category}>{category}</option>)}</select></label>
-      <label>Version of<select name="replacesId"><option value="">Match the source file, or add as a new document</option>{project.documents.filter(file => !file.historical).map(file => <option key={file.id} value={file.id}>{file.name}{file.revision ? ` — version ${file.revision}` : ""}</option>)}</select></label>
+      <label title={smartsheetHint()}>SharePoint source file link<input title={smartsheetHint()} name="url" type="url" defaultValue={picked?.url || ""} required /></label>
+      <label title={smartsheetHint()}>File name<input title={smartsheetHint()} name="name" defaultValue={picked?.name || ""} maxLength={300} placeholder="Leave blank to use the source filename" /></label>
+      <label title={smartsheetHint()}>Category<select title={smartsheetHint()} name="category" defaultValue={picked?.category || ""} required><option title={smartsheetHint()} value="">Choose after reviewing</option>{categories.map(category => <option title={smartsheetHint()} key={category}>{category}</option>)}</select></label>
+      <label title={smartsheetHint()}>Version of<select title={smartsheetHint()} name="replacesId"><option title={smartsheetHint()} value="">Match the source file, or add as a new document</option>{project.documents.filter(file => !file.historical).map(file => <option title={smartsheetHint()} key={file.id} value={file.id}>{file.name}{file.revision ? ` — version ${file.revision}` : ""}</option>)}</select></label>
       <p className="portal-muted">If the filename changed (for example, a new date or “Rev 2”), choose the earlier document above to keep its version history together. Replacing a quote requires a new approval.</p>
-      <label>Downloaded source file{configured ? " (optional)" : ""}<input name="file" type="file" required={!configured} accept=".pdf,.ppt,.pptx,.pps,.ppsx,.doc,.docx,.xls,.xlsx,.csv,.txt,.png,.jpg,.jpeg,.webp" /></label>
+      <label title={smartsheetHint()}>Downloaded source file{configured ? " (optional)" : ""}<input title={smartsheetHint()} name="file" type="file" required={!configured} accept=".pdf,.ppt,.pptx,.pps,.ppsx,.doc,.docx,.xls,.xlsx,.csv,.txt,.png,.jpg,.jpeg,.webp" /></label>
       <small>Uploads up to 4 MB; connected SharePoint imports up to 100 MB.</small>
       <button disabled={busy}>Publish reviewed file</button>
     </form>

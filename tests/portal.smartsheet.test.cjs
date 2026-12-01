@@ -218,3 +218,14 @@ test("the stage people read is the sheet's Status, word for word", () => {
     assert.deepEqual(result.cells,[]);
   }
 });
+
+
+test("browser tooltips match the actual Smartsheet sync mapping", () => {
+  const { FIELD_HINTS, smartsheetHint } = require("../lib/smartsheet/field-hints.ts");
+  assert.deepEqual(FIELD_HINTS, Object.fromEntries(FIELD_MAP.map(field => [field.key, { columns: field.columns, pullOnly: !!field.pullOnly }])));
+  assert.match(smartsheetHint("location"), /City \+ State/);
+  assert.match(smartsheetHint("stage"), /Status.*portal edits do not write/);
+  assert.match(smartsheetHint("phase"), /Project Phase/);
+  assert.match(smartsheetHint("notes"), /Portal only/);
+  assert.match(smartsheetHint("archived"), /inverse of Portal Visible/);
+});

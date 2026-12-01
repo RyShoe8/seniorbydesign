@@ -1,4 +1,5 @@
 "use client";
+import { smartsheetHint } from "@/lib/smartsheet/field-hints";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { signIn, signOut } from "next-auth/react";
@@ -109,9 +110,9 @@ export default function AccountForm({
         )}
         <form onSubmit={submit}>
           {["login", "reset"].includes(mode) && (
-            <label>
+            <label title={smartsheetHint()}>
               Email
-              <input
+              <input title={smartsheetHint()}
                 type="email"
                 autoComplete="email"
                 value={email}
@@ -121,9 +122,9 @@ export default function AccountForm({
             </label>
           )}
           {mode === "accept" && invitation && <>
-            <label>Full name<input autoComplete="name" required value={profile.fullName} onChange={e => setProfile({ ...profile, fullName: e.target.value })} maxLength={150} /></label>
-            <label>Position<input autoComplete="organization-title" required value={profile.position} onChange={e => setProfile({ ...profile, position: e.target.value })} maxLength={150} /></label>
-            <label>Phone number (optional)<input type="tel" autoComplete="tel" value={profile.phone} onChange={e => setProfile({ ...profile, phone: e.target.value })} maxLength={50} /></label>
+            <label title={smartsheetHint()}>Full name<input title={smartsheetHint()} autoComplete="name" required value={profile.fullName} onChange={e => setProfile({ ...profile, fullName: e.target.value })} maxLength={150} /></label>
+            <label title={smartsheetHint()}>Position<input title={smartsheetHint()} autoComplete="organization-title" required value={profile.position} onChange={e => setProfile({ ...profile, position: e.target.value })} maxLength={150} /></label>
+            <label title={smartsheetHint()}>Phone number (optional)<input title={smartsheetHint()} type="tel" autoComplete="tel" value={profile.phone} onChange={e => setProfile({ ...profile, phone: e.target.value })} maxLength={50} /></label>
           </>}
           {mode === "change" && (
             <label>
