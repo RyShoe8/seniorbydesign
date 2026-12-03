@@ -159,11 +159,11 @@ export function QuoteRows({ project, staff }: { project: DisplayProject; staff: 
         <article key={`${row.quote}-${index}`}>
           <h4>{row.name} <small>Quote {row.quote}</small></h4>
           <dl>
-            <div><dt>Phase</dt><dd>{row.projectPhase || "Not recorded"}</dd></div>
-            <div><dt>Estimated installation</dt><dd>{displayDate(row.install || null)}</dd></div>
-            {(row.status || (staff && row.details?.Status)) && <div><dt>Status</dt><dd>{row.status || row.details?.Status}</dd></div>}
-            {staff && row.details?.["Assigned to"] && <div><dt>SBD owner</dt><dd>{row.details["Assigned to"]}</dd></div>}
-            {staff && row.details?.["Approved Budget"] && <div><dt>Approved budget</dt><dd>{row.details["Approved Budget"]}</dd></div>}
+            <div tabIndex={0} data-source={smartsheetHint("request.projectPhase")}><dt>Phase</dt><dd>{row.projectPhase || "Not recorded"}</dd></div>
+            <div tabIndex={0} data-source={smartsheetHint("install")}><dt>Estimated installation</dt><dd>{displayDate(row.install || null)}</dd></div>
+            {(row.status || (staff && row.details?.Status)) && <div tabIndex={0} data-source={smartsheetHint("request.sheetStatus")}><dt>Status</dt><dd>{row.status || row.details?.Status}</dd></div>}
+            {staff && row.details?.["Assigned to"] && <div tabIndex={0} data-source={smartsheetHint("request.assignedTo")}><dt>SBD owner</dt><dd>{row.details["Assigned to"]}</dd></div>}
+            {staff && row.details?.["Approved Budget"] && <div tabIndex={0} data-source={smartsheetHint("request.quotedAmount")}><dt>Approved budget</dt><dd>{row.details["Approved Budget"]}</dd></div>}
           </dl>
           {staff && row.details?.Notes && <div className="portal-internal-notes"><h3>SBD notes <small>Staff only</small></h3><p>{row.details.Notes}</p></div>}
           {staff && row.details && <details className="portal-sheet-details"><summary>All Smartsheet details ({Object.keys(row.details).length})</summary><dl>{Object.entries(row.details).map(([title, value]) => <div key={title}><dt>{title}</dt><dd>{value}</dd></div>)}</dl></details>}

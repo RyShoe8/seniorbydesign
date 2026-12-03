@@ -12,12 +12,12 @@ export function ProjectProgress({ project, staff = false, showStats = true, show
   return <>
     {showStats && <div className={`portal-next-action owner-${next.owner}`}><div><WaitingBadge project={project} staff={staff} /><p>{next.label}</p></div>{next.owner !== "none" && <a className="portal-link" href={`#${next.section}`}>{next.cta} →</a>}</div>}
     {showStats && <dl className="portal-project-stats">
-      <div><dt>Stage</dt><dd>{projectPhase(project)}</dd></div>
-      {project.request?.projectPhase && <div><dt>Project phase</dt><dd>{project.request.projectPhase}</dd></div>}
-      <div><dt>Approval</dt><dd>{approvalState(project)}</dd></div>
-      <div><dt>Payment</dt><dd>{paymentStatusText(project)}</dd></div>
-      <div><dt>Order</dt><dd>{orderStatusText(project)}</dd></div>
-      <div><dt>Estimated installation</dt><dd>{displayDate(projectInstall(project))}</dd></div>
+      <div tabIndex={0} data-source={smartsheetHint("request.stage")}><dt>Stage</dt><dd>{projectPhase(project)}</dd></div>
+      {project.request?.projectPhase && <div tabIndex={0} data-source={smartsheetHint("request.projectPhase")}><dt>Project phase</dt><dd>{project.request.projectPhase}</dd></div>}
+      <div tabIndex={0} data-source={smartsheetHint("approval")}><dt>Approval</dt><dd>{approvalState(project)}</dd></div>
+      <div tabIndex={0} data-source={smartsheetHint("payment")}><dt>Payment</dt><dd>{paymentStatusText(project)}</dd></div>
+      <div tabIndex={0} data-source={smartsheetHint("order")}><dt>Order</dt><dd>{orderStatusText(project)}</dd></div>
+      <div tabIndex={0} data-source={smartsheetHint("install")}><dt>Estimated installation</dt><dd>{displayDate(projectInstall(project))}</dd></div>
     </dl>}
     {showTimeline && <section className="portal-workflow-panel" aria-labelledby="project-workflow-title">
       <h2 id="project-workflow-title">Workflow</h2>
@@ -36,10 +36,10 @@ export function ProjectOperations({ project, section, staff, canManage, busy, wo
   return <section className="portal-panel" id={section}>
     <h2>{payment ? "Payment" : "Order & Install"}</h2>
     <dl className="portal-request-summary">
-      <div><dt>{payment ? "Payment status" : "Order status"}</dt><dd><StatusBadge value={payment ? paymentStatusText(project) : orderStatusText(project)} /></dd></div>
-      <div><dt>Stage</dt><dd>{projectPhase(project)}</dd></div>
-      <div><dt>{payment ? "Approval status" : "Estimated installation"}</dt><dd>{payment ? approvalState(project) : displayDate(projectInstall(project))}</dd></div>
-      <div><dt>SBD owner</dt><dd>{project.request?.assignedTo || "Unassigned"}</dd></div>
+      <div tabIndex={0} data-source={smartsheetHint(payment ? "payment" : "order")}><dt>{payment ? "Payment status" : "Order status"}</dt><dd><StatusBadge value={payment ? paymentStatusText(project) : orderStatusText(project)} /></dd></div>
+      <div tabIndex={0} data-source={smartsheetHint("request.stage")}><dt>Stage</dt><dd>{projectPhase(project)}</dd></div>
+      <div tabIndex={0} data-source={smartsheetHint(payment ? "approval" : "install")}><dt>{payment ? "Approval status" : "Estimated installation"}</dt><dd>{payment ? approvalState(project) : displayDate(projectInstall(project))}</dd></div>
+      <div tabIndex={0} data-source={smartsheetHint("request.assignedTo")}><dt>SBD owner</dt><dd>{project.request?.assignedTo || "Unassigned"}</dd></div>
     </dl>
     <p>{staff ? "Confirm official project statuses below. Each change is recorded in the project activity." : "Send an update for SBD to review. SBD confirms the official payment, delivery, and installation status."}</p>
     {canManage && <details><summary>{staff ? "Confirm a status update" : "Send an update to SBD"}</summary><form key={`${section}-${project.version}`} className="portal-request-form" onSubmit={e => {

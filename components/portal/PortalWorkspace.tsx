@@ -401,7 +401,7 @@ export function PortalPortfolio({
                     <strong>{install!.slice(8)}</strong>
                   </span>
                   <span className="portal-row-main">
-                    <strong>{p.name}</strong>
+                    <strong data-source={smartsheetHint("name")}>{p.name}</strong>
                     <span>{p.location} · Estimated</span>
                   </span>
                 </button>
@@ -461,14 +461,14 @@ export function PortalPortfolio({
                   <p className="portal-property-owner">{name(p.companyId)}</p>
                   {p.archived ? <StatusBadge value="Archived" /> : <WaitingBadge project={p} staff={staff} />}
                 </div>
-                <h3>{p.name}</h3>
+                <h3 data-source={smartsheetHint("name")}>{p.name}</h3>
                 <p className="portal-property-location">
                   <PortalIcon name="pin" size={14} />
                   {p.location}
                 </p>
                 <ProjectSteps project={p} />
                 <p className="portal-card-next-step">{projectAction(p, staff).label}</p>
-                <p className="portal-card-install">Estimated install: {displayDate(projectInstall(p))}</p>
+                <p className="portal-card-install" data-source={smartsheetHint("install")}>Estimated install: {displayDate(projectInstall(p))}</p>
                 <Link
                   className="portal-project-open"
                   href={`/portal/projects/${encodeURIComponent(p._id)}?from=overview${org ? `&organization=${encodeURIComponent(org)}` : ""}`}
@@ -502,8 +502,8 @@ export function PortalPortfolio({
               {scopeProjects.map((p) => (
                 <tr key={p._id}>
                   <td>
-                    <strong>{p.name}</strong>
-                    <small>{p.location}</small>
+                    <strong data-source={smartsheetHint("name")}>{p.name}</strong>
+                    <small data-source={smartsheetHint("location")}>{p.location}</small>
                   </td>
                   <td>
                     <StatusBadge value={paymentStatusText(p)} />
@@ -511,7 +511,7 @@ export function PortalPortfolio({
                   <td>
                     <StatusBadge value={orderStatusText(p)} />
                   </td>
-                  <td>{displayDate(p.install)}</td>
+                  <td data-source={smartsheetHint("install")}>{displayDate(p.install)}</td>
                   <td>
                     <button
                       className="portal-text-button"
@@ -549,7 +549,7 @@ export function PortalPortfolio({
                 <div className="portal-section-title">
                   <div>
                     <span className="portal-eyebrow">{p.location}</span>
-                    <h2>{p.name}</h2>
+                    <h2 data-source={smartsheetHint("name")}>{p.name}</h2>
                   </div>
                   <button
                     className="portal-text-button"

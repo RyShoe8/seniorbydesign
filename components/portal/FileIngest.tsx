@@ -29,7 +29,7 @@ export default function FileIngest({ project, onChanged, presentation = false }:
   const choose = (file: Candidate) => { setPicked(file); setAdding(true); };
   return <div className="portal-file-tools">
     <div className="portal-file-toolbar">
-      <div><strong>{configured === null ? "Checking SharePoint…" : configured ? "SharePoint connected" : "Manual import available"}</strong>
+      <div tabIndex={0} data-source="SharePoint: Connection state and the last file-sync check, recorded by the portal."><strong>{configured === null ? "Checking SharePoint…" : configured ? "SharePoint connected" : "Manual import available"}</strong>
         <small>{sync ? `Last checked ${new Date(sync.at).toLocaleString()}` : "No sync recorded yet"}</small>
       </div>
       <div className="portal-actions">
@@ -62,10 +62,10 @@ export default function FileIngest({ project, onChanged, presentation = false }:
       } catch (error) { setMessage(error instanceof Error ? error.message : "Import failed"); }
       finally { setBusy(false); }
     }}>
-      <label>SharePoint file link<input ref={sourceInput} name="url" type="url" defaultValue={picked?.url || ""} required /></label>
+      <label data-source="SharePoint: The source file URL, not a Smartsheet column.">SharePoint file link<input ref={sourceInput} name="url" type="url" defaultValue={picked?.url || ""} required /></label>
       <input name="name" type="hidden" value={picked?.name || ""} />
-      {presentation && (!picked || picked.category === "Presentations") ? <input type="hidden" name="category" value="Presentations" /> : <label>Category<select name="category" defaultValue={picked ? picked.category : "Documents"} required><option value="">Choose a category</option>{categories.map(category => <option key={category}>{category}</option>)}</select></label>}
-      <label>This file is<select name="replacesId"><option value="">A new file (existing source files are matched automatically)</option>{project.documents.filter(file => !file.historical && (presentation ? file.category === "Presentations" : true)).map(file => <option key={file.id} value={file.id}>New version of {file.name}{file.revision ? ` — version ${file.revision}` : ""}</option>)}</select></label>
+      {presentation && (!picked || picked.category === "Presentations") ? <input type="hidden" name="category" value="Presentations" /> : <label data-source="Portal: File category, suggested from its filename and confirmed during review.">Category<select name="category" defaultValue={picked ? picked.category : "Documents"} required><option value="">Choose a category</option>{categories.map(category => <option key={category}>{category}</option>)}</select></label>}
+      <label data-source="Portal: Links the imported file to an existing document’s version history.">This file is<select name="replacesId"><option value="">A new file (existing source files are matched automatically)</option>{project.documents.filter(file => !file.historical && (presentation ? file.category === "Presentations" : true)).map(file => <option key={file.id} value={file.id}>New version of {file.name}{file.revision ? ` — version ${file.revision}` : ""}</option>)}</select></label>
       <p className="portal-muted">For a renamed revision, choose the previous file above to keep its history together.</p>
       {!configured && <><label>Downloaded file<input name="file" type="file" required accept=".pdf,.ppt,.pptx,.pps,.ppsx,.doc,.docx,.xls,.xlsx,.csv,.txt,.png,.jpg,.jpeg,.webp" /></label><small>Maximum upload: 4 MB.</small></>}
       <div className="portal-actions"><button disabled={busy}>{busy ? "Saving…" : picked ? "Publish file" : presentation ? "Save presentation" : "Save file"}</button><button type="button" className="secondary" disabled={busy} onClick={() => { setAdding(false); setPicked(null); }}>Cancel</button></div>
@@ -84,7 +84,7 @@ export default function FileIngest({ project, onChanged, presentation = false }:
       } catch (error) { setMessage(error instanceof Error ? error.message : "Scan failed"); }
       finally { setBusy(false); }
     }}>
-      <label>Project folder in Comm - Remodels<input type="url" name="folder" required /></label>
+      <label data-source="SharePoint: Folder to scan. The project folder can be supplied by Smartsheet’s Portal Files Folder column or matched automatically.">Project folder in Comm - Remodels<input type="url" name="folder" required /></label>
       <button disabled={busy}>Scan SharePoint folder</button>
     </form> : <p className="portal-muted">SharePoint scanning is not connected. Use the add button above to upload a downloaded file.</p>}
     {files.length > 0 && <ul>{files.map(file => <li key={file.url}><button className="portal-text-button" onClick={() => choose(file)}>{file.name}</button> — {file.category || "Needs review"}<small>{file.reason}</small></li>)}</ul>}

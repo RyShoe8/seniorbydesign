@@ -14,6 +14,7 @@ import { ProjectEditor } from "./ProjectEditor";
 import OrganizationDirectory from "./OrganizationDirectory";
 import SmartsheetPanel from "./SmartsheetPanel";
 import ProjectFiles from "./ProjectFiles";
+import SourceTooltip from "./SourceTooltip";
 import { QuoteRows } from "./ProjectWork";
 import Link from "next/link";
 
@@ -477,6 +478,7 @@ export default function PortalApp({
           </button>
         </div>
       )}
+      {staff && <SourceTooltip />}
       {loading && <p>Loading your workspace…</p>}
       {!loading && org && ["projects", "remodels", "requests", "approvals", "orders"].includes(tab) && <p className="portal-alert" role="status">Viewing {name(org)} · {scopedProjects.filter(p => !p.archived).length} projects <button className="secondary" onClick={() => changeOrganization("")}>View all organizations</button></p>}
       {!loading && !selected && ["requests", "orders", "projects", "remodels"].includes(tab) && <RequestPipeline key={tab} mode={tab as "requests" | "orders" | "projects" | "remodels"} projects={scopedProjects} organizations={organizations} organizationId={org} staff={staff} onSaved={projectSaved} onChanged={load} />}
@@ -525,13 +527,13 @@ export default function PortalApp({
           <div className="portal-panel portal-project-context">
             <h2>Overview</h2>
             <dl className="portal-project-facts">
-              <div><dt>Address</dt><dd>{project.address || "Not provided"}</dd></div>
-              <div><dt>Client</dt><dd>{name(project.companyId)}</dd></div>
-              <div><dt>Operator</dt><dd>{name(project.operatorId)}</dd></div>
-              <div><dt>Project type</dt><dd>{project.request?.type || "Not recorded"}</dd></div>
-              <div><dt>Project manager</dt><dd>{project.request?.assignedTo || "Unassigned"}</dd></div>
-              <div><dt>Stage</dt><dd>{projectPhase(project)}</dd></div>{project.request?.projectPhase && <div><dt>Project phase</dt><dd>{project.request.projectPhase}</dd></div>}
-              <div className="portal-install-estimate"><dt>Estimated installation</dt><dd>{displayDate(projectInstall(project))}<small>Subject to confirmation</small></dd></div>
+              <div tabIndex={0} data-source={smartsheetHint("address")}><dt>Address</dt><dd>{project.address || "Not provided"}</dd></div>
+              <div tabIndex={0} data-source={smartsheetHint("company")}><dt>Client</dt><dd>{name(project.companyId)}</dd></div>
+              <div tabIndex={0} data-source={smartsheetHint("operator")}><dt>Operator</dt><dd>{name(project.operatorId)}</dd></div>
+              <div tabIndex={0} data-source={smartsheetHint("request.type")}><dt>Project type</dt><dd>{project.request?.type || "Not recorded"}</dd></div>
+              <div tabIndex={0} data-source={smartsheetHint("request.assignedTo")}><dt>Project manager</dt><dd>{project.request?.assignedTo || "Unassigned"}</dd></div>
+              <div tabIndex={0} data-source={smartsheetHint("request.stage")}><dt>Stage</dt><dd>{projectPhase(project)}</dd></div>{project.request?.projectPhase && <div tabIndex={0} data-source={smartsheetHint("request.projectPhase")}><dt>Project phase</dt><dd>{project.request.projectPhase}</dd></div>}
+              <div className="portal-install-estimate" tabIndex={0} data-source={smartsheetHint("install")}><dt>Estimated installation</dt><dd>{displayDate(projectInstall(project))}<small>Subject to confirmation</small></dd></div>
             </dl>
             {project.request?.clientNotes && <div className="portal-client-notes"><h3>Notes from SBD</h3><p>{project.request.clientNotes}</p></div>}
             <QuoteRows project={project} staff={staff} />
@@ -544,7 +546,7 @@ export default function PortalApp({
           {(detailSection === "quotes" || detailSection === "approvals") && <ProjectRequestsQuotes section={detailSection} project={project} staff={staff} actor={actor} busy={busy} workflow={workflow} events={events} />}
           {(detailSection === "documents" || detailSection === "presentation") && <ProjectFiles project={project} presentation={detailSection === "presentation"} admin={actor?.role === "admin"} onChanged={load} />}
           {(detailSection === "payment" || detailSection === "orders") && <ProjectOperations key={`${project._id}-${detailSection}`} project={project} section={detailSection} staff={staff} canManage={!!(staff || canManage(project.companyId) || canManage(project.operatorId))} busy={busy} workflow={workflow} />}
-          {detailSection === "contacts" && <section className="portal-panel" id="contacts"><h2>Contacts</h2><dl className="portal-request-summary"><div><dt>Primary contact</dt><dd>{project.request?.contactName || "Not recorded"}</dd></div><div><dt>Contact email</dt><dd>{project.request?.contactEmail || "Not recorded"}</dd></div><div><dt>Client</dt><dd>{name(project.companyId)}</dd></div><div><dt>Operator</dt><dd>{name(project.operatorId)}</dd></div><div><dt>SBD owner</dt><dd>{project.request?.assignedTo || "Unassigned"}</dd></div><div><dt>Operator approval authority</dt><dd>{project.operatorApproval ? "Enabled" : "Company administrators only"}</dd></div></dl>
+          {detailSection === "contacts" && <section className="portal-panel" id="contacts"><h2>Contacts</h2><dl className="portal-request-summary"><div><dt>Primary contact</dt><dd>{project.request?.contactName || "Not recorded"}</dd></div><div><dt>Contact email</dt><dd>{project.request?.contactEmail || "Not recorded"}</dd></div><div tabIndex={0} data-source={smartsheetHint("company")}><dt>Client</dt><dd>{name(project.companyId)}</dd></div><div tabIndex={0} data-source={smartsheetHint("operator")}><dt>Operator</dt><dd>{name(project.operatorId)}</dd></div><div tabIndex={0} data-source={smartsheetHint("request.assignedTo")}><dt>SBD owner</dt><dd>{project.request?.assignedTo || "Unassigned"}</dd></div><div><dt>Operator approval authority</dt><dd>{project.operatorApproval ? "Enabled" : "Company administrators only"}</dd></div></dl>
               {staff && (
                 <button
                   className="secondary"

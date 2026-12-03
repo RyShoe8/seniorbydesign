@@ -79,11 +79,11 @@ export function RequestPipeline({ projects, organizations, staff, mode = "reques
             const href = `/portal/projects/${encodeURIComponent(p._id)}?from=${mode}${organizationId ? `&organization=${encodeURIComponent(organizationId)}` : ""}`;
             const references = currentScopes(p).map(s => s.quote).join(" · ") || p.request?.quoteReference;
             return <tr key={p._id}>
-              <td data-label="Project"><small>{name(p.companyId)}</small><Link className="portal-tracker-project" href={href}>{p.name}</Link><small>{p.location}</small>{p.archived && <StatusBadge value="Archived" />}</td>
+              <td data-label="Project"><small data-source={smartsheetHint("company")}>{name(p.companyId)}</small><Link className="portal-tracker-project" data-source={smartsheetHint("name")} href={href}>{p.name}</Link><small data-source={smartsheetHint("location")}>{p.location}</small>{p.archived && <StatusBadge value="Archived" />}</td>
               <td data-label="Current stage">{staff ? <><QuickStage project={p} onChanged={onChanged} /><QuickPhase project={p} onChanged={onChanged} /></> : <><strong>{projectPhase(p)}</strong>{p.request?.projectPhase && <small>Phase: {p.request.projectPhase}</small>}</>}<ProjectSteps project={p} showLabel={false} /></td>
-              <td data-label="Quotes"><Link href={`${href}#quotes`}>{references ? `Quote ${references}` : "No quote reference recorded"}</Link>{staff && p.request?.quotedAmount !== undefined && <small>Amount: {amount(p.request.quotedAmount)}</small>}<small>Approval: {approvalState(p)}</small></td>
+              <td data-label="Quotes"><Link data-source={smartsheetHint("request.quoteReference")} href={`${href}#quotes`}>{references ? `Quote ${references}` : "No quote reference recorded"}</Link>{staff && p.request?.quotedAmount !== undefined && <small data-source={smartsheetHint("request.quotedAmount")}>Amount: {amount(p.request.quotedAmount)}</small>}<small data-source={smartsheetHint("approval")}>Approval: {approvalState(p)}</small></td>
               <td data-label="Order / Installation">{staff ? <><QuickOrder project={p} onChanged={onChanged} /><QuickInstall project={p} onChanged={onChanged} /></> : <><span>{orderStatusText(p)}</span><small>Estimated install: {displayDate(projectInstall(p))}</small></>}</td>
-              <td data-label="Next step"><WaitingBadge project={p} staff={staff} /><p>{next.label}</p><Link className="portal-link secondary" href={`${href}#${next.section}`}>{next.cta}<span className="portal-sr-only"> for {p.name}</span> →</Link></td>
+              <td data-label="Next step"><WaitingBadge project={p} staff={staff} /><p data-source="Portal: Next step is calculated from the project stage and quote approvals.">{next.label}</p><Link className="portal-link secondary" href={`${href}#${next.section}`}>{next.cta}<span className="portal-sr-only"> for {p.name}</span> →</Link></td>
             </tr>;
           })}{!filtered.length && <tr><td colSpan={5}>No matching projects. Try clearing your search or changing the filters.</td></tr>}</tbody>
         </table>
@@ -120,17 +120,17 @@ export function ProjectRequestsQuotes({ project, staff, actor, busy, workflow, e
 
     {!approvals && <dl className="portal-request-summary">
 
-      <div><dt>Request summary</dt><dd>{request?.summary || project.summary || "No request recorded yet."}</dd></div>
+      <div tabIndex={0} data-source={smartsheetHint("request.summary")}><dt>Request summary</dt><dd>{request?.summary || project.summary || "No request recorded yet."}</dd></div>
 
-      <div><dt>Date received</dt><dd>{request ? displayDate(request.receivedAt) : "Not recorded"}</dd></div>
+      <div tabIndex={0} data-source={smartsheetHint("request.receivedAt")}><dt>Date received</dt><dd>{request ? displayDate(request.receivedAt) : "Not recorded"}</dd></div>
 
-      <div><dt>Quote reference</dt><dd>{project.scopes.map(scope => scope.quote).join(" · ") || request?.quoteReference || "Not started"}</dd></div>
-      <div><dt>Quoted amount</dt><dd>{staff ? amount(request?.quotedAmount) : "Available upon request"}</dd></div>
-      <div><dt>Stage</dt><dd>{projectPhase(project)}</dd></div>
+      <div tabIndex={0} data-source={smartsheetHint("request.quoteReference")}><dt>Quote reference</dt><dd>{project.scopes.map(scope => scope.quote).join(" · ") || request?.quoteReference || "Not started"}</dd></div>
+      <div tabIndex={0} data-source={smartsheetHint("request.quotedAmount")}><dt>Quoted amount</dt><dd>{staff ? amount(request?.quotedAmount) : "Available upon request"}</dd></div>
+      <div tabIndex={0} data-source={smartsheetHint("request.stage")}><dt>Stage</dt><dd>{projectPhase(project)}</dd></div>
 
-      <div><dt>Assigned to</dt><dd>{request?.assignedTo || "Unassigned"}</dd></div>
+      <div tabIndex={0} data-source={smartsheetHint("request.assignedTo")}><dt>Assigned to</dt><dd>{request?.assignedTo || "Unassigned"}</dd></div>
 
-      <div><dt>Presentation</dt><dd>{request?.presentation || "Not recorded"}</dd></div>
+      <div tabIndex={0} data-source={smartsheetHint("presentation")}><dt>Presentation</dt><dd>{request?.presentation || "Not recorded"}</dd></div>
 
 
 
