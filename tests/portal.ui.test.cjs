@@ -129,3 +129,23 @@ test("quote references remain visible without an entered amount for either audie
     assert.match(html, /Next step/);
   }
 });
+
+test("presentation section leads with current files, keeps history, and hides import controls from clients", () => {
+  const ProjectFiles = require("../components/portal/ProjectFiles.tsx").default;
+  const sample = { ...project, documents: [
+    { id: "pres2", name: "Design presentation.pdf", category: "Presentations", revision: 2, historical: false },
+    { id: "pres1", name: "Earlier presentation.pdf", category: "Presentations", revision: 1, historical: true },
+    { id: "quote", name: "Quote.pdf", category: "Quotes", historical: false },
+  ] };
+  const staff = render(ProjectFiles, { project: sample, presentation: true, admin: true, onChanged: async () => {} });
+  assert.ok(staff.indexOf("Design presentation.pdf") < staff.indexOf("Add presentation"));
+  assert.match(staff, /Version 2/);
+  assert.match(staff, /Earlier versions \(1\)/);
+  assert.doesNotMatch(staff, /Quote\.pdf|SharePoint file link|name="replacesId"/);
+  const client = render(ProjectFiles, { project: sample, presentation: true, admin: false, onChanged: async () => {} });
+  assert.match(client, /Earlier presentation.pdf/);
+  assert.doesNotMatch(client, /Add presentation|Check for updates|import options/);
+  const docs = render(ProjectFiles, { project: sample, presentation: false, admin: false, onChanged: async () => {} });
+  assert.match(docs, /Quote.pdf/);
+  assert.doesNotMatch(docs, /Design presentation.pdf|Earlier presentation.pdf/);
+});

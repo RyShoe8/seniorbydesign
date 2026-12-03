@@ -13,7 +13,7 @@ import { ProjectRequestsQuotes, RequestPipeline } from "./RequestsQuotes";
 import { ProjectEditor } from "./ProjectEditor";
 import OrganizationDirectory from "./OrganizationDirectory";
 import SmartsheetPanel from "./SmartsheetPanel";
-import FileIngest from "./FileIngest";
+import ProjectFiles from "./ProjectFiles";
 import { QuoteRows } from "./ProjectWork";
 import Link from "next/link";
 
@@ -542,57 +542,7 @@ export default function PortalApp({
           </div>
           </div>
           {(detailSection === "quotes" || detailSection === "approvals") && <ProjectRequestsQuotes section={detailSection} project={project} staff={staff} actor={actor} busy={busy} workflow={workflow} events={events} />}
-          <div hidden={detailSection !== "documents" && detailSection !== "presentation"}>
-          <section className="portal-panel" id="documents">
-            <h2>{detailSection === "presentation" ? "Presentation" : "Documents"}</h2>
-            {detailSection === "presentation" && <p>Presentation status: <StatusBadge value={project.request?.presentation || "Not recorded"} /></p>}
-            <p className="portal-muted">
-              Imported files open as saved versions. Older linked files open in SharePoint and may require Microsoft sign-in.
-            </p>
-            {actor?.role === "admin" && <FileIngest project={project} onChanged={load} />}
-            {(detailSection === "presentation" ? ["Presentations"] : ["Quotes", "Contracts", "Documents"]).map((category) => (
-              <div key={category}>
-                <h3>{category}</h3>
-                {project.documents
-                  .filter((d) => d.category === category && !d.historical)
-                  .map((d) => (
-                    <div className="portal-row" key={d.id}>
-                      <span>{d.name}{d.revision && <small>Version {d.revision}</small>}</span>
-                      <a
-                        className="portal-link secondary"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        href={`/api/portal/documents?project=${project._id}&document=${d.id}`}
-                      >
-                        Open document
-                      </a>
-                    </div>
-                  ))}
-              </div>
-            ))}
-            <details>
-              <summary>
-                Earlier revisions (
-                {project.documents.filter((d) => d.historical && (detailSection === "presentation" ? d.category === "Presentations" : d.category !== "Presentations")).length})
-              </summary>
-              {project.documents
-                .filter((d) => d.historical && (detailSection === "presentation" ? d.category === "Presentations" : d.category !== "Presentations"))
-                .map((d) => (
-                  <div className="portal-row" key={d.id}>
-                    <span>{d.name}{d.revision && <small>Version {d.revision}</small>}</span>
-                    <a
-                      className="portal-link secondary"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      href={`/api/portal/documents?project=${project._id}&document=${d.id}`}
-                    >
-                      Open revision
-                    </a>
-                  </div>
-                ))}
-            </details>
-          </section>
-          </div>
+          {(detailSection === "documents" || detailSection === "presentation") && <ProjectFiles project={project} presentation={detailSection === "presentation"} admin={actor?.role === "admin"} onChanged={load} />}
           {(detailSection === "payment" || detailSection === "orders") && <ProjectOperations key={`${project._id}-${detailSection}`} project={project} section={detailSection} staff={staff} canManage={!!(staff || canManage(project.companyId) || canManage(project.operatorId))} busy={busy} workflow={workflow} />}
           {detailSection === "contacts" && <section className="portal-panel" id="contacts"><h2>Contacts</h2><dl className="portal-request-summary"><div><dt>Primary contact</dt><dd>{project.request?.contactName || "Not recorded"}</dd></div><div><dt>Contact email</dt><dd>{project.request?.contactEmail || "Not recorded"}</dd></div><div><dt>Client</dt><dd>{name(project.companyId)}</dd></div><div><dt>Operator</dt><dd>{name(project.operatorId)}</dd></div><div><dt>SBD owner</dt><dd>{project.request?.assignedTo || "Unassigned"}</dd></div><div><dt>Operator approval authority</dt><dd>{project.operatorApproval ? "Enabled" : "Company administrators only"}</dd></div></dl>
               {staff && (
