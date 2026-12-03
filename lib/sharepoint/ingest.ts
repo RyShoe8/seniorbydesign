@@ -45,7 +45,7 @@ export async function ingestFile(projectId: string, version: unknown, input: Rec
       const scopes = reviseProject(current, merged.documents);
       const saved = await c.projects.updateOne({ _id: projectId, version: current.version }, { $set: { documents: merged.documents, scopes, updatedAt: new Date() }, $inc: { version: 1 } }, { session });
       if (!saved.matchedCount) throw new PortalError("Project changed. Refresh and try again.", 409);
-      await c.events.insertOne({ _id: randomUUID(), projectId, action: "files-imported", actorId: actor.id, email: actor.email, at: new Date(), note: `Saved ${file.name} as version ${merged.documents.at(-1)?.revision}`, before: { documents: current.documents, scopes: current.scopes }, after: { documents: merged.documents, scopes } }, { session });
+      await c.events.insertOne({ _id: randomUUID(), projectId, action: "files-imported", actorId: actor.id, email: actor.email, at: new Date(), note: `Saved ${file.name} as version ${merged.documents.at(-1)?.revision}`, document: merged.documents.at(-1), before: { documents: current.documents, scopes: current.scopes }, after: { documents: merged.documents, scopes } }, { session });
       return { added: 1, version: current.version + 1 };
     });
   }

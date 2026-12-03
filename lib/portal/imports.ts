@@ -83,8 +83,10 @@ export async function previewImport(input: unknown, actor: Actor) {
     };
     if (old) {
       // Retain approved quote associations and all earlier document revisions.
+      // A document SBD hid from clients stays hidden when the import brings it in again.
+      const hidden = new Set(old.documents.filter((d) => d.hidden).map((d) => d.id));
       proposed.documents = [
-        ...row.documents,
+        ...row.documents.map((d) => (hidden.has(d.id) ? { ...d, hidden: true } : d)),
         ...old.documents
           .filter((d) => !row.documents.some((n) => n.id === d.id))
           .map((d) => ({ ...d, historical: true })),

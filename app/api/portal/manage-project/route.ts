@@ -5,6 +5,7 @@ import { collections, transaction } from "@/lib/portal/db";
 import { body, failure, json, requirePortalActor } from "@/lib/portal/server";
 import { PortalError, text } from "@/lib/portal/policy";
 import { requestFields, operationalFields, quickUpdate } from "@/lib/portal/project-fields";
+import { setDocumentHidden } from "@/lib/portal/visibility";
 import type { Project } from "@/lib/portal/types";
 import { pushProjectSafely } from "@/lib/smartsheet/sync";
 export const dynamic = "force-dynamic";
@@ -45,6 +46,24 @@ export async function POST(request: Request) {
       await pushProjectSafely(id);
       await announceProject(id);
       return json({ id });
+    }
+    if (data.action === "document-visibility") {
+      // Hides a document (every version) from clients, or shows it again. Staff always see it.
+      const id = text(data.id, "Project ID");
+      if (typeof data.hidden !== "boolean") throw new PortalError("Choose whether to hide or show the document");
+      const updated = await transaction(async (session) => {
+        const p = await c.projects.findOne({ _id: id }, { session });
+        if (!p) throw new PortalError("Project not found", 404);
+        if (p.version !== data.version) throw new PortalError("Someone just changed this project. The list has been refreshed; please try again.", 409);
+        const note = setDocumentHidden(p, text(data.documentId, "Document"), data.hidden as boolean);
+        const document = p.documents.find((doc) => doc.id === data.documentId);
+        p.version++;
+        p.updatedAt = new Date();
+        await c.projects.replaceOne({ _id: p._id, version: p.version - 1 }, p, { session });
+        await c.events.insertOne({ _id: randomUUID(), projectId: p._id, action: data.hidden ? "document-hidden" : "document-shown", actorId: actor.id, email: actor.email, at: new Date(), note, document, before: null, after: null }, { session });
+        return p.version;
+      });
+      return json({ success: true, version: updated });
     }
     if (data.action === "quick-update") {
       const id = text(data.id, "Project ID");

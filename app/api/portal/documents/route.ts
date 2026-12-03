@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { collections } from "@/lib/portal/db";
 import { failure, requirePortalActor } from "@/lib/portal/server";
-import { canRead, documentUrl, PortalError } from "@/lib/portal/policy";
+import { canRead, documentUrl, isStaff, PortalError } from "@/lib/portal/policy";
 import { openFile } from "@/lib/portal/file-store";
 export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
@@ -15,7 +15,8 @@ export async function GET(request: Request) {
     if (!project || !canRead(actor, project))
       throw new PortalError("Document not found", 404);
     const doc = project.documents.find((d) => d.id === params.get("document"));
-    if (!doc) throw new PortalError("Document not found", 404);
+    // A hidden document answers exactly like a missing one, so clients can't tell it exists.
+    if (!doc || (doc.hidden && !isStaff(actor))) throw new PortalError("Document not found", 404);
     if (doc.storageId) {
       const stored = await openFile(doc.storageId);
       if (!stored) throw new PortalError("This file copy is no longer available", 404);

@@ -16,6 +16,7 @@ import {
 } from "@/lib/portal/policy";
 import { requestStages, requestTypes, presentationStages } from "@/lib/portal/requests";
 import { operationalFields } from "@/lib/portal/project-fields";
+import { visibleEvents } from "@/lib/portal/visibility";
 import type { WorkflowEvent } from "@/lib/portal/types";
 import { pushProjectSafely } from "@/lib/smartsheet/sync";
 export const dynamic = "force-dynamic";
@@ -33,8 +34,9 @@ export async function GET(request: Request) {
       .limit(100)
       .toArray();
     // Never expose raw import snapshots or source URLs through the activity feed.
+    // Clients don't see entries about documents SBD has hidden.
     return json(
-      events.map(
+      visibleEvents(events, project.documents, isStaff(actor)).map(
         ({ _id, action, email, at, note, quote, revision, resolution }) => ({
           _id,
           action,
@@ -148,6 +150,7 @@ export async function POST(request: Request) {
         if (!note || data.confirmStableRevision !== true) throw new PortalError("Confirm the fixed document revision and enter a note");
         const doc = project.documents.find(d => d.id === data.documentId && d.category === "Quotes" && !d.historical);
         if (!doc) throw new PortalError("Select a current quote document");
+        if (doc.hidden) throw new PortalError("This document is hidden from clients. Show it to clients before sending the quote for approval.");
         project.scopes.push({ code: text(data.code, "Care type", 40), label: text(data.label, "Scope label", 200), quote,
           approval: "Needs Approval", revision: 1, documentId: doc.id, revisionConfirmed: true, changesRequested: false });
         if (project.request?.quoteReferences && !project.request.quoteReferences.includes(quote)) project.request.quoteReferences.push(quote);
@@ -196,6 +199,7 @@ export async function POST(request: Request) {
               !d.historical,
           );
           if (!doc) throw new PortalError("Select a current quote document");
+          if (doc.hidden) throw new PortalError("This document is hidden from clients. Show it to clients before sending the quote for approval.");
           if (scope.documentId === doc.id && scope.revisionConfirmed)
             throw new PortalError("This document is already associated");
           scope.documentId = doc.id;

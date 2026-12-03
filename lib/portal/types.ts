@@ -49,6 +49,8 @@ export interface PortalDocument {
   ingestedAt?: string;
   size?: number;
   contentType?: string;
+  /** Hidden from clients by SBD staff. Applies to every version; staff still see and open it. */
+  hidden?: boolean;
 }
 export interface ProjectRequest {
   quoteReferences?: string[];

@@ -67,6 +67,14 @@ export function sameAddress(existing: string, incoming: string) {
   try { return sourceUrl(sourcePath(existing)) === incoming; } catch { return false; }
 }
 
+/** Every version of a document: the same source file, address or SharePoint item. */
+export function versionsOf(documents: PortalDocument[], document: PortalDocument) {
+  return documents.filter(doc => doc.id === document.id ||
+    (document.sourceKey !== undefined && doc.sourceKey === document.sourceKey) ||
+    sameAddress(doc.url, document.url) ||
+    (document.sourceItemId !== undefined && doc.sourceItemId === document.sourceItemId));
+}
+
 /** Each revision refers to immutable bytes. Current duplicates do not create a revision. */
 export function mergeFiles(existing: PortalDocument[], incoming: PortalDocument[]) {
   const documents = existing.map(document => ({ ...document }));
@@ -84,7 +92,9 @@ export function mergeFiles(existing: PortalDocument[], incoming: PortalDocument[
       if (family.some(doc => doc.contentHash && doc.contentHash === file.contentHash)) continue;
       for (const doc of current) doc.historical = true;
     }
-    documents.push({ ...file, revision: Math.max(0, ...family.map(doc => doc.revision || 1)) + 1 }); added++;
+    // A newer version of a document hidden from clients stays hidden until SBD shows it.
+    const hidden = family.some(doc => doc.hidden) || undefined;
+    documents.push({ ...file, ...(hidden ? { hidden } : {}), revision: Math.max(0, ...family.map(doc => doc.revision || 1)) + 1 }); added++;
   }
   return { documents, added };
 }
