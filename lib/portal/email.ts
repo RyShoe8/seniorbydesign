@@ -4,7 +4,7 @@
 export type AccountEmail =
   | { kind: "staff-invite"; invitedBy?: string }
   | { kind: "client-invite"; organization: string; organizationType: "company" | "operator"; role: "admin" | "member"; invitedBy?: string }
-  | { kind: "reset" };
+  | { kind: "reset"; sentBy?: string };
 
 const INK = "#3f2c1f";
 const MUTED = "#6f6252";
@@ -87,10 +87,16 @@ function content(email: AccountEmail): Content {
     preview: "Use this link to choose a new password.",
     eyebrow: "ACCOUNT SECURITY",
     heading: "Reset your password",
-    intro: "We received a request to reset the password for your Senior By Design account. Use the button below to choose a new one.",
+    intro: email.sentBy
+      ? `${email.sentBy} sent you a link to set a new password for your Senior By Design account. Use the button below to choose one. Your current password keeps working until you do.`
+      : "We received a request to reset the password for your Senior By Design account. Use the button below to choose a new one.",
     button: "Choose a new password",
-    expiry: "This personal link works once and expires in 30 minutes.",
-    ignore: "Didn't ask for this? You can ignore this email and your password won't change.",
+    expiry: email.sentBy
+      ? "This personal link works once and expires in 24 hours."
+      : "This personal link works once and expires in 30 minutes.",
+    ignore: email.sentBy
+      ? "Not expecting this? You can ignore this email and your password won't change."
+      : "Didn't ask for this? You can ignore this email and your password won't change.",
   };
 }
 

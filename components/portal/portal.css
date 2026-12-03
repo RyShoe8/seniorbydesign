@@ -1553,3 +1553,18 @@ a.portal-project-open { display: flex; align-items: center; justify-content: spa
 /* A stage that comes from Smartsheet: shown, not editable here. */
 .portal-sheet-stage { display: inline-flex; flex-direction: column; gap: 2px; }
 .portal-sheet-stage small { font-size: 11px; color: #8a7c68; }
+
+/* Staff access: who on one line, every control for that person together below it. */
+.portal-row.staff-row { flex-direction: column; align-items: stretch; gap: 10px; }
+.staff-who { display: flex; flex-direction: column; gap: 2px; }
+.staff-who strong { font-size: 16px; color: var(--ws-ink, #3f2c1f); }
+.staff-who span { font-size: 14px; color: var(--ws-muted, #6f6252); }
+.staff-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.staff-controls .staff-check { display: inline-flex; align-items: center; gap: 6px; margin-right: 6px; flex-shrink: 0; }
+.staff-controls .staff-role { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.staff-controls .staff-role select { width: auto; min-width: 150px; }
+.staff-controls button { flex-shrink: 0; }
+.staff-controls button.danger { margin-left: auto; }
+@media (max-width: 640px) {
+  .staff-controls button.danger { margin-left: 0; }
+}

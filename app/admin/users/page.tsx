@@ -6,7 +6,7 @@ export default function StaffAccess() {
   const { data: session } = useSession();
   const [roles, setRoles] = useState<Record<string, string>>({});
   const [users, setUsers] = useState<
-      { _id: string; email: string; role: string; disabled?: boolean; portalAccess?: boolean }[]
+      { _id: string; email: string; fullName?: string; role: string; disabled?: boolean; portalAccess?: boolean }[]
     >([]),
     [invites, setInvites] = useState<
       {
@@ -28,18 +28,18 @@ export default function StaffAccess() {
   useEffect(() => {
     load().catch((e) => setMessage(e.message));
   }, []);
-  async function send(data: unknown, method = "POST") {
+  async function send(data: unknown, method = "POST", url = "/api/admin/users", done = "Saved successfully.") {
     setBusy(true);
     try {
-      const r = await fetch("/api/admin/users", {
+      const r = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+        ...(method === "DELETE" ? {} : { body: JSON.stringify(data) }),
       });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error);
       await load();
-      setMessage("Saved successfully.");
+      setMessage(d.message || done);
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Please try again");
     } finally {
@@ -74,37 +74,66 @@ export default function StaffAccess() {
       </form>
       <section className="portal-panel">
         <h2>Staff</h2>
-        {users.map((u) => (
-          <div className="portal-row" key={u._id}>
-            <span>
-              {u.email} · {u.role === "admin" ? "Administrator" : "Team"} ·{" "}
-              {u.disabled ? "Disabled" : "Active"}
-            </span>
-            <label><input type="checkbox" disabled={busy} checked={u.portalAccess ?? (u.email.toLowerCase() === "ryanschumacher@themediashop.co")} onChange={e => send({ id: u._id, portalAccess: e.target.checked }, "PUT")} /> Client portal access</label>
-            {!["ryanschumacher@themediashop.co", "glenn@sbdid.com"].includes(u.email.toLowerCase()) && u._id !== session?.user?.id && (
-              <div className="portal-actions">
-              <label>Role for {u.email}
-                <select value={roles[u._id] || u.role} disabled={busy} onChange={e => setRoles({ ...roles, [u._id]: e.target.value })}>
-                  <option value="team">Team</option>
-                  <option value="admin">Administrator</option>
-                </select>
-              </label>
-              <button disabled={busy || roles[u._id] === u.role} onClick={() => {
-                if (confirm(`Change ${u.email} to ${roles[u._id] === 'admin' ? 'Administrator (can manage staff access)' : 'Team'}? They will need to sign in again.`))
-                  send({ id: u._id, role: roles[u._id] }, "PUT");
-              }}>Save role</button>
-              <button
-                disabled={busy}
-                onClick={() =>
-                  send({ id: u._id, disabled: !u.disabled }, "PUT")
-                }
-              >
-                {u.disabled ? "Restore" : "Disable"}
-              </button>
-              </div>
-            )}
+        {users.map((u) => {
+          const editable = !["ryanschumacher@themediashop.co", "glenn@sbdid.com"].includes(u.email.toLowerCase()) && u._id !== session?.user?.id;
+          return (
+          <div className="portal-row staff-row" key={u._id}>
+            <div className="staff-who">
+              <strong>{u.fullName || u.email}</strong>
+              <span>
+                {u.fullName ? `${u.email} · ` : ""}{u.role === "admin" ? "Administrator" : "Team"} ·{" "}
+                {u.disabled ? "Disabled" : "Active"}
+              </span>
+            </div>
+            <div className="portal-actions staff-controls">
+              <label className="staff-check"><input type="checkbox" disabled={busy} checked={u.portalAccess ?? (u.email.toLowerCase() === "ryanschumacher@themediashop.co")} onChange={e => send({ id: u._id, portalAccess: e.target.checked }, "PUT")} /> Client portal access</label>
+              {editable && (
+                <>
+                  <label className="staff-role">Role
+                    <select aria-label={`Role for ${u.email}`} value={roles[u._id] || u.role} disabled={busy} onChange={e => setRoles({ ...roles, [u._id]: e.target.value })}>
+                      <option value="team">Team</option>
+                      <option value="admin">Administrator</option>
+                    </select>
+                  </label>
+                  <button disabled={busy || roles[u._id] === u.role} onClick={() => {
+                    if (confirm(`Change ${u.email} to ${roles[u._id] === 'admin' ? 'Administrator (can manage staff access)' : 'Team'}? They will need to sign in again.`))
+                      send({ id: u._id, role: roles[u._id] }, "PUT");
+                  }}>Save role</button>
+                </>
+              )}
+              {!u.disabled && (
+                <button
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    if (confirm(`Email ${u.email} a link to choose a new password? Their current password keeps working until they use the link, which lasts 24 hours.`))
+                      send({ id: u._id, action: "reset" });
+                  }}
+                >
+                  Send password reset
+                </button>
+              )}
+              {editable && (
+                <>
+                  <button className="secondary" disabled={busy} onClick={() => send({ id: u._id, disabled: !u.disabled }, "PUT")}>
+                    {u.disabled ? "Restore" : "Disable"}
+                  </button>
+                  <button
+                    className="danger"
+                    disabled={busy}
+                    onClick={() => {
+                      if (confirm(`Delete ${u.fullName || u.email}'s staff account? They're signed out right away and can't sign in again. Their history stays, and you can invite this email again later. This can't be undone.`))
+                        send(null, "DELETE", `/api/admin/users/${u._id}`, `${u.email} was deleted.`);
+                    }}
+                  >
+                    Delete
+                  </button>
+                </>
+              )}
+            </div>
           </div>
-        ))}
+          );
+        })}
       </section>
       <section className="portal-panel">
         <h2>Invitations</h2>

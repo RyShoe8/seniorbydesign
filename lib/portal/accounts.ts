@@ -82,6 +82,8 @@ export async function issueToken(
   // Read before any token changes, so a missing organization cannot revoke a working invitation.
   const organization = options.organizationId ? await organizations.findOne({ _id: options.organizationId }) : null;
   if (options.organizationId && !organization) throw new PortalError("Organization not found", 404);
+  // A reset an administrator sends names them and lasts a day; a self-service reset lasts 30 minutes.
+  const adminReset = options.kind === "reset" && options.createdBy !== "password-reset";
   const raw = randomBytes(32).toString("hex");
   const token: AccountToken = {
     _id: hash(raw),
@@ -89,7 +91,7 @@ export async function issueToken(
     ...options,
     createdAt: new Date(),
     expiresAt: new Date(
-      Date.now() + (options.kind === "invite" ? 72 * 60 : 30) * 60000,
+      Date.now() + (options.kind === "invite" ? 72 * 60 : adminReset ? 24 * 60 : 30) * 60000,
     ),
     delivery: "pending",
   };
@@ -108,7 +110,7 @@ export async function issueToken(
   url.hash = raw;
   const message: AccountEmail =
     options.kind === "reset"
-      ? { kind: "reset" }
+      ? { kind: "reset", sentBy: adminReset ? invitedBy || "An SBD administrator" : undefined }
       : organization
         ? { kind: "client-invite", organization: organization.name, organizationType: organization.type, role: options.role || "member", invitedBy }
         : { kind: "staff-invite", invitedBy };
@@ -122,7 +124,9 @@ export async function issueToken(
       { $set: { delivery: "failed" } },
     );
     throw new PortalError(
-      "Invitation saved, but email could not be sent. Please resend.",
+      options.kind === "reset"
+        ? "The password reset email could not be sent. Please try again."
+        : "Invitation saved, but email could not be sent. Please resend.",
       503,
     );
   }

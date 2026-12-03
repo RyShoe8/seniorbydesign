@@ -44,8 +44,21 @@ export async function POST(request: Request) {
     const actor = await requireActor(true);
     if (actor.role !== "admin")
       throw new PortalError("Administrator required", 403);
-    const data = await body(request, 10000),
-      email = validEmail(data.email);
+    const data = await body(request, 10000);
+    if (data.action === "reset") {
+      // Emails the person a link to choose a new password; nobody else sees or sets it.
+      if (typeof data.id !== "string" || !ObjectId.isValid(data.id))
+        throw new PortalError("Staff account not found", 404);
+      await rateLimit(`staff-reset:${actor.id}`, 20);
+      const user = await (await getUsersCollection()).findOne({ _id: new ObjectId(data.id) });
+      if (!user || !staffRole(user as { email: string; role: string }))
+        throw new PortalError("Staff account not found", 404);
+      if (user.disabled)
+        throw new PortalError("Restore this account before sending a password reset");
+      await issueToken(emailKey(user.email), { kind: "reset", createdBy: actor.id, staff: true }, actor.email);
+      return json({ success: true, message: `Password reset link sent to ${user.email}.` });
+    }
+    const email = validEmail(data.email);
     await rateLimit(`staff-invite:${actor.id}`, 20);
     if (data.action === "revoke") {
       const { db } = await collections();

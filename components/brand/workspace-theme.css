@@ -77,7 +77,7 @@
 .admin-workspace .admin-content :is(.btn, .btn-small):hover { background: var(--ws-brown-dark); border-color: var(--ws-brown-dark); }
 .portal-app button.secondary, .portal-app .portal-link.secondary, .admin-workspace .admin-content .btn-secondary { background: var(--ws-card); border-color: var(--ws-brown); color: var(--ws-brown); }
 .portal-app button.secondary:hover, .portal-app .portal-link.secondary:hover, .admin-workspace .admin-content .btn-secondary:hover { background: var(--ws-gold-soft); }
-.admin-workspace .admin-content .btn-danger { background: var(--ws-clay-soft); color: var(--ws-clay); border-color: var(--ws-clay); }
+.admin-workspace .admin-content .btn-danger, .portal-app button.danger { background: var(--ws-clay-soft); color: var(--ws-clay); border-color: var(--ws-clay); }
 
 /* Admin lists: tighter rows, actions on one line, chips for status */
 .admin-workspace .admin-content .admin-table td { padding: 11px 16px; }
