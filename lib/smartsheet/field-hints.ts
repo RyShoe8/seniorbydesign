@@ -148,6 +148,6 @@ export function smartsheetHint(field = ""): string {
   const columns = mapping.columns.join(key === "location" ? " + " : " or ");
   const direction = mapping.pullOnly
     ? "Read from Smartsheet; portal edits do not write to this column."
-    : "Syncs with the linked Smartsheet row when the column exists.";
+    : "Reads from the linked sheet column. Portal-to-sheet updates require return syncing to be enabled.";
   return `Smartsheet: ${columns}. ${direction}${key === "archived" ? " Archive is the inverse of Portal Visible." : ""}`;
 }

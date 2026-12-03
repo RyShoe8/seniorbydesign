@@ -242,3 +242,7 @@
 .portal-source-tooltip { position: fixed; z-index: 10000; width: 300px; max-width: calc(100vw - 24px); padding: 12px 14px; border: 1px solid #6f604d; border-radius: 8px; background: #30271e; color: #fff8ed; box-shadow: 0 8px 24px #0003; font: 13px/1.5 Arial, sans-serif; pointer-events: none; }
 .portal-app [data-source]:focus-visible { outline: 2px solid #b5965f; outline-offset: 4px; }
 .portal-app [data-source] { cursor: help; }
+
+.portal-app[data-source-hints="off"] [data-source] { cursor: auto; }
+.portal-source-toggle { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.portal-source-toggle input { width: auto; }

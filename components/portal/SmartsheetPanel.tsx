@@ -1,6 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 
+import { useSourceHints } from "./useSourceHints";
+
 interface Change { project: string; action: string; portal: string[]; sheetCells: number; issues: string[] }
 interface Status {
   configured: boolean; writesEnabled: boolean; webhookActive: boolean; lastSyncAt: string | null; lastError: string;
@@ -16,6 +18,7 @@ interface Status {
 const actionLabel: Record<string, string> = { create: "New project", update: "Update", link: "Link to existing", unlink: "Unlink (row removed)", quote: "Attach to existing quote" };
 
 export default function SmartsheetPanel({ admin, onSynced }: { admin: boolean; onSynced?: () => Promise<void> }) {
+  const [sourceHints, setSourceHints] = useSourceHints();
   const [status, setStatus] = useState<Status | null>(null);
   const [plan, setPlan] = useState<Change[] | null>(null);
   const [message, setMessage] = useState("");
@@ -43,7 +46,7 @@ export default function SmartsheetPanel({ admin, onSynced }: { admin: boolean; o
       setBusy(false);
     }
   }
-  // Files also sync by themselves after each sheet change and daily; this runs a check now.
+  // Files also sync by themselves after each sheet change and every 30 minutes; this runs a check now.
   async function syncFiles() {
     setBusy(true); setMessage("");
     try {
@@ -64,6 +67,8 @@ export default function SmartsheetPanel({ admin, onSynced }: { admin: boolean; o
   }
   return (
     <section className="portal-panel portal-smartsheet">
+      <label className="portal-source-toggle"><input type="checkbox" role="switch" checked={sourceHints} onChange={event => setSourceHints(event.target.checked)} /> Show data-source hover tooltips</label>
+      <p className="portal-muted">Saved for this browser. This changes hints only, not syncing.</p>
       {message && <p className="portal-alert" role="status">{message}</p>}
       {!status && !message && <p>Checking the connection…</p>}
       {status && !status.configured && <p className="portal-alert">Smartsheet is not connected yet. Add SMARTSHEET_ACCESS_TOKEN to the site settings to read the sheet.</p>}
@@ -82,6 +87,7 @@ export default function SmartsheetPanel({ admin, onSynced }: { admin: boolean; o
           {admin && !status.webhookActive && <button className="secondary" disabled={busy} onClick={() => act("connect-webhook", "Live updates are on.")}>Turn on live updates</button>}
           {admin && <button className="secondary" disabled={busy} onClick={syncFiles}>Sync files from SharePoint</button>}
         </div>
+        <p className="portal-muted">SharePoint files are checked every 30 minutes and after sheet updates when the Microsoft connection is configured and file syncing is enabled. Checks run in batches; changed files retain version history.</p>
         {plan && <>
           <h2>Preview</h2>
           {plan.length === 0 ? <p>Everything already matches.</p> : <div className="portal-tracker-scroll"><table><thead><tr><th scope="col">Project</th><th scope="col">Action</th><th scope="col">Portal fields</th><th scope="col">Sheet cells</th><th scope="col">Needs attention</th></tr></thead>
@@ -98,9 +104,11 @@ export default function SmartsheetPanel({ admin, onSynced }: { admin: boolean; o
         </>}
         {status.report && <>
           <h2>Field mapping</h2>
-          <div className="portal-tracker-scroll"><table><thead><tr><th scope="col">Portal field</th><th scope="col">Smartsheet column</th><th scope="col">Direction</th></tr></thead>
+          <p>{status.writesEnabled ? "Return syncing is enabled for supported fields." : "One-way syncing is active: Smartsheet to portal. Portal edits are not sent back to the sheet."} The directions below reflect the current setting. Fields missing from this sheet do not sync.</p>
+          <p className="portal-muted">Some fields support return syncing when enabled, such as project name, phase, budget and install date. Status, ownership, visibility and notes stay sheet-controlled. Combined locations, simplified project types and assigned staff contact names cannot be reliably converted back into the original sheet cells.</p>
+          <div className="portal-tracker-scroll"><table><thead><tr><th scope="col">Portal field</th><th scope="col">Smartsheet column</th><th scope="col">Active direction</th></tr></thead>
             <tbody>
-              {status.report.fields.map((field) => <tr key={field.key}><td>{field.label}</td><td>{field.column || "Not on this sheet"}</td><td>{field.readOnly ? "From sheet" : "Both ways"}</td></tr>)}
+              {status.report.fields.map((field) => <tr key={field.key}><td>{field.label}</td><td>{field.column || "Not on this sheet"}</td><td>{!field.column ? "Not syncing" : status.writesEnabled && !field.readOnly ? "Both ways" : "Sheet to portal"}</td></tr>)}
             </tbody></table></div>
           {status.report.reference.length > 0 && <p className="portal-muted">Shown to staff on each project for reference, never changed: {status.report.reference.join(", ")}</p>}
         </>}
