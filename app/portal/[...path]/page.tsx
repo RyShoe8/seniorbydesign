@@ -1,9 +1,17 @@
 import { notFound, redirect } from "next/navigation";
+import { currentActor } from "@/lib/portal/server";
+import { isStaff } from "@/lib/portal/policy";
+import { canAccessPortalPreview } from "@/lib/portal/access";
 import PortalPage from "../page";
 export const dynamic = "force-dynamic";
 export { metadata } from "../page";
-export default function Page({ params }: { params: { path: string[] } }) {
+export default async function Page({ params }: { params: { path: string[] } }) {
   const [section, kind, method] = params.path;
+  if (["create", "imports", "smartsheet"].includes(section)) {
+    const actor = await currentActor();
+    if (!actor) redirect("/account/login");
+    if (!actor || !isStaff(actor) || !canAccessPortalPreview(actor)) notFound();
+  }
   if (section === "contacts") redirect("/portal/organizations");
   if (section === "imports") redirect("/portal/create/project/import");
   if (!["overview", "projects", "remodels", "requests", "approvals", "orders", "contacts", "documents", "organizations", "members", "create", "smartsheet"].includes(section)) notFound();

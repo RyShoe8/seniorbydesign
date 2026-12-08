@@ -222,11 +222,11 @@ export default function PortalApp({
         .catch((e) => setMessage(e.message));
   }, [staff, projects]);
   useEffect(() => {
-    if (importing)
+    if (importing && staff)
       api("imports")
         .then(setHistory)
         .catch((e) => setMessage(e.message));
-  }, [importing, projects]);
+  }, [importing, staff, projects]);
   useEffect(() => {
     if (selected)
       api(`workflow?project=${encodeURIComponent(selected)}`)
@@ -403,7 +403,7 @@ export default function PortalApp({
         approvals: projects.filter((p) => !p.archived && (staff ? needsRevision(p) : needsDecision(p))).length,
       }}
     >
-      {(["create", "organizations", "smartsheet"].includes(tab) || (tab === "members" && canAccessAccountTeam)) && (
+      {((staff && ["create", "organizations", "smartsheet"].includes(tab)) || (tab === "members" && canAccessAccountTeam)) && (
         <div className="portal-page-heading">
           <div>
             {staff && <span className="portal-eyebrow">WORKSPACE MANAGEMENT</span>}
