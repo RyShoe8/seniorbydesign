@@ -23,7 +23,7 @@ export default function ProjectFiles({ project, presentation, admin, staff = adm
   const current = relevant.filter(file => !file.historical);
   const history = relevant.filter(file => file.historical);
   const row = (file: typeof relevant[number], earlier = false) => <li className="portal-file-card" key={file.id}>
-    <div className="portal-file-card-copy" tabIndex={0} data-source="SharePoint: Source document filename. Version numbers and saved dates are recorded by the portal when a file is imported."><strong>{file.name}</strong><span>
+    <div className="portal-file-card-copy" tabIndex={0} data-source={staff ? file.sourceLocation ? `SharePoint: ${file.sourceLocation}. This portal version is a saved copy from the last import; the source may have changed since then.` : "Portal: No SharePoint source path is recorded for this file." : undefined}><strong>{file.name}</strong><span>
       {!presentation && `${file.category} · `}{file.revision ? `Version ${file.revision}` : "Linked file"}
       {file.ingestedAt && ` · ${new Date(file.ingestedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`}
     </span></div>

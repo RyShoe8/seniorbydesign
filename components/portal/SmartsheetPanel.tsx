@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 
+import SharePointMapping from "./SharePointMapping";
 import { useSourceHints } from "./useSourceHints";
 
 interface Change { project: string; action: string; portal: string[]; sheetCells: number; issues: string[] }
@@ -113,6 +114,7 @@ export default function SmartsheetPanel({ admin, onSynced }: { admin: boolean; o
           {status.report.reference.length > 0 && <p className="portal-muted">Shown to staff on each project for reference, never changed: {status.report.reference.join(", ")}</p>}
         </>}
       </>}
+      <SharePointMapping />
     </section>
   );
 }

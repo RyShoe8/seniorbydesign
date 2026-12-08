@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Project, Organization, SheetQuoteRow } from "@/lib/portal/types";
 
 export type DisplayProject = Omit<Project, "documents" | "smartsheet" | "sheetQuoteRows"> & {
-  documents: Omit<Project["documents"][number], "url">[];
+  documents: (Omit<Project["documents"][number], "url"> & { sourceLocation?: string })[];
   smartsheetDetails?: Record<string, string>;
   /** Clients receive these without `rowId` and `details`. */
   sheetQuoteRows?: (Pick<SheetQuoteRow, "quote" | "name" | "install" | "projectPhase" | "status"> & Partial<Pick<SheetQuoteRow, "rowId" | "details">>)[];

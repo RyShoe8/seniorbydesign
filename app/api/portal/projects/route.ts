@@ -1,7 +1,8 @@
 import { collections } from "@/lib/portal/db";
 import { failure, json, requirePortalActor } from "@/lib/portal/server";
-import { isStaff } from "@/lib/portal/policy";
+import { canRead, isStaff } from "@/lib/portal/policy";
 import { clientQuoteRow } from "@/lib/portal/requests";
+import { sourcePath } from "@/lib/sharepoint/files";
 import { visibleDocuments } from "@/lib/portal/visibility";
 export const dynamic = "force-dynamic";
 export async function GET() {
@@ -9,7 +10,7 @@ export async function GET() {
     const actor = await requirePortalActor(),
       c = await collections(),
       ids = actor.memberships.map((m) => m.organizationId);
-    const projects = await c.projects
+    const candidates = await c.projects
       .find(
         isStaff(actor)
           ? {}
@@ -20,6 +21,7 @@ export async function GET() {
       )
       .sort({ name: 1 })
       .toArray();
+    const projects = candidates.filter(project => canRead(actor, project));
     const orgIds = [
       ...new Set(projects.flatMap((p) => [p.companyId, p.operatorId])),
     ];
@@ -39,7 +41,11 @@ export async function GET() {
         request: p.request ? (isStaff(actor) ? p.request : (({ quotedAmount, internalNotes, notes, ...request }) => request)(p.request)) : undefined,
         // Where a file came from and where its bytes are kept stay on the server; files open through /api/portal/documents.
         // Documents SBD has hidden are left out for clients entirely.
-        documents: visibleDocuments(p.documents, isStaff(actor)).map(({ url, storageId, contentHash, sourceKey, sourceItemId, ...d }) => d),
+        documents: visibleDocuments(p.documents, isStaff(actor)).map(({ url, storageId, contentHash, sourceKey, sourceItemId, ...d }) => {
+          let sourceLocation: string | undefined;
+          if (isStaff(actor)) { try { sourceLocation = sourcePath(url); } catch { /* Legacy portal file, not a SharePoint source. */ } }
+          return { ...d, ...(sourceLocation ? { sourceLocation } : {}) };
+        }),
       })),
       organizations,
     });

@@ -17,6 +17,8 @@ export interface Membership {
   userId: string;
   organizationId: string;
   role: MembershipRole;
+  /** Missing means organization-wide; an array limits access to these projects. */
+  projectIds?: string[];
   active: boolean;
   email: string;
 }

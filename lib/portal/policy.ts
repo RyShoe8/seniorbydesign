@@ -282,6 +282,7 @@ export function canRead(actor: Actor, project: Project) {
       actor.memberships.some(
         (m) =>
           m.active &&
+          (!m.projectIds || m.projectIds.includes(project._id)) &&
           [project.companyId, project.operatorId].includes(m.organizationId),
       ))
   );
@@ -295,6 +296,7 @@ export function actionMembership(
     (m) =>
       m.active &&
       m.role === "admin" &&
+      (!m.projectIds || m.projectIds.includes(project._id)) &&
       (m.organizationId === project.companyId ||
         (m.organizationId === project.operatorId &&
           (!approve || project.operatorApproval))),

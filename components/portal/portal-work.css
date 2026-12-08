@@ -249,3 +249,7 @@
 .portal-app[data-source-hints="off"] [data-source] { cursor: auto; }
 .portal-source-toggle { display: flex; align-items: center; gap: 10px; font-weight: 600; }
 .portal-source-toggle input { width: auto; }
+
+.portal-source-tooltip { overflow-wrap: anywhere; }
+.portal-project-invites { margin: 16px 0; }
+.portal-project-invites summary { cursor: pointer; font-weight: 600; }

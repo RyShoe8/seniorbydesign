@@ -13,6 +13,7 @@ import {
   staffRole,
 } from "./policy";
 import { canAccessPortalPreview } from "./access";
+import { invitedProjectAccess } from "./project-access";
 import { accountOrigin } from "./origins";
 import { renderAccountEmail, type AccountEmail } from "./email";
 import type { Actor, MembershipRole } from "./types";
@@ -23,6 +24,7 @@ interface AccountToken {
   kind: "invite" | "reset";
   organizationId?: string;
   role?: MembershipRole;
+  projectIds?: string[];
   staff?: boolean;
   expiresAt: Date;
   createdAt: Date;
@@ -59,7 +61,7 @@ export async function canManageOrganization(
   if (
     !isStaff(actor) &&
     !actor.memberships.some(
-      (m) => m.organizationId === org._id && m.role === "admin" && m.active,
+      (m) => m.organizationId === org._id && m.role === "admin" && m.active && !m.projectIds,
     )
   )
     throw new PortalError("Organization administrator access required", 403);
@@ -69,7 +71,7 @@ export async function issueToken(
   email: string,
   options: Pick<
     AccountToken,
-    "kind" | "createdBy" | "organizationId" | "role" | "staff"
+    "kind" | "createdBy" | "organizationId" | "role" | "staff" | "projectIds"
   >,
   /** Shown in the email as who sent the invitation. */
   invitedBy?: string,
@@ -112,7 +114,7 @@ export async function issueToken(
     options.kind === "reset"
       ? { kind: "reset", sentBy: adminReset ? invitedBy || "An SBD administrator" : undefined }
       : organization
-        ? { kind: "client-invite", organization: organization.name, organizationType: organization.type, role: options.role || "member", invitedBy }
+        ? { kind: "client-invite", organization: organization.name, organizationType: organization.type, role: options.role || "member", projectScoped: !!options.projectIds, invitedBy }
         : { kind: "staff-invite", invitedBy };
   const { subject, html, text: plain } = renderAccountEmail(message, url.href, origin);
   try {
@@ -231,6 +233,7 @@ export async function acceptToken(
             organizationId: token.organizationId,
             role: "admin",
             active: true,
+            projectIds: { $exists: false },
           },
           { session },
         ))
@@ -287,6 +290,7 @@ export async function acceptToken(
           { _id: membershipId },
           { session },
         );
+        const projectIds = invitedProjectAccess(priorMembership, token.projectIds);
         const membershipRole =
           priorMembership?.active && priorMembership.role === "admin"
             ? "admin"
@@ -299,8 +303,10 @@ export async function acceptToken(
               email: token.email,
               organizationId: token.organizationId,
               role: membershipRole,
+              ...(projectIds ? { projectIds } : {}),
               active: true,
             },
+            ...(!projectIds ? { $unset: { projectIds: "" as const } } : {}),
           },
           { upsert: true, session },
         );

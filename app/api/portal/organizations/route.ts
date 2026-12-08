@@ -16,6 +16,7 @@ import {
 } from "@/lib/portal/policy";
 import { rateLimit } from "@/lib/portal/rate-limit";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 export async function GET() {
   try {
     const actor = await requirePortalActor(),
@@ -35,7 +36,7 @@ export async function GET() {
       (o) =>
         isStaff(actor) ||
         actor.memberships.some(
-          (m) => m.organizationId === o._id && m.role === "admin",
+          (m) => m.organizationId === o._id && m.role === "admin" && !m.projectIds,
         ),
     );
     const members = await c.memberships
@@ -54,6 +55,7 @@ export async function GET() {
         email: 1,
         organizationId: 1,
         role: 1,
+        projectIds: 1,
         delivery: 1,
         expiresAt: 1,
       })
@@ -92,6 +94,31 @@ export async function POST(request: Request) {
       await c.organizations.insertOne(org);
       return json({ success: true });
     }
+    if (data.action === "invite-project") {
+      if (!isStaff(actor)) throw new PortalError("SBD staff required", 403);
+      const project = await c.projects.findOne({ _id: text(data.projectId, "Project"), archived: false });
+      if (!project) throw new PortalError("Project not found", 404);
+      await canManageOrganization(actor, project.companyId);
+      if (!Array.isArray(data.emails) || !data.emails.length || data.emails.length > 20)
+        throw new PortalError("Enter between 1 and 20 email addresses");
+      const emails = [...new Set(data.emails.map(validEmail))];
+      const results = [];
+      for (const email of emails) {
+        try {
+          await rateLimit(`invite:${actor.id}`, 30);
+          // Retain other pending project invitations when issuing a new single-use link.
+          const pending = await c.db.collection("accountTokens").find({ email, organizationId: project.companyId, kind: "invite", usedAt: { $exists: false }, revoked: { $ne: true }, expiresAt: { $gt: new Date() } }).toArray();
+          if (pending.some(token => !Array.isArray(token.projectIds)))
+            throw new PortalError("An account-wide invitation is already pending. Revoke it in Organizations before sending a project-only invitation.");
+          const projectIds = [...new Set([project._id, ...pending.flatMap(token => token.projectIds as string[])])];
+          await issueToken(email, { kind: "invite", organizationId: project.companyId, role: "member", projectIds, createdBy: actor.id }, actor.email);
+          results.push({ email, sent: true });
+        } catch (error) {
+          results.push({ email, sent: false, error: error instanceof PortalError ? error.message : "Unable to send invitation. Try again." });
+        }
+      }
+      return json({ results });
+    }
     const id = text(data.organizationId, "Organization");
     await canManageOrganization(actor, id);
     if (data.action === "rename") {
@@ -122,6 +149,7 @@ export async function POST(request: Request) {
           );
         return json({ success: true });
       }
+      const pendingProjectInvite = await c.db.collection("accountTokens").findOne({ email, organizationId: id, kind: "invite", projectIds: { $exists: true }, revoked: { $ne: true }, usedAt: { $exists: false } });
       const hasAdmin = await c.memberships.findOne({
         organizationId: id,
         role: "admin",
@@ -134,7 +162,8 @@ export async function POST(request: Request) {
       await issueToken(email, {
         kind: "invite",
         organizationId: id,
-        role,
+        role: pendingProjectInvite ? "member" : role,
+        ...(pendingProjectInvite ? { projectIds: pendingProjectInvite.projectIds as string[] } : {}),
         createdBy: actor.id,
       }, isStaff(actor) ? undefined : actor.email);
       return json({ success: true });

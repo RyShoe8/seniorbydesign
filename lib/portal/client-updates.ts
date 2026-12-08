@@ -51,7 +51,7 @@ export async function announceProject(projectId: string) {
     const members = await c.memberships
       .find({ organizationId: { $in: [project.companyId, project.operatorId] }, active: true })
       .toArray();
-    const recipients = [...new Set(members.map((member) => member.email.toLowerCase()))];
+    const recipients = [...new Set(members.filter(member => !member.projectIds || member.projectIds.includes(project._id)).map((member) => member.email.toLowerCase()))];
     const origin = accountOrigin("client");
     if (!recipients.length || !origin) return;
     const url = new URL(`/portal/projects/${encodeURIComponent(project._id)}`, origin).href;

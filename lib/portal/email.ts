@@ -3,7 +3,7 @@
 
 export type AccountEmail =
   | { kind: "staff-invite"; invitedBy?: string }
-  | { kind: "client-invite"; organization: string; organizationType: "company" | "operator"; role: "admin" | "member"; invitedBy?: string }
+  | { kind: "client-invite"; projectScoped?: boolean; organization: string; organizationType: "company" | "operator"; role: "admin" | "member"; invitedBy?: string }
   | { kind: "reset"; sentBy?: string };
 
 const INK = "#3f2c1f";
@@ -76,7 +76,7 @@ function content(email: AccountEmail): Content {
             "Follow each project's progress and upcoming installations",
             "View current quotes, presentations and documents",
           ],
-      note: `You'll only see projects connected to ${email.organization}. ${newAccount}`,
+      note: `${email.projectScoped ? "This invitation grants access only to projects selected by SBD; any existing access stays unchanged." : `You'll only see projects connected to ${email.organization}.`} ${newAccount}`,
       button: "Accept invitation",
       expiry: "This personal link works once and expires in 3 days. Please don't forward it.",
       ignore: "Not expecting this? You can ignore this email and no account will be created.",

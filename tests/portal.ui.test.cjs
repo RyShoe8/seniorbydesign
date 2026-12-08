@@ -149,3 +149,21 @@ test("presentation section leads with current files, keeps history, and hides im
   assert.match(docs, /Quote.pdf/);
   assert.doesNotMatch(docs, /Design presentation.pdf|Earlier presentation.pdf/);
 });
+
+
+test("project invitations explain scope and support multiple addresses", () => {
+  const ProjectInvites = require("../components/portal/ProjectInvites.tsx").default;
+  const html = render(ProjectInvites, { projectId: "southland", name: "Southland" });
+  assert.match(html, /<textarea/);
+  assert.match(html, /this project only/);
+  assert.match(html, /Send project invitations/);
+});
+
+test("file source paths appear in staff hints and not client markup", () => {
+  const ProjectFiles = require("../components/portal/ProjectFiles.tsx").default;
+  const data = { ...project, documents: [{ ...project.documents[0], sourceLocation: "/sites/SBDFiles/Shared Documents/Comm - Remodels/Southland/Quotes/Quote.pdf" }] };
+  const staff = render(ProjectFiles, { project: data, presentation: false, admin: false, staff: true, onChanged() {} });
+  assert.match(staff, /SharePoint:.*Southland\/Quotes\/Quote.pdf/);
+  const client = render(ProjectFiles, { project: data, presentation: false, admin: false, staff: false, onChanged() {} });
+  assert.doesNotMatch(client, /SBDFiles/);
+});

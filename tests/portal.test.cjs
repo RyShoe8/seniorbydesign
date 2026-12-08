@@ -223,3 +223,28 @@ test("inactive memberships and archived projects cannot leak", () => {
     false,
   );
 });
+
+
+test("project invitations restrict reads and approvals to selected projects", () => {
+  const scoped = actor("company:a", "admin");
+  scoped.memberships[0].projectIds = ["southland"];
+  assert.equal(canRead(scoped, { ...project, _id: "southland" }), true);
+  assert.equal(canRead(scoped, { ...project, _id: "another" }), false);
+  assert.equal(!!actionMembership(scoped, { ...project, _id: "another" }, true), false);
+  assert.equal(!!actionMembership(scoped, { ...project, _id: "southland" }, true), true);
+  scoped.memberships[0].role = "member";
+  assert.equal(!!actionMembership(scoped, { ...project, _id: "southland" }, true), false);
+  assert.equal(canRead(scoped, { ...project, _id: "southland", companyId: "company:b" }), false);
+  scoped.memberships[0].projectIds = [];
+  assert.equal(canRead(scoped, { ...project, _id: "southland" }), false);
+});
+
+test("accepting project invites adds selected access without reviving disabled grants", () => {
+  const { invitedProjectAccess } = require("../lib/portal/project-access.ts");
+  assert.deepEqual(invitedProjectAccess(null, ["southland"]), ["southland"]);
+  assert.deepEqual(invitedProjectAccess({ active: true, projectIds: ["one"] }, ["southland", "one"]), ["one", "southland"]);
+  assert.equal(invitedProjectAccess({ active: true }, ["southland"]), undefined);
+  assert.deepEqual(invitedProjectAccess({ active: false, projectIds: ["one"] }, ["southland"]), ["southland"]);
+  assert.deepEqual(invitedProjectAccess({ active: false }, ["southland"]), ["southland"]);
+  assert.equal(invitedProjectAccess({ active: true, projectIds: ["one"] }, undefined), undefined);
+});
