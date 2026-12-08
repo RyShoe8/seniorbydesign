@@ -1,26 +1,42 @@
 export default function SharePointMapping() {
   return <section aria-label="SharePoint mapping">
-    <h2>SharePoint mapping and file revisions</h2>
-    <p>Source library: <code>https://seniorbydesign.sharepoint.com/sites/SBDFiles/Shared Documents/Comm - Remodels</code>. Each project uses its linked folder beneath this library. Check the project’s Presentation section for its actual linked folder; hover over a published file to see its exact source path.</p>
-    <p>There are no four required subfolder names. The scanner walks the linked project folder and its subfolders. Filenames take priority over folder names. The names below are recommended conventions, not confirmation that Southland already has these folders.</p>
-    <div className="portal-tracker-scroll"><table><thead><tr><th>Suggested project subfolder</th><th>Portal destination</th><th>Publishing rule</th></tr></thead><tbody>
-      <tr><td>Presentations</td><td>Presentations</td><td>Automatic for presentation names, PowerPoint files and recognized FF&amp;E files.</td></tr>
-      <tr><td>Quotes</td><td>Documents / Quotes</td><td>Quote or proposal files require SBD review and publication. Associate the correct revision with its quote before approval.</td></tr>
-      <tr><td>Contracts</td><td>Documents / Contracts</td><td>Contract or agreement files require SBD review and publication.</td></tr>
-      <tr><td>Invoices</td><td>No dedicated invoice category</td><td>Not automatically recognized as invoices. Review and publish under Documents if appropriate. An invoice inside Share External can qualify as a generic document.</td></tr>
-      <tr><td>Share External</td><td>Documents</td><td>Generic client-facing documents import automatically unless their name indicates another category or excluded material.</td></tr>
+    <h2>How SharePoint files get into a project</h2>
+    <p><strong>The linked SharePoint folder determines which project gets the files.</strong> A file’s name helps decide whether it appears under Presentations, Quotes, Contracts or Documents within that project.</p>
+    <h3>1. Link the right folder to the project</h3>
+    <ol>
+      <li>In SharePoint, find this project’s folder inside <strong>SBD Files → Shared Documents → Comm - Remodels</strong>. Copy the folder’s link.</li>
+      <li>In the portal, open the project, choose <strong>Edit project details</strong>, paste the link into <strong>SharePoint folder</strong>, and save.</li>
+      <li>Keep that project’s files inside the linked folder or its subfolders. Link the individual project folder, not a parent folder containing several projects.</li>
+    </ol>
+    <p>For example: if Southland is linked to its own SharePoint folder, files found there belong to Southland in the portal. Putting “Southland” in a filename somewhere else does not send it to Southland.</p>
+    <p>If you leave the folder blank, the portal tries to find one using the project and client names. If it cannot find one clear match, you must link the folder yourself. You can also supply the folder through Smartsheet’s Portal Files Folder column, if that column is present.</p>
+    <p>To check the link, open the project’s <strong>Presentation</strong> section, expand <strong>SharePoint folder &amp; import options</strong>, and select <strong>Open project folder</strong>. Hover over a published file to see its exact source path when source tooltips are on.</p>
+    <p>Source library: <code>https://seniorbydesign.sharepoint.com/sites/SBDFiles/Shared Documents/Comm - Remodels</code></p>
+    <h3>2. Add the files you want clients to see</h3>
+    <p>You can use the subfolder names below to organize files inside the project folder. They are suggestions, not required names. The portal checks filenames first, then folder names, so make the filename match what the file actually is.</p>
+    <div className="portal-tracker-scroll"><table><thead><tr><th>File type / suggested subfolder</th><th>Where clients see it</th><th>What SBD needs to do</th></tr></thead><tbody>
+      <tr><td>Presentations</td><td>Presentation</td><td>Save the finished file in the linked project folder. Use “Presentation” in its name, or use a PowerPoint file. The portal adds it automatically. Recognized FF&amp;E presentations also work.</td></tr>
+      <tr><td>Quotes</td><td>Documents, labeled Quotes</td><td>Save the quote in the linked project folder. In the portal, open Documents, check for updates, open “files need review,” and choose Review file. Check the file, choose Quotes, then Publish file. Before asking the client to approve, select that document for the matching quote in the project’s Approvals section.</td></tr>
+      <tr><td>Contracts</td><td>Documents, labeled Contracts</td><td>Save the contract in the linked project folder. In Documents, check for updates, open “files need review,” and choose Review file. Check the file, choose Contracts, then Publish file. It is not shared automatically.</td></tr>
+      <tr><td>Invoices</td><td>Documents</td><td>There is no separate invoice section yet. Open the project’s Documents section, choose Add file, paste the invoice’s SharePoint file link, choose Documents, and Save file. Check the invoice is for this project before saving.</td></tr>
+      <tr><td>Share External</td><td>Documents</td><td>Use this subfolder only for files ready for clients. Ordinary documents placed here appear automatically. Files named as quotes or contracts still need review. An invoice placed here can appear automatically as a document.</td></tr>
     </tbody></table></div>
-    <p>Recognized drawings, floor plans and specifications also import as Documents. Working, draft, internal, budget, vendor and archived material is excluded or held for review. Do not put private financial files in Share External.</p>
-    <h3>Updating a PDF</h3>
-    <p>For an automatically imported file, replace the PDF at the same SharePoint path to keep its identity clear. Changed contents become a new saved portal version; earlier portal copies remain available. Identical contents do not create another version. The portal imports the file’s current contents, not the entire SharePoint version-history archive.</p>
-    <p>You may instead save a new PDF with the same descriptive base name and a higher REV number, such as Southland MC Presentation REV 2.pdf. The portal groups names after removing revision labels, dates and copy markers. Keep project, room and document names consistent; changing those may create a separate document. For quotes and contracts, review and publish every update manually, choosing the previous document as the version being replaced.</p>
-    <p>Automatic checks run every 30 minutes and after Smartsheet webhook updates. Imports are processed in batches, so a backlog or connection error can take longer than one interval. Use the SharePoint sync control in the project to request a check now. Newly discovered project folders can take up to six hours to appear in the folder index; linking the exact project folder bypasses discovery.</p>
+    <p>Floor plans, drawings and specifications can also appear automatically under Documents. Drafts, budgets, internal files, vendor files and archived material are skipped or held for review. Keep private files out of Share External.</p>
+    <p><strong>Adding a file manually?</strong> Open the correct portal project first. Add file saves the document to the project you have open, so check both the project name and the file before saving.</p>
+    <h3>3. Update a PDF without losing earlier copies</h3>
+    <p><strong>Easiest option:</strong> replace the existing PDF in SharePoint, keeping the same filename and folder. For files that sync automatically, the next check saves the changed PDF as the new portal version and keeps the earlier portal copy. Saving the same contents again does not add a duplicate.</p>
+    <p>If you prefer separate PDFs, keep the descriptive name the same and increase the revision number: <code>Southland MC Presentation REV 1.pdf</code>, then <code>Southland MC Presentation REV 2.pdf</code>. The portal ignores revision labels and dates when grouping names. Keep room and document names consistent so separate documents stay separate.</p>
+    <p><strong>Quotes and contracts still need SBD to publish each revision.</strong> Use Add file or Review file, and under <strong>This file is</strong> select <strong>New version of</strong> the earlier document. For a quote, confirm the new document in Approvals before asking for approval again.</p>
+    <p>The portal keeps copies it has imported. It does not copy all older versions from SharePoint’s own version history.</p>
+    <h3>When will changes appear?</h3>
+    <p>The portal checks every 30 minutes and after Smartsheet sends an update. Files are copied in batches, so a backlog or connection problem can take longer. Use <strong>Check for updates</strong> in the project’s Presentation or Documents section to check now. Files that need review appear to clients only after SBD publishes them.</p>
+    <p>If you rely on automatic folder matching, a new project folder can take up to six hours to be discovered. Pasting its exact link into Edit project details avoids that wait.</p>
     <details><summary>Southland walkthrough for Gianna, Jackie and Tiffany</summary><ol>
-      <li>As SBD staff, open Southland → Contacts and invite the approved client email addresses. Confirm this project is the intended access scope.</li>
-      <li>Open Presentation, confirm the linked SharePoint folder, check for updates and review files awaiting publication.</li>
-      <li>Hover over a published file to inspect its source path. Update a presentation PDF, check again, and confirm the current copy and Earlier versions.</li>
-      <li>Review and publish quote or contract revisions explicitly; confirm the quote-document association before requesting client approval.</li>
-      <li>Using a separate client account, verify that only authorized projects and shared files are visible. Project-viewer invitations do not grant quote approval rights.</li>
+      <li>Open Southland and confirm its linked folder. Southland’s actual folder spelling still needs to be checked in SharePoint.</li>
+      <li>Open Contacts and invite the approved client addresses. Each person gets this project in addition to any access they already have.</li>
+      <li>Save a presentation in the linked folder, choose Check for updates, and hover over the imported file to confirm where it came from.</li>
+      <li>Replace that PDF, check again, and confirm the new copy and Earlier versions. Review and publish quotes and contracts separately.</li>
+      <li>Sign in with a separate client account and verify the assigned projects and shared files. Project-viewer invitations do not grant quote approval rights.</li>
     </ol></details>
   </section>;
 }
