@@ -167,3 +167,18 @@ test("file source paths appear in staff hints and not client markup", () => {
   const client = render(ProjectFiles, { project: data, presentation: false, admin: false, staff: false, onChanged() {} });
   assert.doesNotMatch(client, /SBDFiles/);
 });
+
+
+test("Documents library exposes source hints on current and earlier files for staff only", () => {
+  const source = "/sites/SBDFiles/Shared Documents/Comm - Remodels/Southland/Presentations/Presentation.pdf";
+  const props = { view: "documents", projects: [{ ...project, documents: [
+    { ...project.documents[0], sourceLocation: source },
+    { ...project.documents[0], id: "prior", historical: true, sourceLocation: source + ".old" },
+    { ...project.documents[0], id: "legacy" },
+  ] }], organizations, search: "", org: "", name: id => id, setSearch() {}, setOrg() {}, open() {}, navigate() {} };
+  const staff = render(PortalPortfolio, { ...props, staff: true });
+  assert.equal((staff.match(/data-source="SharePoint:/g) || []).length, 2);
+  assert.match(staff, /No SharePoint source path is recorded/);
+  const client = render(PortalPortfolio, { ...props, staff: false });
+  assert.doesNotMatch(client, /SBDFiles|No SharePoint source path/);
+});

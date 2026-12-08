@@ -563,6 +563,7 @@ export function PortalPortfolio({
                   .map((d) => (
                     <a
                       className="portal-library-row"
+                      data-source={staff ? d.sourceLocation ? `SharePoint: ${d.sourceLocation}. This portal version is a saved copy from the last import; the source may have changed since then.` : "Portal: No SharePoint source path is recorded for this file." : undefined}
                       key={d.id}
                       href={`/api/portal/documents?project=${p._id}&document=${d.id}`}
                       target="_blank"
@@ -589,6 +590,7 @@ export function PortalPortfolio({
                       .map((d) => (
                         <a
                           className="portal-library-row"
+                      data-source={staff ? d.sourceLocation ? `SharePoint: ${d.sourceLocation}. This portal version is a saved copy from the last import; the source may have changed since then.` : "Portal: No SharePoint source path is recorded for this file." : undefined}
                           key={d.id}
                           href={`/api/portal/documents?project=${p._id}&document=${d.id}`}
                           target="_blank"
