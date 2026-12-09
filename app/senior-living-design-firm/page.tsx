@@ -1,13 +1,13 @@
 import { Metadata } from 'next';
-import Link from 'next/link';
-import NewsletterCTA from '@/components/NewsletterCTA';
-import WarehouseGallery from '@/components/WarehouseGallery';
-import FaqSection from '@/components/FaqSection';
-import PageSchema from '@/components/PageSchema';
-import HubLinksSection from '@/components/HubLinksSection';
-import EntityContactBlock from '@/components/EntityContactBlock';
-import SeoImage from '@/components/SeoImage';
-import { generateSEOMetadata, BreadcrumbSchema, VideoObjectSchema, FAQPageSchema } from '@/components/SEO';
+import Link from '@/components/v2/PreviewLink';
+import NewsletterCTA from '@/components/v2/NewsletterCTA';
+import WarehouseGallery from '@/components/v2/WarehouseGallery';
+import FaqSection from '@/components/v2/FaqSection';
+import PageSchema from '@/components/v2/PageSchema';
+import HubLinksSection from '@/components/v2/HubLinksSection';
+import EntityContactBlock from '@/components/v2/EntityContactBlock';
+import SeoImage from '@/components/v2/SeoImage';
+import { generateSEOMetadata, BreadcrumbSchema, VideoObjectSchema, FAQPageSchema } from '@/components/v2/SEO';
 import {
   FIRM_TITLE,
   FIRM_META_DESCRIPTION,
@@ -63,7 +63,7 @@ export default function SeniorLivingDesignFirmPage() {
         ]}
       />
 
-      <section className={styles.firmHero}>
+      <section className={`${styles.firmHero} sbd-page-hero`}>
         <div className={styles.firmHeroImage}>
           <SeoImage
             src={STATIC_IMAGES.firmHero}
@@ -84,6 +84,27 @@ export default function SeniorLivingDesignFirmPage() {
           <p className={styles.introParagraph}>{FIRM_INTRO}</p>
           <EntityContactBlock variant="full" className={styles.entityContact} />
         </div>
+      </section>
+
+      <section className={styles.figures} aria-label="Senior By Design in numbers">
+        <dl className={`container ${styles.figuresGrid}`}>
+          <div>
+            <dt>Dallas design center and warehouse</dt>
+            <dd>
+              35,000 <small>sq ft</small>
+            </dd>
+          </div>
+          <div>
+            <dt>Senior living communities designed</dt>
+            <dd>300<small>+</small></dd>
+          </div>
+          <div>
+            <dt>Procured in acquisitions</dt>
+            <dd>
+              $100M<small>+</small>
+            </dd>
+          </div>
+        </dl>
       </section>
 
       <section className="firm-section section-padding bg-warm-grey reveal-on-scroll">
@@ -124,6 +145,7 @@ export default function SeniorLivingDesignFirmPage() {
         <div className="container">
           <div className={styles.videoWrapper}>
             <iframe
+              loading="lazy"
               width="560"
               height="315"
               src="https://www.youtube.com/embed/eRI9GKC_VmA?si=2JRGGP4UxMDYF2ci"
@@ -141,31 +163,39 @@ export default function SeniorLivingDesignFirmPage() {
       <section className="firm-section section-padding reveal-on-scroll">
         <div className="container">
           <h2 className={styles.centeredHeading}>Communities We Serve</h2>
-          <div className={styles.communitiesGrid}>
-            {FIRM_COMMUNITIES_SENIOR_LIVING.map((community) => {
-              const link = communityLabelLink(community);
-              return (
-                <div key={community} className={styles.communityPill}>
-                  {link ? (
-                    <Link href={link.href} className={styles.communityPillLink}>{community}</Link>
-                  ) : (
-                    <span>{community}</span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-          <div className={styles.multifamilyGroup}>
-            <h3 className={styles.multifamilyHeading}>Multifamily &amp; Mixed-Use</h3>
-            <div className={styles.multifamilyGrid}>
-              <div className={styles.staticPill}><span>High-Rise</span></div>
-              <div className={styles.staticPill}><span>Mid-Rise</span></div>
-              <div className={styles.staticPill}><span>Mixed-Use</span></div>
-              <div className={styles.staticPill}><span>Transit-Oriented</span></div>
-              <div className={styles.staticPill}><span>Garden-Style</span></div>
-              <div className={styles.staticPill}><span>Affordable Housing</span></div>
-              <div className={styles.staticPill}><span>Model Units</span></div>
-              <div className={styles.staticPill}><span>Redevelopment</span></div>
+          <div className={styles.communityColumns}>
+            <div>
+              <h3 className={styles.communityLabel}>Senior Living</h3>
+              <ul className={styles.communityList}>
+                {FIRM_COMMUNITIES_SENIOR_LIVING.map((community) => {
+                  const link = communityLabelLink(community);
+                  return (
+                    <li key={community}>
+                      {link ? (
+                        <Link href={link.href} className={styles.communityLink}>
+                          {community}
+                          <span aria-hidden="true">→</span>
+                        </Link>
+                      ) : (
+                        <span>{community}</span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+            <div>
+              <h3 className={styles.communityLabel}>Multifamily &amp; Mixed-Use</h3>
+              <ul className={`${styles.communityList} ${styles.communityListQuiet}`}>
+                <li><span>High-Rise</span></li>
+                <li><span>Mid-Rise</span></li>
+                <li><span>Mixed-Use</span></li>
+                <li><span>Transit-Oriented</span></li>
+                <li><span>Garden-Style</span></li>
+                <li><span>Affordable Housing</span></li>
+                <li><span>Model Units</span></li>
+                <li><span>Redevelopment</span></li>
+              </ul>
             </div>
           </div>
         </div>
@@ -193,6 +223,7 @@ export default function SeniorLivingDesignFirmPage() {
         <div className="container">
           <div className={styles.videoWrapper}>
             <iframe
+              loading="lazy"
               width="560"
               height="315"
               src="https://www.youtube.com/embed/au7HLQnwb6I?si=WFrKFX6ek1TodzJl"

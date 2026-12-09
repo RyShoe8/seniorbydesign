@@ -22,7 +22,6 @@
   padding-bottom: 100px;
 }
 
-
 .firmHeroImage h1 {
   position: relative;
   z-index: 2;
@@ -90,7 +89,10 @@
   font-size: 1.05rem;
   color: var(--sbd-brown);
   font-weight: 500;
-  transition: background 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+  transition:
+    background 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
   will-change: transform;
 }
 
@@ -306,7 +308,7 @@
 
 .featureList li:before,
 .featureListCentered li:before {
-  content: '✓';
+  content: "✓";
   position: absolute;
   left: 0;
   color: var(--sbd-gold);
@@ -332,7 +334,9 @@
   aspect-ratio: 4 / 3;
   position: relative;
   cursor: pointer;
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  transition:
+    transform 0.3s ease,
+    box-shadow 0.3s ease;
   contain: layout style paint;
 }
 
@@ -387,6 +391,237 @@
   }
 }
 
+.communityPill {
+  border-radius: 3px;
+  box-shadow: none;
+  background: #f6f1e8;
+  font-size: 14px;
+}
+.communityPill:hover {
+  transform: none;
+  box-shadow: none;
+}
+.galleryItem {
+  border-radius: 4px;
+  box-shadow: none;
+}
+.galleryItem:hover {
+  transform: none;
+  box-shadow: none;
+}
+.culturePullQuote {
+  font-size: 32px;
+  border-left: 2px solid #c7aa77;
+  padding-left: 25px;
+  background: none;
+}
 
+/* V2 detail and interaction polish */
 
+.twoColumn { gap: clamp(28px, 5vw, 72px); align-items: center; }
+.cultureImage, .videoWrapper { border-radius: 3px; box-shadow: none; overflow: hidden; }
+.columnList li, .featureList li { font-size: 15px; line-height: 1.85; padding-top: 10px; padding-bottom: 10px; }
+.communityPill { border: 1px solid #ded3c1; padding: 18px 22px; }
+.communitiesGrid, .multifamilyGrid { gap: 16px; }
+.entityContact { border-top: 1px solid #ded3c1; padding-top: 24px; margin-top: 28px; }
 
+/* Community types read as headings, not footnotes. */
+.communitiesGrid {
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 14px;
+  max-width: 1040px;
+}
+.communityPill,
+.staticPill {
+  min-height: 84px;
+  padding: 20px 24px;
+  border-radius: 0;
+  font-family: var(--font-heading), Georgia, serif;
+  font-size: 24px;
+  line-height: 1.25;
+  color: #3a2c22;
+}
+.communityPill {
+  background: #fffdf8;
+  border: 1px solid #e3d7c3;
+  border-left: 3px solid #b08d57;
+}
+.communityPill:hover {
+  box-shadow: none;
+  border-color: #b08d57;
+}
+.communityPillLink {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+}
+.staticPill {
+  border: 1px solid #e3d7c3;
+  font-size: 22px;
+}
+.multifamilyGroup {
+  max-width: 1040px;
+}
+.multifamilyHeading {
+  font-size: clamp(28px, 3vw, 36px);
+  margin-bottom: 24px;
+}
+.multifamilyGrid {
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 14px;
+}
+@media (max-width: 760px) {
+  .communitiesGrid,
+  .multifamilyGrid {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .communityPill,
+  .staticPill {
+    min-height: 72px;
+    padding: 14px 12px;
+    font-size: 19px;
+  }
+}
+
+/* The firm in three figures, on dark walnut. */
+.figures {
+  background: #2b1e16;
+  padding: clamp(56px, 7vw, 104px) 0;
+}
+.figuresGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 0;
+  margin-bottom: 0;
+}
+.figuresGrid > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 18px;
+  padding: 6px clamp(20px, 3.4vw, 56px);
+  border-left: 1px solid #b08d5759;
+}
+.figuresGrid > div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.figuresGrid dd {
+  margin: 0;
+  font-family: var(--font-heading), Georgia, serif;
+  font-size: clamp(54px, 7.2vw, 112px);
+  font-weight: 300;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+  color: #f5eee2;
+  font-variant-numeric: lining-nums;
+  white-space: nowrap;
+}
+.figuresGrid dd small {
+  font-size: 0.3em;
+  font-style: italic;
+  letter-spacing: 0;
+  color: #d8bf92;
+}
+.figuresGrid dt {
+  max-width: 240px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.7;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #d8bf92;
+}
+
+/* Communities we serve: two ruled lists instead of rows of boxes. */
+.communityColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(40px, 7vw, 120px);
+  max-width: 1120px;
+  margin: 0 auto;
+  align-items: start;
+}
+.communityColumns .communityLabel {
+  margin: 0 0 14px;
+  font-family: var(--font-body), sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: #7d5f2e;
+}
+.communityList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid #b08d57;
+}
+.communityList li {
+  border-bottom: 1px solid #e3d7c3;
+  font-family: var(--font-heading), Georgia, serif;
+  font-size: clamp(26px, 2.6vw, 36px);
+  line-height: 1.2;
+  color: #3a2c22;
+}
+.communityList li > span,
+.communityList .communityLink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  padding: 16px 4px 16px 0;
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.5s ease, padding 0.6s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+.communityList .communityLink span {
+  font-size: 20px;
+  color: #7d5f2e;
+  transition: transform 0.6s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+.communityList .communityLink:hover {
+  padding-left: 12px;
+  color: #7d5f2e;
+}
+.communityList .communityLink:hover span {
+  transform: translateX(6px);
+}
+.communityListQuiet {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 28px;
+}
+.communityListQuiet li {
+  font-size: clamp(20px, 1.9vw, 25px);
+  color: #5a4c3e;
+}
+.communityListQuiet li > span {
+  padding: 13px 0;
+}
+@media (max-width: 860px) {
+  .figuresGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 34px;
+  }
+  .figuresGrid > div {
+    padding: 0 0 0 22px;
+    border-left: 1px solid #b08d5759;
+  }
+  .figuresGrid > div:first-child {
+    padding-left: 22px;
+    border-left: 1px solid #b08d5759;
+  }
+  .figuresGrid dd {
+    font-size: clamp(54px, 17vw, 84px);
+  }
+  .figuresGrid dt {
+    max-width: none;
+  }
+  .communityColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

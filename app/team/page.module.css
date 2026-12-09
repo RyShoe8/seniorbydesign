@@ -21,7 +21,6 @@
   padding-bottom: 70px;
 }
 
-
 .teamHeroImage h1 {
   position: relative;
   z-index: 2;
@@ -159,7 +158,12 @@
   left: 0;
   right: 0;
   padding: var(--spacing-md);
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.7) 0%, rgba(0, 0, 0, 0.4) 60%, transparent 100%);
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.7) 0%,
+    rgba(0, 0, 0, 0.4) 60%,
+    transparent 100%
+  );
   z-index: 2;
 }
 
@@ -170,7 +174,9 @@
   font-size: 28px;
   font-weight: 600;
   line-height: 1.2;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8), 0 1px 3px rgba(0, 0, 0, 0.9);
+  text-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.8),
+    0 1px 3px rgba(0, 0, 0, 0.9);
   letter-spacing: 0.02em;
 }
 
@@ -181,7 +187,9 @@
   font-weight: 500;
   margin: 0;
   line-height: 1.3;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8), 0 1px 3px rgba(0, 0, 0, 0.9);
+  text-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.8),
+    0 1px 3px rgba(0, 0, 0, 0.9);
   letter-spacing: 0.01em;
 }
 
@@ -207,6 +215,50 @@
   }
 }
 
+.teamGrid {
+  gap: 26px;
+}
+.teamMemberCard {
+  border-radius: 4px;
+}
+.teamMemberCard:hover {
+  transform: none;
+}
+.memberInfoOverlay h3 {
+  font-style: normal;
+  font-weight: 400;
+  text-shadow: none;
+}
+.memberInfoOverlay p {
+  font-size: 12px;
+  color: #ead8b7;
+  text-shadow: none;
+}
+.teamPhotoWrapper {
+  border-radius: 4px;
+  box-shadow: none;
+}
 
+/* V2 detail and interaction polish */
 
+.teamGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px 28px; }
+.teamMemberCard { aspect-ratio: auto; overflow: visible; }
+.memberImageWrapper, .memberPlaceholder { height: auto; aspect-ratio: 4 / 5; border-radius: 3px; }
+.memberInfoOverlay { position: relative; padding: 22px 24px 20px; background: none; border-bottom: 1px solid #ddd2c1; }
+.memberInfoOverlay h3 { color: #593825; font-size: 30px; }
+.memberInfoOverlay p { color: #806a4d; font-size: 13px; }
+.quote { max-width: 900px; margin: 0 auto 24px; font-family: var(--font-heading); font-size: clamp(28px, 3vw, 40px); }
+.quoteAuthor { font-size: 12px; letter-spacing: 1px; color: #806a4d; }
 
+/* Smaller portraits: four to a row, so the team reads as a group rather than a wall of large photos. */
+.teamGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 44px 26px; max-width: 1120px; margin: 0 auto; }
+.teamGrid .memberInfoOverlay { padding: 16px 16px 16px; }
+.teamGrid .memberInfoOverlay h3 { font-size: 22px; line-height: 1.2; margin-bottom: 6px; letter-spacing: 0; }
+.teamGrid .memberInfoOverlay p { font-size: 11px; line-height: 1.5; letter-spacing: 0.16em; text-transform: uppercase; color: #7d5f2e; }
+@media(max-width: 1000px) { .teamGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 780px; } }
+@media(max-width: 680px) {
+  .teamGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 16px; max-width: 460px; }
+  .teamGrid .memberInfoOverlay { padding: 12px 12px 14px; }
+  .teamGrid .memberInfoOverlay h3 { font-size: 19px; }
+  .teamGrid .memberInfoOverlay p { font-size: 10.5px; letter-spacing: 0.12em; }
+}

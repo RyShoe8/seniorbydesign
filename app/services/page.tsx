@@ -1,10 +1,10 @@
 import { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/v2/PreviewLink';
 import { getServices } from '../actions';
-import NewsletterCTA from '@/components/NewsletterCTA';
-import PageSchema from '@/components/PageSchema';
-import SeoImage from '@/components/SeoImage';
-import { generateSEOMetadata, BreadcrumbSchema, IndexItemListSchema } from '@/components/SEO';
+import NewsletterCTA from '@/components/v2/NewsletterCTA';
+import PageSchema from '@/components/v2/PageSchema';
+import SeoImage from '@/components/v2/SeoImage';
+import { generateSEOMetadata, BreadcrumbSchema, IndexItemListSchema } from '@/components/v2/SEO';
 import { normalizeServiceSlug } from '@/lib/service-slug';
 import {
   SERVICES_INDEX_H1,
@@ -149,7 +149,7 @@ export default async function Services() {
         ]}
       />
       <div className="services-page">
-        <section className={styles.servicesHero}>
+        <section className={`${styles.servicesHero} sbd-page-hero`}>
           <div className={styles.servicesHeroImage}>
             <SeoImage
               src={STATIC_IMAGES.servicesHero}

@@ -1,6 +1,6 @@
 import { Metadata } from 'next';
-import PageSchema from '@/components/PageSchema';
-import { generateSEOMetadata, BreadcrumbSchema } from '@/components/SEO';
+import PageSchema from '@/components/v2/PageSchema';
+import { generateSEOMetadata, BreadcrumbSchema } from '@/components/v2/SEO';
 import styles from './page.module.css';
 
 export const metadata: Metadata = generateSEOMetadata({
@@ -34,7 +34,7 @@ export default function PrivacyPolicy() {
 
         <section>
           <h2>2. Information We Collect</h2>
-          
+
           <h3>2.1 Information You Provide</h3>
           <p>We collect information that you voluntarily provide to us, including:</p>
           <ul>
@@ -82,7 +82,7 @@ export default function PrivacyPolicy() {
         <section>
           <h2>5. How We Share Your Information</h2>
           <p>We may share your information in the following circumstances:</p>
-          
+
           <h3>5.1 Service Providers</h3>
           <p>We use third-party service providers to help us operate our business and administer activities on our behalf, including:</p>
           <ul>
@@ -122,7 +122,7 @@ export default function PrivacyPolicy() {
         <section>
           <h2>7. Your Rights (GDPR & CCPA)</h2>
           <p>Depending on your location, you may have the following rights regarding your personal information:</p>
-          
+
           <h3>7.1 Access</h3>
           <p>You have the right to request access to the personal information we hold about you.</p>
 

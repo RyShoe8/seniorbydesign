@@ -1,10 +1,10 @@
 import { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/v2/PreviewLink';
 import { getBlogPosts } from '../actions';
-import NewsletterCTA from '@/components/NewsletterCTA';
-import PageSchema from '@/components/PageSchema';
-import SeoImage from '@/components/SeoImage';
-import { generateSEOMetadata, BreadcrumbSchema, IndexItemListSchema } from '@/components/SEO';
+import NewsletterCTA from '@/components/v2/NewsletterCTA';
+import PageSchema from '@/components/v2/PageSchema';
+import SeoImage from '@/components/v2/SeoImage';
+import { generateSEOMetadata, BreadcrumbSchema, IndexItemListSchema } from '@/components/v2/SEO';
 import { BLOG_INDEX_TITLE, BLOG_INDEX_META, BLOG_INDEX_SUBTITLE, BLOG_INDEX_INTRO } from '@/lib/team-seo';
 import { blogFeaturedAlt, heroAlt, STATIC_IMAGES } from '@/lib/image-seo';
 import styles from './page.module.css';
@@ -62,7 +62,7 @@ export default async function Blog() {
             : []),
         ]}
       />
-      <section className={styles.blogHero}>
+      <section className={`${styles.blogHero} sbd-page-hero`}>
         <div className={styles.blogHeroImage}>
           <SeoImage
             src={STATIC_IMAGES.blogHero}

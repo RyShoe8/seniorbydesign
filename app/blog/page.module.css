@@ -21,7 +21,6 @@
   padding-bottom: 100px;
 }
 
-
 .blogHeroImage h1 {
   position: relative;
   z-index: 2;
@@ -157,6 +156,41 @@
   color: var(--sbd-brown);
 }
 
-
-
-
+/* Journal cards */
+.blogGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px;
+}
+.blogCard {
+  border: 1px solid #e6ded2;
+  border-radius: 4px;
+  box-shadow: none;
+  background: #fffefa;
+}
+.blogCard:hover {
+  box-shadow: none;
+  border-color: #c3ad89;
+}
+.blogImage {
+  height: 280px;
+  aspect-ratio: 16/10;
+}
+.blogContentWrapper {
+  padding: 28px;
+}
+.blogContentWrapper h2 {
+  font-size: 32px;
+}
+.blogExcerpt {
+  font-size: 14px;
+  line-height: 1.8;
+}
+@media (max-width: 760px) {
+  .blogGrid {
+    grid-template-columns: 1fr;
+  }
+  .blogImage {
+    height: 240px;
+  }
+}

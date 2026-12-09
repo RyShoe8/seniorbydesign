@@ -1,13 +1,13 @@
 import { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
-import NewsletterCTA from '@/components/NewsletterCTA';
-import RelatedServices from '@/components/RelatedServices';
-import SeeOurWork from '@/components/SeeOurWork';
+import NewsletterCTA from '@/components/v2/NewsletterCTA';
+import RelatedServices from '@/components/v2/RelatedServices';
+import SeeOurWork from '@/components/v2/SeeOurWork';
 import { getService } from '../../actions';
-import SeoImage from '@/components/SeoImage';
-import { serviceHeroAlt } from '@/lib/image-seo';
-import PageSchema from '@/components/PageSchema';
-import { generateSEOMetadata, ServiceSchema, BreadcrumbSchema } from '@/components/SEO';
+import SeoImage from '@/components/v2/SeoImage';
+import { serviceHeroAlt, STATIC_IMAGES } from '@/lib/image-seo';
+import PageSchema from '@/components/v2/PageSchema';
+import { generateSEOMetadata, ServiceSchema, BreadcrumbSchema } from '@/components/v2/SEO';
 import { normalizeServiceSlug } from '@/lib/service-slug';
 import { metaDescriptionForServiceBody, serviceBodyPlainTextForSchema } from '@/lib/blog-seo';
 import { servicePageTitle, servicePageH1, servicePageIntro } from '@/lib/services-seo';
@@ -90,19 +90,16 @@ export default async function ServicePage({ params }: Props) {
           ]),
         ]}
       />
-      <section className={styles.serviceHero}>
+      <section className={`${styles.serviceHero} sbd-page-hero`}>
         <div className={styles.serviceHeroImage}>
-          {service.heroImage ? (
-            <SeoImage
-              src={service.heroImage}
-              alt={serviceHeroAlt(pageH1)}
-              fill
-              className={styles.heroImage}
-              priority
-            />
-          ) : (
-            <div className={styles.heroPlaceholder} />
-          )}
+          {/* A service without its own photo still opens on an interior, not a blank banner. */}
+          <SeoImage
+            src={service.heroImage || STATIC_IMAGES.servicesHero}
+            alt={serviceHeroAlt(pageH1)}
+            fill
+            className={styles.heroImage}
+            priority
+          />
           <h1>{pageH1}</h1>
         </div>
       </section>

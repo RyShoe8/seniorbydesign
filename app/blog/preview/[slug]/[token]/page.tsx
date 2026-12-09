@@ -1,8 +1,8 @@
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getBlogPostForPreview } from '../../../../actions';
-import PageSchema from '@/components/PageSchema';
-import { generateSEOMetadata, BreadcrumbSchema } from '@/components/SEO';
+import PageSchema from '@/components/v2/PageSchema';
+import { generateSEOMetadata, BreadcrumbSchema } from '@/components/v2/SEO';
 import { BlogPostArticle } from '../../../BlogPostArticle';
 import { metaDescription, titleDerivedKeywords, BASE_BLOG_KEYWORDS } from '@/lib/blog-seo';
 

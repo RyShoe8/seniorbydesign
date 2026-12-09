@@ -1,6 +1,6 @@
 import { Metadata } from 'next';
-import PageSchema from '@/components/PageSchema';
-import { generateSEOMetadata, BreadcrumbSchema } from '@/components/SEO';
+import PageSchema from '@/components/v2/PageSchema';
+import { generateSEOMetadata, BreadcrumbSchema } from '@/components/v2/SEO';
 
 export const metadata: Metadata = generateSEOMetadata({
   title: 'Newsletter & Brochure - Senior By Design',

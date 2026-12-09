@@ -1,6 +1,6 @@
 import { Metadata } from 'next';
-import { generateSEOMetadata, BreadcrumbSchema } from '@/components/SEO';
-import PageSchema from '@/components/PageSchema';
+import { generateSEOMetadata, BreadcrumbSchema } from '@/components/v2/SEO';
+import PageSchema from '@/components/v2/PageSchema';
 import { formatAddressSingleLine, formatPhoneDisplay } from '@/lib/geo-entity';
 
 export const metadata: Metadata = generateSEOMetadata({

@@ -1,10 +1,10 @@
 import { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/v2/PreviewLink';
 import { getTeamMembers } from '../actions';
-import NewsletterCTA from '@/components/NewsletterCTA';
-import PageSchema from '@/components/PageSchema';
-import SeoImage from '@/components/SeoImage';
-import { generateSEOMetadata, BreadcrumbSchema } from '@/components/SEO';
+import NewsletterCTA from '@/components/v2/NewsletterCTA';
+import PageSchema from '@/components/v2/PageSchema';
+import SeoImage from '@/components/v2/SeoImage';
+import { generateSEOMetadata, BreadcrumbSchema } from '@/components/v2/SEO';
 import { TEAM_INDEX_TITLE, TEAM_INDEX_H1, TEAM_INDEX_META, TEAM_INDEX_INTRO } from '@/lib/team-seo';
 import { heroAlt, STATIC_IMAGES, teamMemberAlt } from '@/lib/image-seo';
 import styles from './page.module.css';
@@ -36,7 +36,7 @@ export default async function Team() {
           ]),
         ]}
       />
-      <section className={styles.teamHero}>
+      <section className={`${styles.teamHero} sbd-page-hero`}>
         <div className={styles.teamHeroImage}>
           <SeoImage
             src={STATIC_IMAGES.teamHero}
@@ -99,22 +99,18 @@ export default async function Team() {
                       fill
                       className={styles.memberImage}
                       sizes="(max-width: 768px) 250px, 300px"
-                      loading={index < 6 ? 'eager' : 'lazy'}
+                      loading="lazy"
                       unoptimized={true}
                     />
-                    <div className={styles.memberInfoOverlay}>
-                      <h3>{member.name}</h3>
-                      <p>{member.title}</p>
-                    </div>
                   </div>
                 ) : (
                   <div className={styles.memberPlaceholder}>
-                    <div className={styles.memberInfoOverlay}>
-                      <h3>{member.name}</h3>
-                      <p>{member.title}</p>
-                    </div>
                   </div>
                 )}
+                <div className={styles.memberInfoOverlay}>
+                  <h3>{member.name}</h3>
+                  <p>{member.title}</p>
+                </div>
               </Link>
             ))}
           </div>

@@ -21,7 +21,6 @@
   padding-bottom: 100px;
 }
 
-
 .servicesHeroImage h1 {
   position: relative;
   z-index: 2;
@@ -107,7 +106,7 @@
 }
 
 .bulletsColumn li:before {
-  content: '•';
+  content: "•";
   position: absolute;
   left: 0;
   color: var(--sbd-gold);
@@ -210,6 +209,43 @@
   }
 }
 
-
-
-
+.serviceHeader {
+  text-align: left;
+  max-width: 850px;
+}
+.serviceHeader h2 {
+  font-size: 42px;
+}
+.serviceHeader p {
+  font-size: 16px;
+  line-height: 1.8;
+}
+.servicePromo {
+  border-bottom: 1px solid #ded4c4;
+  margin-bottom: 60px;
+  padding-bottom: 60px;
+}
+.serviceBullets {
+  background: #f3f0e8;
+  padding: 28px;
+  border-radius: 4px;
+  gap: 30px;
+}
+.bulletsColumn li {
+  font-size: 14px;
+  line-height: 1.7;
+}
+.serviceImage {
+  border-radius: 4px;
+  box-shadow: none;
+}
+@media (max-width: 760px) {
+  .serviceHeader h2 {
+    font-size: 34px;
+  }
+  .serviceBullets {
+    padding: 22px;
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}

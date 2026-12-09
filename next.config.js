@@ -43,6 +43,8 @@ const nextConfig = {
         destination: 'https://seniorbydesign.com/:path*',
         permanent: true,
       },
+      { source: '/v2', destination: '/', permanent: true },
+      { source: '/v2/:path*', destination: '/:path*', permanent: true },
       {
         source: '/design-guide',
         destination: '/experience',

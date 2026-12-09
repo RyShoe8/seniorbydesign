@@ -1,8 +1,8 @@
 import { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { getPublishedBlogPost, getRelatedBlogPosts } from '../../actions';
-import PageSchema from '@/components/PageSchema';
-import { generateSEOMetadata, ArticleSchema, BreadcrumbSchema } from '@/components/SEO';
+import PageSchema from '@/components/v2/PageSchema';
+import { generateSEOMetadata, ArticleSchema, BreadcrumbSchema } from '@/components/v2/SEO';
 import { BlogPostArticle } from '../BlogPostArticle';
 import { normalizeSlug } from '@/lib/slug';
 import {

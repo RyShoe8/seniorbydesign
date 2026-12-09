@@ -1,10 +1,10 @@
 import { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { getTeamMember } from '../../actions';
-import SeoImage from '@/components/SeoImage';
-import Link from 'next/link';
-import PageSchema from '@/components/PageSchema';
-import { generateSEOMetadata, PersonSchema, BreadcrumbSchema } from '@/components/SEO';
+import SeoImage from '@/components/v2/SeoImage';
+import Link from '@/components/v2/PreviewLink';
+import PageSchema from '@/components/v2/PageSchema';
+import { generateSEOMetadata, PersonSchema, BreadcrumbSchema } from '@/components/v2/SEO';
 import { metaDescriptionForTeamMember } from '@/lib/team-seo';
 import { normalizeSlug } from '@/lib/slug';
 import {
@@ -97,7 +97,7 @@ export default async function TeamMemberPage({ params }: Props) {
           ]),
         ]}
       />
-      <section className={styles.memberHero}>
+      <section className={`${styles.memberHero} sbd-page-hero`}>
         <div className={styles.memberHeroImage}>
           <SeoImage
             src={STATIC_IMAGES.teamHero}

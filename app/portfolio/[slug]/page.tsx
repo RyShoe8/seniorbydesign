@@ -1,13 +1,13 @@
 import { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/v2/PreviewLink';
 import { notFound } from 'next/navigation';
 import { getPortfolioCategory } from '../../actions';
-import PortfolioGallery from '@/components/PortfolioGallery';
-import RelatedServices from '@/components/RelatedServices';
-import SeeOurWork from '@/components/SeeOurWork';
-import PageSchema from '@/components/PageSchema';
-import SeoImage from '@/components/SeoImage';
-import { generateSEOMetadata, BreadcrumbSchema, CollectionPageSchema, CreativeWorkSchema } from '@/components/SEO';
+import PortfolioGallery from '@/components/v2/PortfolioGallery';
+import RelatedServices from '@/components/v2/RelatedServices';
+import SeeOurWork from '@/components/v2/SeeOurWork';
+import PageSchema from '@/components/v2/PageSchema';
+import SeoImage from '@/components/v2/SeoImage';
+import { generateSEOMetadata, BreadcrumbSchema, CollectionPageSchema, CreativeWorkSchema } from '@/components/v2/SEO';
 import { absoluteUrl } from '@/lib/schema/constants';
 import { getPortfolioImageUrl } from '@/lib/image-utils';
 import {
@@ -23,7 +23,7 @@ import {
   serviceLinksForPortfolio,
   portfolioLinksForPortfolio,
 } from '@/lib/internal-links';
-import crossLinkStyles from '@/components/CrossLinks.module.css';
+import crossLinkStyles from '@/components/v2/CrossLinks.module.css';
 import heroStyles from '../page.module.css';
 import styles from './page.module.css';
 
@@ -152,7 +152,7 @@ export default async function PortfolioDetailPage({ params }: Props) {
         ]}
       />
 
-      <section className={heroStyles.portfolioHero}>
+      <section className={`${heroStyles.portfolioHero} sbd-page-hero`}>
         <div className={heroStyles.portfolioHeroImage}>
           {heroImageSrc ? (
             <SeoImage

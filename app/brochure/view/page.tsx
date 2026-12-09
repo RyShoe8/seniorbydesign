@@ -35,7 +35,7 @@ export default function BrochureViewer() {
   const [isMobile, setIsMobile] = useState(false);
   const [zoomLevel, setZoomLevel] = useState(1);
   const [isZooming, setIsZooming] = useState(false);
-  
+
   const leftCanvasRef = useRef<HTMLCanvasElement>(null);
   const rightCanvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -66,12 +66,12 @@ export default function BrochureViewer() {
     try {
       const page = await pdfDoc.getPage(1);
       const viewport = page.getViewport({ scale: 1 });
-      
+
       if (isMobileView) {
         // Mobile: Fill full viewport width like Android native viewer
         // Pages scale to fit width, height scales proportionally
         const baseScale = viewportWidth / viewport.width;
-        
+
         // Apply zoom level
         const finalScale = baseScale * zoomLevel;
         setPageSize({
@@ -87,7 +87,7 @@ export default function BrochureViewer() {
         const containerHeight = viewportHeight - padding * 2;
         const pageWidth = (containerWidth - gap) / 2;
         const pageHeight = containerHeight;
-        
+
         const scale = Math.min(
           pageWidth / viewport.width,
           pageHeight / viewport.height
@@ -109,13 +109,13 @@ export default function BrochureViewer() {
       try {
         setLoading(true);
         setError(null);
-        
+
         // Load PDF.js library first
         const pdfjs = await loadPDFJS();
         if (!pdfjs) {
           throw new Error('Failed to load PDF.js library');
         }
-        
+
         const loadingTask = pdfjs.getDocument('/files/SBD Interactive Brochure.pdf');
         const pdf = await loadingTask.promise;
         setPdfDoc(pdf);
@@ -147,15 +147,15 @@ export default function BrochureViewer() {
     try {
       const page = await pdfDoc.getPage(pageNum);
       const viewport = page.getViewport({ scale: pageSize.scale });
-      
+
       // Set canvas dimensions for high DPI displays (Android native quality)
       const dpr = window.devicePixelRatio || 2; // Default to 2x for better quality
       const displayWidth = Math.floor(pageSize.width);
       const displayHeight = Math.floor(pageSize.height);
-      
+
       canvas.width = displayWidth * dpr;
       canvas.height = displayHeight * dpr;
-      
+
       // Set CSS size to match display size
       canvas.style.width = `${displayWidth}px`;
       canvas.style.height = `${displayHeight}px`;
@@ -165,7 +165,7 @@ export default function BrochureViewer() {
 
       // Scale context for high DPI displays
       context.scale(dpr, dpr);
-      
+
       // Improve rendering quality
       context.imageSmoothingEnabled = true;
       context.imageSmoothingQuality = 'high';
@@ -300,7 +300,7 @@ export default function BrochureViewer() {
           }
         }
       }
-      
+
       touchStartX.current = null;
       touchStartY.current = null;
       initialDistance.current = null;
@@ -362,14 +362,14 @@ export default function BrochureViewer() {
   }
 
   const canGoPrev = currentPage > 1;
-  const canGoNext = isMobile 
-    ? currentPage < totalPages 
+  const canGoNext = isMobile
+    ? currentPage < totalPages
     : currentPage + 1 < totalPages;
 
   return (
     <div className={styles.viewerContainer} ref={containerRef}>
-      <button 
-        className={styles.closeButton} 
+      <button
+        className={styles.closeButton}
         onClick={handleClose}
         onTouchEnd={(e) => {
           e.preventDefault();
@@ -383,7 +383,7 @@ export default function BrochureViewer() {
         </svg>
       </button>
 
-      <div 
+      <div
         className={styles.pagesContainer}
         onTouchStart={isMobile ? handleTouchStart : undefined}
         onTouchMove={isMobile ? handleTouchMove : undefined}
