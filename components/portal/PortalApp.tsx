@@ -893,7 +893,7 @@ export default function PortalApp({
             </form>
           </section>
       )}
-      {tab === "organizations" && <OrganizationDirectory organizations={organizations} members={members} invitations={invitations} projects={projects} staff={staff} busy={busy} manage={id => !!canManage(id)} send={data => run(() => api("organizations", data))} />}
+      {tab === "organizations" && <OrganizationDirectory onInvited={load} organizations={organizations} members={members} invitations={invitations} projects={projects} staff={staff} busy={busy} manage={id => !!canManage(id)} send={data => run(() => api("organizations", data))} />}
       {tab === "members" && canAccessAccountTeam && (
         <section className="portal-panel">
           <h2>Invite a teammate</h2>

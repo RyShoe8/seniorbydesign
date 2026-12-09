@@ -96,7 +96,7 @@ test("organization directory combines people, scoped admin invitations and mobil
   assert.match(staff, /<details/);
   assert.match(staff, /type="search"/);
   assert.match(staff, /Jane Smith|jane@example.test|5551234567/);
-  assert.match(staff, /Invite an account administrator/);
+  assert.match(staff, /Invite account administrators/);
   const member = render(OrganizationDirectory, { ...props, staff: false, manage: () => false });
   assert.doesNotMatch(member, /Send invitation|Make admin|Make member/);
 });
@@ -181,4 +181,25 @@ test("Documents library exposes source hints on current and earlier files for st
   assert.match(staff, /No SharePoint source path is recorded/);
   const client = render(PortalPortfolio, { ...props, staff: false });
   assert.doesNotMatch(client, /SBDFiles|No SharePoint source path/);
+});
+
+
+test("organization invites accept multiple addresses and clearly label account-wide access", () => {
+  const Form = require("../components/portal/OrganizationInvites.tsx").default;
+  const html = render(Form, { organizationId: "company:a", staff: true, disabled: false });
+  assert.match(html, /<textarea/);
+  assert.match(html, /all projects for this organization/);
+  assert.match(html, /Send invitations/);
+  assert.match(html, /selected projects/);
+});
+test("batch invitations validate and deduplicate emails and retain per-address failures", async () => {
+  const { inviteEmails, sendInviteBatch } = require("../lib/portal/invite-batch.ts");
+  assert.deepEqual(inviteEmails("One@example.test, two@example.test; ONE@example.test\nthree@example.test"), ["one@example.test", "two@example.test", "three@example.test"]);
+  assert.throws(() => inviteEmails("good@example.test, invalid"), /Check this email/);
+  assert.throws(() => inviteEmails(""), /between 1 and 20/);
+  assert.throws(() => inviteEmails(Array.from({ length: 21 }, (_, i) => `p${i}@example.test`).join(",")), /between 1 and 20/);
+  const sent = [];
+  const results = await sendInviteBatch(["one@example.test", "two@example.test"], async email => { if (email.startsWith("one")) throw new Error("Delivery failed"); sent.push(email); });
+  assert.deepEqual(results.map(result => result.sent), [false, true]);
+  assert.deepEqual(sent, ["two@example.test"]);
 });
