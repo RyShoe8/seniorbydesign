@@ -109,7 +109,7 @@ test("overview viewing scope filters cards and counts for companies and operator
     const html = render(PortalPortfolio, { ...props, org });
     assert.match(html, /Community A/);
     assert.doesNotMatch(html, /Other Community/);
-    assert.match(html, /1 projects/);
+    assert.match(html, /1 project/);
     assert.match(html, /organization=(company|operator)%3Aa/);
   }
   const all = render(PortalPortfolio, { ...props, org: "" });

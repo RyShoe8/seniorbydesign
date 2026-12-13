@@ -186,14 +186,14 @@ export function PortalShell({
       <aside id="portal-navigation" className={`portal-sidebar ${menu ? "is-open" : ""}`}>
         <button
           className="portal-brand"
-          onClick={() => navigate("overview")}
+          onClick={() => { setMenu(false); navigate("overview"); }}
           aria-label="Senior By Design overview"
         >
           <Image
-            src="/images/sbd-logo-no-tagline.png"
+            src="/images/sbd-logo-transparent.png"
             alt="Senior By Design"
-            width={86}
-            height={86}
+            width={150}
+            height={52}
           />
           <span>SOUL WARMING INTERIORS</span>
         </button>
@@ -253,6 +253,9 @@ export function PortalShell({
             <span className="portal-breadcrumb-divider">/</span>
             <strong>{title}</strong>
           </div>
+          <Link className="portal-mobile-brand" href="/portal/overview" aria-label="Senior By Design overview" onClick={() => setMenu(false)}>
+            <Image src="/images/sbd-logo-transparent.png" alt="Senior By Design" width={92} height={32} />
+          </Link>
           <QuickFind projects={projects} name={name} />
           <div className="portal-identity">
             <div>
@@ -385,7 +388,7 @@ export function PortalPortfolio({
               </option>
             ))}
           </select>
-          <small role="status">{org ? `${name(org)} · ${scopeProjects.length} projects` : `All organizations · ${scopeProjects.length} projects`}</small>
+          <small role="status"><span>{org ? name(org) : "All organizations"} · </span>{scopeProjects.length} {scopeProjects.length === 1 ? "project" : "projects"}</small>
         </label>}
       </div>
       {overview && <WorkQueue projects={scopeProjects} staff={staff} name={name} organizationId={org} />}

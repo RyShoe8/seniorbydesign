@@ -57,6 +57,8 @@ import type {
 import "./portal.css";
 import "./portal-work.css";
 import "@/components/brand/workspace-theme.css";
+const projectSections = [["overview", "Overview"], ["quotes", "Quote"], ["approvals", "Approvals"], ["presentation", "Presentation"], ["payment", "Payment"], ["orders", "Order & install"], ["documents", "Documents"], ["contacts", "Contacts"], ["activity", "History"]];
+
 type ViewProject = DisplayProject;
 type Preview = {
   id: string;
@@ -520,9 +522,22 @@ export default function PortalApp({
             </div>
             {staff && <ProjectEditor project={project} organizations={organizations} onSaved={projectSaved} />}
           </div>
-          <ProjectProgress project={project} staff={staff} showTimeline={false} />
+          <select className="portal-section-picker" aria-label="Project section" value={detailSection}
+            onChange={event => {
+              window.location.hash = event.target.value;
+              event.target.scrollIntoView({ block: "start" });
+            }}>
+            {projectSections.map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}{key === "approvals" && (staff ? needsRevision(project) : needsDecision(project)) ? " (action needed)" : ""}
+              </option>
+            ))}
+          </select>
+          <div className="portal-detail-summary" data-overview={detailSection === "overview"}>
+            <ProjectProgress project={project} staff={staff} showTimeline={false} />
+          </div>
           <nav className="portal-detail-nav portal-project-tabs" aria-label="Project sections">
-            {[["overview", "Overview"], ["quotes", "Quote"], ["approvals", "Approvals"], ["presentation", "Presentation"], ["payment", "Payment"], ["orders", "Order & install"], ["documents", "Documents"], ["contacts", "Contacts"], ["activity", "History"]].map(([key, label]) => <a key={key} href={`#${key}`} aria-current={detailSection === key ? "page" : undefined} className={detailSection === key ? "active" : ""} onClick={e => { e.preventDefault(); setDetailSection(key); window.history.pushState(null, "", `#${key}`); }}>{label}{key === "approvals" && (staff ? needsRevision(project) : needsDecision(project)) && <span className="portal-tab-dot"><span className="portal-sr-only"> (action needed)</span></span>}{key === "documents" && project.documents.filter(d => !d.historical && d.category !== "Presentations").length > 0 && <span className="portal-tab-count">{project.documents.filter(d => !d.historical && d.category !== "Presentations").length}</span>}</a>)}
+            {projectSections.map(([key, label]) => <a key={key} href={`#${key}`} aria-current={detailSection === key ? "page" : undefined} className={detailSection === key ? "active" : ""} onClick={e => { e.preventDefault(); setDetailSection(key); window.history.pushState(null, "", `#${key}`); }}>{label}{key === "approvals" && (staff ? needsRevision(project) : needsDecision(project)) && <span className="portal-tab-dot"><span className="portal-sr-only"> (action needed)</span></span>}{key === "documents" && project.documents.filter(d => !d.historical && d.category !== "Presentations").length > 0 && <span className="portal-tab-count">{project.documents.filter(d => !d.historical && d.category !== "Presentations").length}</span>}</a>)}
           </nav>
           <div hidden={detailSection !== "overview"}>
           <div className="portal-panel portal-project-context">

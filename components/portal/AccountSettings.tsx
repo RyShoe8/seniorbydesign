@@ -72,7 +72,7 @@ export default function AccountSettings() {
   return (
     <div className="portal-app">
       <div className="portal-panel portal-login portal-account-settings">
-        <Image src="/images/sbd-logo-no-tagline.png" alt="Senior By Design" width={180} height={180} style={{ height: "auto" }} />
+        <Image src="/images/sbd-logo-transparent.png" alt="Senior By Design" width={180} height={62} style={{ height: "auto" }} />
         <h1>Your account</h1>
         {!loaded ? <p className="portal-muted">Loading…</p> : <>
           <p className="portal-muted">Signed in as {email}</p>

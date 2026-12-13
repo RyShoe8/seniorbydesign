@@ -201,11 +201,11 @@ export function QuickFind({ projects, name }: { projects: DisplayProject[]; name
   };
   return (
     <div className="portal-find" role="search">
-      <input title={smartsheetHint()}
+      <input
         ref={input}
         type="search"
         aria-label="Find a project"
-        placeholder="Find a project…"
+        placeholder="Search…"
         value={query}
         role="combobox"
         aria-expanded={open && results.length > 0}

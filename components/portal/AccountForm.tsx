@@ -87,10 +87,10 @@ export default function AccountForm({
     <div className="portal-app">
       <div className="portal-panel portal-login">
         <Image
-          src="/images/sbd-logo-no-tagline.png"
+          src="/images/sbd-logo-transparent.png"
           alt="Senior By Design"
           width={180}
-          height={180}
+          height={62}
           style={{ height: "auto" }}
         />
         <h1>
