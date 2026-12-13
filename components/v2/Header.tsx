@@ -27,13 +27,15 @@ export default function Header() {
   ];
 
   useEffect(() => {
-    if (isMobileMenuOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "unset";
-    }
+    if (!isMobileMenuOpen) return;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const desktop = window.matchMedia("(min-width: 821px)");
+    const close = () => setIsMobileMenuOpen(false);
+    desktop.addEventListener("change", close);
     return () => {
-      document.body.style.overflow = "unset";
+      desktop.removeEventListener("change", close);
+      document.body.style.overflow = overflow;
     };
   }, [isMobileMenuOpen]);
 
@@ -57,7 +59,7 @@ export default function Header() {
             src="/images/sbd-logo-transparent.png"
             alt={logoAlt()}
             width={200}
-            height={200}
+            height={69}
             className={styles.logoImage}
             priority
           />
@@ -82,6 +84,7 @@ export default function Header() {
           })}
         </nav>
 
+        <a className={styles.portalLink} href="https://clients.seniorbydesign.com/portal">Client portal</a>
         <button
           className={styles.mobileMenuButton}
           onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -104,43 +107,6 @@ export default function Header() {
         aria-label="Mobile navigation"
         className={`${styles.mobileNav} ${isMobileMenuOpen ? styles.mobileNavOpen : ""}`}
       >
-        <div className={styles.mobileNavHeader}>
-          <Link
-            href="/"
-            className={styles.mobileNavLogo}
-            onClick={() => setIsMobileMenuOpen(false)}
-          >
-            <SeoImage
-              src="/images/sbd-logo-transparent.png"
-              alt={logoAlt()}
-              width={150}
-              height={150}
-              className={styles.mobileLogoImage}
-              priority
-            />
-          </Link>
-          <button
-            className={styles.mobileCloseButton}
-            onClick={() => setIsMobileMenuOpen(false)}
-            aria-label="Close menu"
-          >
-            <svg
-              width="32"
-              height="32"
-              viewBox="0 0 24 24"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path
-                d="M18 6L6 18M6 6L18 18"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
-        </div>
         <div className={styles.mobileNavLinks}>
           {navItems.map((item) => {
             const isActive =
@@ -151,6 +117,7 @@ export default function Header() {
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={isActive ? "page" : undefined}
                 className={`${styles.mobileNavLink} ${isActive ? styles.active : ""}`}
                 onClick={() => setIsMobileMenuOpen(false)}
               >
@@ -158,6 +125,10 @@ export default function Header() {
               </Link>
             );
           })}
+        </div>
+        <div className={styles.workspaceLinks}>
+          <a href="https://clients.seniorbydesign.com/portal">Client portal</a>
+          <Link href="/admin" onClick={() => setIsMobileMenuOpen(false)}>Site admin</Link>
         </div>
       </nav>
     </header>

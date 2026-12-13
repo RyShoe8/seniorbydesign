@@ -215,3 +215,11 @@
     padding: 44px 30px;
   }
 }
+
+@media (max-width: 760px) {
+  .newsletterFormWrapper { gap: 24px; }
+  .brochureIntro { padding: 28px 24px; }
+  .brochureIntro .editions { display: none; }
+  .brochureIntro h2 { margin: 12px 0; }
+  .formGroup { margin-bottom: 16px; min-width: 0; }
+}

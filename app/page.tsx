@@ -103,7 +103,7 @@ export default async function Home() {
           </p>
           <div className="sbd-hero-actions">
             <Link href="/portfolio" className="btn">
-              Explore our work <span aria-hidden="true">↗</span>
+              Explore our work <span aria-hidden="true">→</span>
             </Link>
             <Link href="/contact" className="sbd-text-link">
               Let’s talk about your project <span aria-hidden="true">→</span>

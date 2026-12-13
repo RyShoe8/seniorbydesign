@@ -17,20 +17,25 @@ export default function AdminLayout({children}: {children: React.ReactNode}) {
   const router = useRouter();
   const pathname = usePathname() || '/admin';
   const [open, setOpen] = useState(false);
+  const sidebar = useRef<HTMLElement>(null);
   const menu = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState('');
   const current = adminSections.flatMap(s => s.items).filter(i => pathname === i.href || (i.href !== '/admin' && pathname.startsWith(i.href + '/'))).at(-1);
   useEffect(() => { if(status === 'unauthenticated' && pathname !== '/admin/login') router.replace('/admin/login'); }, [status, pathname, router]);
   useEffect(() => { setOpen(false); setQuery(''); }, [pathname]);
   // Press / to jump to a section from anywhere that isn't a form field.
-  const search = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const focus = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
       if (target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable)) return;
       event.preventDefault();
-      search.current?.focus();
+      if (window.matchMedia('(max-width: 768px)').matches) {
+        setOpen(true);
+        requestAnimationFrame(() => menu.current?.querySelector('input')?.focus());
+      } else {
+        sidebar.current?.querySelector('input')?.focus();
+      }
     };
     document.addEventListener('keydown', focus);
     return () => document.removeEventListener('keydown', focus);
@@ -45,14 +50,14 @@ export default function AdminLayout({children}: {children: React.ReactNode}) {
   if(status === 'loading') return <div className="admin-loading" role="status">Opening your workspace…</div>;
   if(!session) return null;
   const navigation = <>
-    <Link className="workspace-brand" href="/admin" aria-label="Senior By Design workspace overview"><Image src="/images/sbd-logo-no-tagline.png" alt="" width={94} height={104} priority /><span>SOUL WARMING INTERIORS</span></Link>
+    <Link className="workspace-brand" href="/admin" onClick={() => setOpen(false)} aria-label="Senior By Design workspace overview"><Image src="/images/sbd-logo-transparent.png" alt="" width={150} height={52} priority /><span>SOUL WARMING INTERIORS</span></Link>
     <div className="workspace-label">WEBSITE WORKSPACE</div>
-    <label className="workspace-nav-search"><span className="sr-only">Find a section</span><input ref={search} type="search" placeholder="Find a section… ( / )" value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => {
+    <label className="workspace-nav-search"><span className="sr-only">Find a section</span><input type="search" placeholder="Find a section… ( / )" value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => {
       if (e.key === 'Escape') { setQuery(''); return; }
       if (e.key !== 'Enter') return;
       e.preventDefault();
       const first = adminSections.flatMap(s => s.items).find(i => (i.href !== '/admin/users' || session.user?.role === 'admin') && (i.label + ' ' + i.description).toLowerCase().includes(query.toLowerCase()));
-      if (first && query.trim()) router.push(first.href);
+      if (first && query.trim()) { setOpen(false); router.push(first.href); }
     }} /></label>
     <nav aria-label="Site management">{adminSections.map(section => {
       const items = section.items.filter(i => (i.href !== '/admin/users' || session.user?.role === 'admin') && (i.label + ' ' + i.description).toLowerCase().includes(query.toLowerCase()));
@@ -62,9 +67,11 @@ export default function AdminLayout({children}: {children: React.ReactNode}) {
   </>;
   return <AdminFeedback><div className="admin-workspace">
     <a className="workspace-skip" href="#admin-content">Skip to content</a>
-    <aside className="workspace-sidebar">{navigation}</aside>
+    <aside ref={sidebar} className="workspace-sidebar">{navigation}</aside>
     <dialog ref={menu} className="workspace-mobile-menu" onCancel={() => setOpen(false)}><button className="workspace-close" aria-label="Close navigation" onClick={() => setOpen(false)}>×</button>{navigation}</dialog>
-    <div className="workspace-body"><header className="workspace-topbar"><button className="workspace-menu-button" aria-label="Open navigation" aria-expanded={open} onClick={() => setOpen(true)}>☰</button><div className="workspace-breadcrumb"><Link href="/admin">Workspace</Link><span>/</span><strong>{current?.label || 'Editor'}</strong></div><a href="/v2" target="_blank" rel="noopener noreferrer">Preview v2 <span aria-hidden="true">↗</span></a><a href="/" target="_blank" rel="noopener noreferrer">Live site <span aria-hidden="true">↗</span></a><a className="portal-avatar" href="/account/change" aria-label="Account and password">{(session.user?.email || 'SBD').slice(0, 2).toUpperCase()}</a></header>
+    <div className="workspace-body"><header className="workspace-topbar"><button className="workspace-menu-button" aria-label="Open navigation" aria-expanded={open} onClick={() => setOpen(true)}><PortalIcon name="menu" /></button>
+      <Link className="workspace-mobile-logo" href="/admin" aria-label="Workspace overview"><Image src="/images/sbd-logo-transparent.png" alt="Senior By Design" width={88} height={30} /></Link>
+      <div className="workspace-breadcrumb"><Link href="/admin">Workspace</Link><span>/</span><strong>{current?.label || 'Editor'}</strong></div><a href="/" target="_blank" rel="noopener noreferrer">Live site</a><a className="portal-avatar" href="/account/change" aria-label="Account and password">{(session.user?.email || 'SBD').slice(0, 2).toUpperCase()}</a></header>
     <main id="admin-content" className="admin-content">{pathname !== '/admin' && <div className="workspace-context"><span>SENIOR BY DESIGN / {current?.label?.toUpperCase() || 'EDITOR'}</span><p>{current?.description}</p></div>}{children}</main>
     <footer className="workspace-footer"><span>SENIOR BY DESIGN</span><span>Thoughtful spaces. Lasting partnerships.</span></footer></div>
   </div></AdminFeedback>;

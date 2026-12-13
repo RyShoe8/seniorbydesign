@@ -213,3 +213,14 @@
     padding: 44px 30px;
   }
 }
+
+.quickContact { display: none; }
+@media (max-width: 760px) {
+  .contactBody { padding-top: 6px; }
+  .contactGrid { gap: 24px; }
+  .quickContact { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .quickContact a { display: grid; place-items: center; min-height: 48px; background: var(--h-walnut); color: #fffaf0; font-weight: 600; font-size: 14px; }
+  .concierge { padding: 28px 24px; }
+  .direct, .places { margin-top: 18px; padding-top: 18px; }
+  .formGroup { margin-bottom: 16px; min-width: 0; }
+}

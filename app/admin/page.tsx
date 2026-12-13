@@ -84,11 +84,11 @@ export default function AdminDashboard() {
     {key:'blogPosts', label:'Journal posts', href:'/admin/blog'},
   ] as const;
   return <div className="admin-dashboard">
-    <div className={styles.welcome}><div><span className={styles.eyebrow}>THE SBD WORKSPACE</span><h1>A thoughtful space<br/>to manage your brand.</h1><p>Keep your stories, spaces, and people up to date.<br/>Everything you need is right here.</p></div><Link href="/admin/design-guide" className={styles.featureLink}><span>FEATURED WORKSPACE</span><h2>The digital brochure</h2><p>Shape the story, refine the details,<br/>and bring the SBD experience to life.</p><strong>Open brochure builder ↗</strong></Link></div>
+    <div className={styles.welcome}><div><span className={styles.eyebrow}>THE SBD WORKSPACE</span><h1><span className={styles.desktopTitle}>A thoughtful space<br/>to manage your brand.</span><span className={styles.mobileTitle}>Website overview</span></h1><p>Keep your stories, spaces, and people up to date.<br/>Everything you need is right here.</p></div><Link href="/admin/design-guide" className={styles.featureLink}><span>FEATURED WORKSPACE</span><h2>The digital brochure</h2><p>Shape the story, refine the details,<br/>and bring the SBD experience to life.</p><strong>Open brochure builder →</strong></Link></div>
     {portalWork && <div className="admin-portal-strip"><div><strong>{portalWork.yours === 0 ? 'Client portal is all caught up' : `${portalWork.yours} client ${portalWork.yours === 1 ? 'project needs' : 'projects need'} your team`}</strong><span>{portalWork.clients} waiting on clients</span></div><a href="/portal">Open client portal →</a></div>}
     {error && <p role="alert">{error} <button className="btn-secondary" onClick={fetchStats}>Retry</button></p>}
     <div className={styles.sectionHeading}><h2>Your website at a glance</h2><span>Live content totals</span></div>
-    <div className={styles.dashboardStats}>{counts.map(item => <Link href={item.href} className={styles.statCard} key={item.key}><span>{item.label}</span><strong>{isLoading || error ? '—' : stats[item.key]}</strong><small>Manage <span aria-hidden="true">↗</span></small></Link>)}</div>
+    <div className={styles.dashboardStats}>{counts.map(item => <Link href={item.href} className={styles.statCard} key={item.key}><span>{item.label}</span><strong>{isLoading || error ? '—' : stats[item.key]}</strong><small>Manage <span aria-hidden="true">→</span></small></Link>)}</div>
     <div className={styles.sectionHeading}><h2>Make your next update</h2><span>Start with a task</span></div>
     <div className={styles.taskGrid}>{[
       {href:'/admin/portfolio',icon:'01',title:'Showcase your work',text:'Organize portfolio photography and add descriptive image captions.'},
@@ -97,7 +97,7 @@ export default function AdminDashboard() {
       {href:'/admin/brochure',icon:'04',title:'Connect with a prospect',text:'Review brochure requests and prepare a personal brochure email.'},
       {href:'/admin/media',icon:'05',title:'Find the right image',text:'Search the library, upload new imagery, and add accessible descriptions.'},
       {href:'/admin/signature',icon:'06',title:'Create your signature',text:'Build a polished email signature using the SBD brand template.'},
-    ].map(task => <Link href={task.href} className={styles.taskCard} key={task.href}><span>{task.icon}</span><div><h3>{task.title}</h3><p>{task.text}</p></div><b aria-hidden="true">↗</b></Link>)}</div>
-    <div className={styles.note}><strong>A note about publishing</strong><p>Saved website content may appear on the live site immediately. Use journal drafts for unpublished posts, and use the v2 preview to review the refreshed design.</p></div>
+    ].map(task => <Link href={task.href} className={styles.taskCard} key={task.href}><span>{task.icon}</span><div><h3>{task.title}</h3><p>{task.text}</p></div><b aria-hidden="true">→</b></Link>)}</div>
+    <div className={styles.note}><strong>A note about publishing</strong><p>Saved website content may appear on the live site immediately. Use journal drafts for unpublished posts.</p></div>
   </div>;
 }

@@ -262,3 +262,17 @@ html:has(.sbd-marketing),
 html:has(.sbd-marketing) body {
   overflow-x: clip;
 }
+
+@media (max-width: 760px) {
+  .sbd-marketing .sbd-home-hero-copy { padding: 26px 20px 20px; }
+  .sbd-marketing .sbd-home-hero-copy h1 { margin: 20px 0 14px; font-size: clamp(36px, 10.6vw, 48px); }
+  .sbd-marketing .sbd-home-hero-copy > p { margin: 0 0 18px; line-height: 1.55; font-size: 16px; }
+  .sbd-marketing .sbd-hero-actions { gap: 6px; margin: 0; }
+  .sbd-marketing .sbd-hero-actions .sbd-text-link { justify-content: center; letter-spacing: .1em; gap: 8px; }
+  .sbd-marketing .sbd-hero-note { margin-top: 14px; padding-top: 12px; letter-spacing: .14em; }
+  .sbd-marketing .sbd-page-hero { --hero-photo: clamp(190px, 52vw, 290px); }
+  .sbd-marketing .sbd-page-hero + section.section-padding { padding-top: 24px; }
+  .sbd-marketing .section-padding { padding-block: 42px; }
+  .sbd-marketing :is(input, select, textarea):not([type=checkbox],[type=radio]) { min-height: 48px; max-width: 100%; }
+  .sbd-marketing :is(input, textarea, select, [id]) { scroll-margin-top: 82px; }
+}

@@ -147,6 +147,11 @@ export default function Contact() {
 
       <section className={`contact-content ${styles.contactBody} reveal-on-scroll`}>
         <div className={`container ${styles.contactGrid}`}>
+          <nav className={styles.quickContact} aria-label="Contact options">
+            <a href={`tel:${formatPhoneTel()}`}>Call</a>
+            <a href={`mailto:${ORG_EMAIL}`}>Email</a>
+            <a href="#enquiry">Message</a>
+          </nav>
           <aside className={styles.concierge}>
             <span className={styles.eyebrow}>Enquiries</span>
             <h2>Contact Senior By Design</h2>
@@ -183,7 +188,7 @@ export default function Contact() {
             </address>
           </aside>
 
-          <div className={styles.enquiry}>
+          <div className={styles.enquiry} id="enquiry">
             <span className={styles.eyebrow}>Write to us</span>
             <h2>Drop us a Note</h2>
               <form onSubmit={handleSubmit} className="contact-form">
@@ -193,7 +198,7 @@ export default function Contact() {
                     <input
                       type="text"
                       id="firstName"
-                      name="firstName"
+                      name="firstName" autoComplete="given-name"
                       required
                       value={formData.firstName}
                       onChange={handleChange}
@@ -204,7 +209,7 @@ export default function Contact() {
                     <input
                       type="text"
                       id="lastName"
-                      name="lastName"
+                      name="lastName" autoComplete="family-name"
                       required
                       value={formData.lastName}
                       onChange={handleChange}
@@ -218,7 +223,7 @@ export default function Contact() {
                     <input
                       type="tel"
                       id="phone"
-                      name="phone"
+                      name="phone" autoComplete="tel"
                       value={formData.phone}
                       onChange={handleChange}
                     />
@@ -228,7 +233,7 @@ export default function Contact() {
                     <input
                       type="email"
                       id="email"
-                      name="email"
+                      name="email" autoComplete="email"
                       required
                       value={formData.email}
                       onChange={handleChange}
@@ -241,7 +246,7 @@ export default function Contact() {
                   <input
                     type="text"
                     id="company"
-                    name="company"
+                    name="company" autoComplete="organization"
                     value={formData.company}
                     onChange={handleChange}
                   />
@@ -253,7 +258,7 @@ export default function Contact() {
                     <input
                       type="text"
                       id="zip"
-                      name="zip"
+                      name="zip" autoComplete="postal-code"
                       required
                       value={formData.zip}
                       onChange={handleChange}
@@ -264,7 +269,7 @@ export default function Contact() {
                     <input
                       type="text"
                       id="website"
-                      name="website"
+                      name="website" autoComplete="url"
                       value={formData.website}
                       onChange={handleChange}
                       onBlur={handleWebsiteBlur}

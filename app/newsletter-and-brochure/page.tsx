@@ -201,7 +201,7 @@ export default function NewsletterAndBrochure() {
                     <input
                       type="text"
                       id="firstName"
-                      name="firstName"
+                      name="firstName" autoComplete="given-name"
                       required
                       value={formData.firstName}
                       onChange={handleChange}
@@ -212,7 +212,7 @@ export default function NewsletterAndBrochure() {
                     <input
                       type="text"
                       id="lastName"
-                      name="lastName"
+                      name="lastName" autoComplete="family-name"
                       required
                       value={formData.lastName}
                       onChange={handleChange}
@@ -225,7 +225,7 @@ export default function NewsletterAndBrochure() {
                   <input
                     type="email"
                     id="email"
-                    name="email"
+                    name="email" autoComplete="email"
                     required
                     value={formData.email}
                     onChange={handleChange}
@@ -237,7 +237,7 @@ export default function NewsletterAndBrochure() {
                   <input
                     type="text"
                     id="website"
-                    name="website"
+                    name="website" autoComplete="url"
                     value={formData.website}
                     onChange={handleChange}
                     onBlur={handleWebsiteBlur}
@@ -282,7 +282,7 @@ export default function NewsletterAndBrochure() {
                       <input
                         type="text"
                         id="address"
-                        name="address"
+                        name="address" autoComplete="street-address"
                         required={formData.brochureType === 'physical'}
                         value={formData.address}
                         onChange={handleChange}
@@ -295,7 +295,7 @@ export default function NewsletterAndBrochure() {
                         <input
                           type="text"
                           id="city"
-                          name="city"
+                          name="city" autoComplete="address-level2"
                           required={formData.brochureType === 'physical'}
                           value={formData.city}
                           onChange={handleChange}
@@ -306,7 +306,7 @@ export default function NewsletterAndBrochure() {
                         <input
                           type="text"
                           id="state"
-                          name="state"
+                          name="state" autoComplete="address-level1"
                           required={formData.brochureType === 'physical'}
                           value={formData.state}
                           onChange={handleChange}
@@ -317,7 +317,7 @@ export default function NewsletterAndBrochure() {
                         <input
                           type="text"
                           id="zip"
-                          name="zip"
+                          name="zip" autoComplete="postal-code"
                           required
                           value={formData.zip}
                           onChange={handleChange}

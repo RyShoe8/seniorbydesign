@@ -31,7 +31,7 @@ export default function Footer() {
             </h2>
           </div>
           <Link href="/contact" className="sbd-footer-cta">
-            Let’s create something meaningful <span aria-hidden="true">↗</span>
+            Let’s create something meaningful <span aria-hidden="true">→</span>
           </Link>
         </div>
         <div className="footer-grid">

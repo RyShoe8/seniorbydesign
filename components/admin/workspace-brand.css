@@ -29,3 +29,37 @@
   .workspace-close { color: #efe9df; }
   .admin-workspace .portal-avatar { min-width: 44px; min-height: 44px; }
 }
+
+.workspace-brand img { background: none; filter: brightness(0) invert(1); width: 150px; height: auto; padding: 0; }
+.admin-workspace .workspace-topbar .workspace-mobile-logo { display: none; }
+@media (max-width: 768px) {
+  .admin-workspace .workspace-topbar { padding: 0 12px 0 6px; gap: 8px; }
+  .admin-workspace .workspace-topbar .workspace-mobile-logo { display: flex; }
+  .workspace-menu-button { display: grid; place-items: center; border: none; background: none; }
+  .workspace-mobile-menu[open] { padding: 14px 16px max(18px, env(safe-area-inset-bottom)); overscroll-behavior: contain; }
+  .workspace-mobile-menu .workspace-brand { clear: none; margin: 0 0 14px; }
+  .workspace-mobile-menu .workspace-brand span, .workspace-mobile-menu .workspace-label { display: none; }
+  .workspace-mobile-menu .workspace-brand img { width: 128px; }
+  .workspace-mobile-menu .workspace-nav-search input { min-height: 46px; }
+  .workspace-mobile-menu .workspace-nav-group { margin-top: 14px; }
+  .workspace-breadcrumb strong { font-size: 12px; }
+  .admin-workspace .workspace-context { margin-bottom: 14px; }
+  .admin-workspace .workspace-context > span { display: none; }
+  .admin-workspace .workspace-context p { font-size: 14px; line-height: 1.45; margin: 0; }
+  .admin-workspace .admin-content { padding-top: 16px; overflow-wrap: anywhere; }
+  .admin-workspace .admin-content .admin-header { gap: 10px; padding-bottom: 16px; }
+  .admin-workspace .admin-editor-dialog { scroll-padding-block: 74px 90px; overscroll-behavior: contain; }
+  .admin-workspace .admin-content .admin-editor-dialog .form-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background: var(--ws-card);
+    padding: 10px 0 max(10px, env(safe-area-inset-bottom));
+    flex-direction: row;
+  }
+  .admin-workspace .admin-content .admin-editor-dialog .form-actions button { flex: 1 1 auto; width: auto; margin: 0; padding-inline: 10px; }
+  .admin-content :is(input, select, textarea) { scroll-margin-block: 76px 90px; min-width: 0; }
+  .admin-workspace .workspace-footer { flex-wrap: wrap; gap: 6px; }
+}
+
+@media (max-width: 380px) { .workspace-breadcrumb strong { display: none; } }
