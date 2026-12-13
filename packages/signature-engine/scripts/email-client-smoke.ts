@@ -95,6 +95,8 @@ assert.match(
   'stacked: default SBD logo uses /email-assets/ path'
 );
 
+const animatedTemplate = mockSignatureTemplate('standard');
+animatedTemplate.elements.push({ type: 'animation' });
 const htmlAnimatedLogo = renderSignature({
   profile,
   brand: {
@@ -102,12 +104,13 @@ const htmlAnimatedLogo = renderSignature({
     logoHeightPx: undefined,
     animation: { enabled: true, gifUrl: 'https://seniorbydesign.com/images/sample.gif' },
   },
-  template: mockSignatureTemplate('standard'),
+  template: animatedTemplate,
   publicSiteOrigin: origin,
 });
+assert.match(htmlAnimatedLogo, /src="https:\/\/seniorbydesign\.com\/images\/sample\.gif"/);
 assert.match(
   htmlAnimatedLogo,
-  /height:auto/,
+  /<img [^>]*sample\.gif"[^>]*height:auto/,
   'standard: animated GIF logo without logoHeightPx still uses height:auto'
 );
 

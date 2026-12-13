@@ -162,7 +162,7 @@
 .portal-workspace .portal-project-stats > div { padding: 12px 14px; border-radius: 8px; }
 .portal-workspace .portal-project-stats dd { font-size: 19px; }
 .portal-workspace .portal-project-tabs { margin: 14px 0; gap: 6px; }
-.portal-workspace .portal-project-tabs a { padding: 8px 13px; min-height: 40px; font-size: 14px; border-radius: 8px; }
+.portal-workspace .portal-project-detail .portal-project-tabs a { padding: 8px 13px; min-height: 40px; font-size: 14px; border-radius: 8px; }
 .portal-smartsheet h2 { margin-top: 22px; }
 .portal-quote-rows { margin: 18px 0; }
 .portal-quote-rows article { border: 1px solid var(--portal-line); border-radius: 8px; padding: 14px 16px; margin-top: 10px; }
@@ -307,7 +307,9 @@
   .portal-file-card-actions, .portal-file-review li > * { max-width: 100%; }
 }
 
-@media (max-width: 1000px) {
+/* The sidebar and panel padding leave less room than the viewport suggests. */
+.portal-requests-detail .portal-tracker-scroll { container-type: inline-size; }
+@container (max-width: 960px) {
   .portal-workspace .portal-quote-table, .portal-quote-table tbody { display: block; min-width: 0; }
   .portal-quote-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   .portal-quote-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px; }
@@ -328,5 +330,11 @@
     font-size: 12px;
     color: #705e4c;
   }
-  .portal-quote-table td .portal-link { width: 100%; min-height: 44px; justify-content: center; }
+  .portal-quote-table td .portal-link { display: flex; align-items: center; width: 100%; min-height: 44px; justify-content: center; }
+}
+
+@container (min-width: 540px) and (max-width: 960px) {
+  .portal-quote-table tr { grid-template-columns: minmax(0, 2fr) 1fr 1.25fr; }
+  .portal-workspace .portal-quote-table tr td { grid-column: auto; }
+  .portal-quote-table td:last-child { align-self: center; }
 }
