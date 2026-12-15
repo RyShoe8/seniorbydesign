@@ -1,0 +1,79 @@
+/* Staff access: one short line per person, so a long list stays easy to scan.
+   The admin theme styles every input and button inside panels with strong selectors,
+   so the few compact overrides here need !important. */
+.staff-access { --staff-cols: minmax(200px, 1fr) 160px 104px 88px 92px; }
+.staff-access .portal-panel { padding: 16px 20px; margin-bottom: 16px; }
+.staff-access .staff-panel h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 22px; white-space: nowrap; }
+.staff-access .portal-count { padding: 2px 9px; border-radius: 11px; font: 600 12px/1.4 var(--font-body); }
+
+.staff-message { position: sticky; top: 76px; z-index: 15; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 16px; padding: 6px 8px 6px 16px; background: var(--ws-gold-soft); border: 1px solid var(--ws-gold); border-radius: 8px; color: var(--ws-ink); }
+.staff-message p { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.staff-message button { flex-shrink: 0; width: 36px; height: 36px; padding: 0; font-size: 20px; line-height: 1; border-color: transparent !important; background: transparent !important; }
+
+.staff-access .staff-invite { display: flex; align-items: center; gap: 12px; }
+.staff-access .staff-invite label { flex-shrink: 0; margin: 0 !important; font-weight: 600; }
+.staff-access .staff-invite input { flex: 1; width: auto !important; min-width: 0; margin: 0; }
+.staff-access .staff-invite button { flex-shrink: 0; }
+
+.staff-tools { display: flex; align-items: center; gap: 10px; padding-bottom: 12px; }
+.staff-tools h2 { margin-right: auto !important; }
+.staff-access .staff-tools :is(input, select) { margin: 0; min-height: 40px !important; padding: 7px 11px !important; }
+.staff-access .staff-tools input { width: 260px; min-width: 0; }
+.staff-access .staff-tools select { width: 180px; }
+
+.staff-list { list-style: none; margin: 0; padding: 0; }
+.staff-line { display: grid; grid-template-columns: var(--staff-cols); align-items: center; gap: 14px; min-height: 52px; padding: 5px 8px; border-bottom: 1px solid var(--ws-line); font-size: 14px; }
+.staff-list .staff-line:last-child { border-bottom: 0; }
+.staff-list .staff-line:hover { background: var(--ws-gold-soft); }
+.staff-head { min-height: 34px; border-radius: 6px; border: 0; background: var(--ws-brown); color: #fff8eb; font-size: 12px; font-weight: 600; }
+.staff-name { min-width: 0; line-height: 1.35; overflow-wrap: anywhere; }
+.staff-name strong { display: block; font-weight: 600; color: var(--ws-ink); }
+.staff-name small { display: block; font-size: 12.5px; color: var(--ws-muted); }
+.staff-line.is-disabled .staff-name strong { color: var(--ws-muted); }
+.staff-access .staff-role select { width: 100%; margin: 0; min-height: 36px !important; padding: 5px 9px !important; }
+.staff-access .staff-portal { margin: 0 !important; display: flex; align-items: center; gap: 7px; min-height: 36px; cursor: pointer; }
+.staff-access .staff-portal input { margin: 0; flex-shrink: 0; }
+.staff-portal span { display: none; }
+.staff-access .admin-chip.off { background: var(--ws-clay-soft); color: var(--ws-clay); }
+.staff-access .admin-chip { white-space: nowrap; }
+
+.staff-invitation { grid-template-columns: minmax(0, 1fr) auto auto; }
+.staff-access .staff-panel > h2 { margin-bottom: 8px; }
+.staff-buttons { display: flex; gap: 8px; }
+.staff-access .staff-buttons button { min-height: 36px !important; padding: 5px 12px; }
+
+.staff-access .staff-menu { position: relative; justify-self: end; margin: 0 !important; padding: 0; }
+.staff-access .staff-menu summary { display: flex; align-items: center; min-height: 36px !important; margin: 0; padding: 0 12px !important; border: 1px solid var(--ws-brown); border-radius: 8px; background: var(--ws-card); color: var(--ws-brown); font: 600 13px/1 var(--font-body); cursor: pointer; list-style: none; }
+.staff-menu summary::-webkit-details-marker { display: none; }
+.staff-menu summary:hover, .staff-menu[open] summary { background: var(--ws-gold-soft); }
+.staff-menu-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 12; width: 210px; padding: 6px; background: var(--ws-card); border: 1px solid var(--ws-line); border-radius: 8px; box-shadow: 0 8px 24px #36241a33; }
+.staff-access .staff-menu-list button { display: block; width: 100%; min-height: 40px !important; padding: 8px 12px; border: 0 !important; background: transparent !important; color: var(--ws-ink) !important; text-align: left; font-weight: 500; }
+.staff-access .staff-menu-list button:hover { background: var(--ws-gold-soft) !important; }
+.staff-access .staff-menu-list .staff-delete { color: var(--ws-clay) !important; }
+.staff-empty { display: flex; align-items: center; gap: 12px; margin: 14px 8px; color: var(--ws-muted); }
+
+/* Narrow screens: name, status and menu on the first line, role and portal access on the second. */
+@media (max-width: 900px) {
+  .staff-head { display: none; }
+  .staff-list .staff-line:not(.staff-invitation) { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "name status menu" "role portal portal"; gap: 4px 10px; padding: 9px 0; }
+  .staff-line .staff-name { grid-area: name; }
+  .staff-line .staff-role { grid-area: role; max-width: 190px; }
+  .staff-line .staff-portal { grid-area: portal; justify-self: end; }
+  .staff-line .staff-status { grid-area: status; }
+  .staff-line .staff-menu { grid-area: menu; }
+  .staff-portal span { display: inline; }
+  .staff-invitation .staff-name, .staff-invitation .admin-chip { grid-area: auto; }
+}
+@media (max-width: 640px) {
+  .staff-status .admin-chip.good { display: none; } /* only the exception needs saying on a phone */
+  .staff-access .portal-panel { padding: 14px; }
+  .staff-access .staff-invite { flex-wrap: wrap; gap: 8px; }
+  .staff-access .staff-invite label { width: 100%; }
+  .staff-tools { flex-wrap: wrap; }
+  .staff-tools h2 { width: 100%; }
+  .staff-access .staff-tools input { flex: 1; width: auto; }
+  .staff-access .staff-tools select { width: 132px; }
+  .staff-access .staff-role select, .staff-access .staff-portal, .staff-access .staff-menu summary, .staff-access .staff-buttons button { min-height: 44px !important; }
+  .staff-invitation { grid-template-columns: minmax(0, 1fr) auto; }
+  .staff-invitation .staff-buttons { grid-column: 1 / -1; }
+}
