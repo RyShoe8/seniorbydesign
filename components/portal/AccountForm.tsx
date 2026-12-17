@@ -13,7 +13,6 @@ export default function AccountForm({
 }: {
   mode: "login" | "reset" | "accept" | "change";
 }) {
-  const [code, setCode] = useState<string | null>(null);
   const [invitation, setInvitation] = useState(false);
   const [profile, setProfile] = useState({ fullName: "", position: "", phone: "" });
   const [email, setEmail] = useState(""),
@@ -40,15 +39,8 @@ export default function AccountForm({
         const result = await signIn("credentials", {
           email,
           password,
-          code: code || "",
           redirect: false,
         });
-        if (result?.error === "StaffCodeDeliveryFailed") throw new Error("The sign-in email could not be sent. Please try again later.");
-        if (result?.error === "StaffCodeRequired" || result?.error === "StaffCodeInvalid") {
-          setCode("");
-          setMessage(result.error === "StaffCodeRequired" ? "Enter the six-digit code sent to your staff email. It expires in 10 minutes." : "That code is invalid or expired. Try again or request a new code.");
-          return;
-        }
         if (!result || result.error)
           throw new Error(
             "Unable to sign in. Check your email and password or try again later.",
@@ -74,7 +66,6 @@ export default function AccountForm({
         if (mode === "accept") {
           // Verified: go straight in, with no second trip to the sign-in page.
           const home = data.staff ? "/admin" : "/portal";
-          if (data.staff) { location.href = "/account/login?staff=1&ready=1"; return; }
           if (password && data.email) {
             const result = await signIn("credentials", { email: data.email, password, redirect: false });
             location.href = result?.error ? "/account/login?ready=1" : home;
@@ -167,10 +158,6 @@ export default function AccountForm({
               link. Existing members can leave the password blank.
             </p>
           )}
-          {mode === "login" && code !== null && <>
-            <label>Verification code<input autoFocus autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" required value={code} onChange={event => setCode(event.target.value)} /></label>
-            <button type="button" disabled={busy} className="secondary" onClick={() => { setCode(null); setMessage("Sign in again to get a new code."); }}>Request a new code</button>
-          </>}
           <button disabled={busy}>
             {busy ? "Please wait…" : { login: "Sign in", reset: "Send reset link", accept: invitation ? "Accept invitation" : "Save new password", change: "Change password" }[mode]}
           </button>

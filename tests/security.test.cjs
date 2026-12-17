@@ -37,28 +37,3 @@ test("media is limited to public image storage and matching signatures", () => {
 test("staff access requires an explicit grant", () => {
   assert.equal(canAccessPortalPreview({email:"ryanschumacher@themediashop.co",role:"admin"}),false);
 });
-test("staff codes expire, are single-use and bind to the account session version", async () => {
-  const previous = process.env.NEXTAUTH_SECRET;
-  process.env.NEXTAUTH_SECRET = "test-secret";
-  let record, code;
-  const collection = {
-    updateOne: async (where,update) => { record = {...where,...update.$set}; },
-    deleteOne: async query => {
-      if (!record || record._id !== query._id || record.digest !== query.digest || record.expiresAt <= query.expiresAt.$gt) return {deletedCount:0};
-      record = null; return {deletedCount:1};
-    },
-  };
-  const mocks = {crypto:require("crypto"),"../db":{getDb:async()=>({collection:()=>collection})},"../brevo":{sendTransactionalEmail:async (_,subject,html)=>{code=html.match(/\d{6}/)[0];}},"./rate-limit":{rateLimit:async()=>{}}};
-  const out={};
-  new Function("require","exports",compile("lib/portal/staff-code.ts"))(id=>mocks[id],out);
-  const verify = (input,version=1)=>out.verifyStaffCode("id","staff@example.test",version,input);
-  try {
-    await assert.rejects(verify(),/StaffCodeRequired/);
-    assert.equal(await verify(code,2),false);
-    assert.equal(await verify(code),true);
-    assert.equal(await verify(code),false);
-    await assert.rejects(verify(),/StaffCodeRequired/);
-    record.expiresAt=new Date(0);
-    assert.equal(await verify(code),false);
-  } finally { if(previous===undefined) delete process.env.NEXTAUTH_SECRET; else process.env.NEXTAUTH_SECRET=previous; }
-});
