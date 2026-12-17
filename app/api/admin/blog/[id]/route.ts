@@ -88,8 +88,8 @@ export async function PUT(
 
     // Handle publish/unpublish
     if (body.published) {
-      // If publishing, set publishedAt (or update it if already published)
-      update.publishedAt = new Date();
+      // Set the date when first published; editing a published post keeps its original date
+      update.publishedAt = existingPost?.publishedAt ?? new Date();
     } else {
       // If unpublishing, remove publishedAt
       update.publishedAt = undefined;
