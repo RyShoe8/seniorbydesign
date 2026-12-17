@@ -77,7 +77,7 @@ export default async function Team() {
             &ldquo;We want our choices to create environments that hug and embrace those who live
             within them; spaces they are proud to call home.&rdquo;
           </blockquote>
-          <p className={styles.quoteAuthor}>Reid Bonner, President</p>
+          <p className={styles.quoteAuthor}>Reid Bonner, CEO</p>
         </div>
       </section>
 

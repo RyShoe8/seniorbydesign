@@ -128,7 +128,6 @@ export default function Header() {
         </div>
         <div className={styles.workspaceLinks}>
           <a href="https://clients.seniorbydesign.com/portal">Client portal</a>
-          <Link href="/admin" onClick={() => setIsMobileMenuOpen(false)}>Site admin</Link>
         </div>
       </nav>
     </header>

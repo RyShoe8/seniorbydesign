@@ -14,11 +14,11 @@ Use identical entity data everywhere:
 | Field | Canonical value |
 |-------|-----------------|
 | Name | Senior By Design |
-| Address | 5015 Catron Dr, Dallas, TX 75220 |
+| Address | 5015 Catron Dr, Suite 200, Dallas, TX 75227 |
 | Phone | (833) 773-3744 |
 | Website | https://seniorbydesign.com |
 | Founded | 2000 (per site schema) |
-| Founder | Reid Bonner, President |
+| Founder | Reid Bonner, CEO |
 | Description | Boutique senior living interior design firm; FF&E, space planning, turnkey installation |
 
 ## Trade media and mentions
@@ -37,7 +37,7 @@ Use identical entity data everywhere:
 Before listing on any new platform, confirm:
 
 1. Firm name is always **Senior By Design** (not "SBD Interiors" alone as primary name).
-2. Address matches **5015 Catron Dr, Dallas, TX 75220**.
+2. Address matches **5015 Catron Dr, Suite 200, Dallas, TX 75227**.
 3. Phone is **(833) 773-3744**.
 4. Founder is **Reid Bonner**.
 5. One-paragraph description aligns with the site’s About copy and [`public/llms.txt`](public/llms.txt).

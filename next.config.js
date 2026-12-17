@@ -73,6 +73,11 @@ const nextConfig = {
         permanent: true,
       },
       {
+        source: '/team/katherine-millijour',
+        destination: '/team/katherine-white',
+        permanent: true,
+      },
+      {
         source: '/the-firm',
         destination: '/senior-living-design-firm',
         permanent: true,

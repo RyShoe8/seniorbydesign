@@ -199,7 +199,8 @@ export default function PrivacyPolicy() {
           <p>
             <strong>Data Controller:</strong><br />
             Senior By Design<br />
-            [Your Business Address]<br />
+            2050 N. Stemmons Fwy, Suite 555/Mail 172<br />
+            Dallas, TX 75207<br />
             United States
           </p>
         </section>

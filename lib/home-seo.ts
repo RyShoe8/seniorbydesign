@@ -10,7 +10,7 @@ export const HOME_H1 =
   'Senior Living Interior Design, Crafted for Communities That Care';
 
 export const HOME_HERO_INTRO =
-  'Senior By Design is a boutique interior design firm dedicated exclusively to senior living interior design. As a senior living design firm with a national footprint, we partner with operators and developers to create warm, durable environments for independent living, assisted living, and memory care communities. From concept through installation, our FF&E services cover space planning, furniture procurement, custom art, and white-glove delivery—so every lobby, dining room, and resident suite reflects the character of the community it serves.';
+  'Senior By Design is a boutique interior design firm dedicated to senior living interior design. As a senior living design firm with a national footprint, we partner with operators and developers to create warm, durable environments for independent living, assisted living, and memory care communities. From concept through installation, our FF&E services cover space planning, furniture procurement, custom art, and white-glove delivery—so every lobby, dining room, and resident suite reflects the character of the community it serves.';
 
 export const HOME_WHO_WE_ARE =
   'Founded by Reid Bonner, Senior By Design brings a collaborative, owner-focused approach to every senior living interior design project. The firm\'s team of design experts works closely with leadership, architects, and contractors to align interiors with operational goals, resident needs, and brand identity—delivering spaces that feel residential, not institutional.';

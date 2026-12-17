@@ -50,7 +50,7 @@ export async function POST() {
           },
           {
             icon: '🎨',
-            title: 'Award-Winning Design',
+            title: 'Thoughtful Design',
             description: 'Our team creates spaces that are both beautiful and purposeful, enhancing the lives of every resident.',
           },
           {
@@ -77,7 +77,7 @@ export async function POST() {
           { icon: '✨', title: 'Boutique Attention', description: 'Every project receives personalized care from our senior design team—never passed off to junior staff.' },
           { icon: '🛋️', title: 'We Test Everything', description: 'Our team personally sits in every chair and tests every piece of furniture for comfort, durability, and safety.' },
           { icon: '📐', title: 'End-to-End Service', description: 'Design, procurement, warehousing, and installation—all managed under one roof for seamless delivery.' },
-          { icon: '🏠', title: 'Senior Living Specialists', description: 'We focus exclusively on senior living environments, understanding the unique needs of residents and operators.' },
+          { icon: '🏠', title: 'Senior Living Specialists', description: 'We specialize in senior living environments, understanding the unique needs of residents and operators.' },
           { icon: '🌍', title: 'Nationwide Reach', description: 'Based in Dallas with projects across the United States. Our logistics infrastructure supports communities everywhere.' },
           { icon: '💎', title: 'Luxury Craftsmanship', description: 'We believe senior living communities deserve the same design excellence as the finest hospitality projects.' },
         ],

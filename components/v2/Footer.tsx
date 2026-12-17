@@ -8,7 +8,6 @@ export default function Footer() {
     { href: "/contact", label: "Contact" },
     { href: "/privacy-policy", label: "Privacy Policy" },
     { href: "https://clients.seniorbydesign.com/portal", label: "Client Portal" },
-    { href: "/admin", label: "Site Admin" },
   ];
 
   const servicesLinks = [{ href: "/services", label: "Services" }];

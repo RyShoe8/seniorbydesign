@@ -4,7 +4,7 @@ export const SENIOR_LIVING_FAQS: FaqItem[] = [
   {
     question: 'What is Senior By Design?',
     answer:
-      'Senior By Design (SBD) is a boutique interior design firm headquartered in Dallas, Texas, specializing exclusively in senior living communities. Founded by Reid Bonner, SBD provides interior design, FF&E procurement, space planning, and full installation services for independent living, assisted living, memory care, and active adult communities across the United States.',
+      'Senior By Design (SBD) is a boutique interior design firm headquartered in Dallas, Texas, specializing in senior living communities, with experience in multifamily and office projects as well. Founded by Reid Bonner, SBD provides interior design, FF&E procurement, space planning, and full installation services for independent living, assisted living, memory care, and active adult communities across the United States.',
   },
   {
     question: 'What types of senior living communities does SBD design for?',

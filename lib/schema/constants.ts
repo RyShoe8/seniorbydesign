@@ -21,7 +21,7 @@ export const FIRM_HERO_PATH = '/images/senior-living-firm-hero-design-sbd.webp';
 
 export const FOUNDER = {
   name: 'Reid Bonner',
-  jobTitle: 'President',
+  jobTitle: 'CEO',
   urlPath: '/team/reid-bonner',
 };
 
@@ -48,13 +48,13 @@ export const DESIGN_STUDIOS = {
     streetAddress: '1045 Pearl St',
     addressLocality: 'Boulder',
     addressRegion: 'CO',
-    postalCode: '80403',
+    postalCode: '80302',
   },
 } as const;
 
 export const GEO_COORDINATES = {
-  latitude: 32.8234,
-  longitude: -96.8356,
+  latitude: 32.7869,
+  longitude: -96.6747,
 };
 
 export const SAME_AS = [

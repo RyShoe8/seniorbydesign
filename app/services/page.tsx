@@ -91,7 +91,7 @@ export default async function Services() {
       slug: 'overall-design-and-development',
       title: 'Overall Design & Development',
       description:
-        'Our design and dedicated procurement teams re-imagine environments to create a better way of living. No two projects are alike. We have designed 300+ senior living communities and procured $100M+ in acquisitions.',
+        'Our design and dedicated procurement teams re-imagine environments to create a better way of living. No two projects are alike. We have designed 450+ senior living communities and procured $100M+ in acquisitions.',
       bullets: {
         left: [
           'Project Management',
@@ -106,7 +106,7 @@ export default async function Services() {
       slug: 'ffe-services',
       title: 'FF&E Services',
       description:
-        'At Senior by Design, FF&E is far more than sourcing furniture it is a highly curated, hands-on process rooted in performance, comfort, and design integrity.',
+        'At Senior By Design, FF&E is far more than sourcing furniture. It is a highly curated, hands-on process rooted in performance, comfort, and design integrity.',
       bullets: {
         left: [
           "Review of scope of the project with Owner's objectives and determine agreed FF&E budget criteria and furniture preferences.",
