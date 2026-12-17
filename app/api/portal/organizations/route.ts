@@ -36,7 +36,8 @@ export async function GET() {
       (o) =>
         isStaff(actor) ||
         actor.memberships.some(
-          (m) => m.organizationId === o._id && m.role === "admin" && !m.projectIds,
+          (m) =>
+            m.organizationId === o._id && m.role === "admin" && !m.projectIds,
         ),
     );
     const members = await c.memberships
@@ -60,9 +61,34 @@ export async function GET() {
         expiresAt: 1,
       })
       .toArray();
-    const users = await (await getUsersCollection()).find({ _id: { $in: members.map(m => m.userId).filter(ObjectId.isValid).map(id => new ObjectId(id)) } }).project({ fullName: 1, position: 1, phone: 1 }).toArray();
-    const people = new Map(users.map(u => [u._id.toString(), u]));
-    return json({ organizations, members: members.map(m => { const p = people.get(m.userId); return { ...m, fullName: p?.fullName || "", position: p?.position || "", phone: p?.phone || "" }; }), invitations, actor });
+    const users = await (
+      await getUsersCollection()
+    )
+      .find({
+        _id: {
+          $in: members
+            .map((m) => m.userId)
+            .filter(ObjectId.isValid)
+            .map((id) => new ObjectId(id)),
+        },
+      })
+      .project({ fullName: 1, position: 1, phone: 1 })
+      .toArray();
+    const people = new Map(users.map((u) => [u._id.toString(), u]));
+    return json({
+      organizations,
+      members: members.map((m) => {
+        const p = people.get(m.userId);
+        return {
+          ...m,
+          fullName: p?.fullName || "",
+          position: p?.position || "",
+          phone: p?.phone || "",
+        };
+      }),
+      invitations,
+      actor,
+    });
   } catch (error) {
     return failure(error);
   }
@@ -96,10 +122,17 @@ export async function POST(request: Request) {
     }
     if (data.action === "invite-project") {
       if (!isStaff(actor)) throw new PortalError("SBD staff required", 403);
-      const project = await c.projects.findOne({ _id: text(data.projectId, "Project"), archived: false });
+      const project = await c.projects.findOne({
+        _id: text(data.projectId, "Project"),
+        archived: false,
+      });
       if (!project) throw new PortalError("Project not found", 404);
       await canManageOrganization(actor, project.companyId);
-      if (!Array.isArray(data.emails) || !data.emails.length || data.emails.length > 20)
+      if (
+        !Array.isArray(data.emails) ||
+        !data.emails.length ||
+        data.emails.length > 20
+      )
         throw new PortalError("Enter between 1 and 20 email addresses");
       const emails = [...new Set(data.emails.map(validEmail))];
       const results = [];
@@ -107,20 +140,180 @@ export async function POST(request: Request) {
         try {
           await rateLimit(`invite:${actor.id}`, 30);
           // Retain other pending project invitations when issuing a new single-use link.
-          const pending = await c.db.collection("accountTokens").find({ email, organizationId: project.companyId, kind: "invite", usedAt: { $exists: false }, revoked: { $ne: true }, expiresAt: { $gt: new Date() } }).toArray();
-          if (pending.some(token => !Array.isArray(token.projectIds)))
-            throw new PortalError("An account-wide invitation is already pending. Revoke it in Organizations before sending a project-only invitation.");
-          const projectIds = [...new Set([project._id, ...pending.flatMap(token => token.projectIds as string[])])];
-          await issueToken(email, { kind: "invite", organizationId: project.companyId, role: "member", projectIds, createdBy: actor.id }, actor.email);
+          const pending = await c.db
+            .collection("accountTokens")
+            .find({
+              email,
+              organizationId: project.companyId,
+              kind: "invite",
+              usedAt: { $exists: false },
+              revoked: { $ne: true },
+              expiresAt: { $gt: new Date() },
+            })
+            .toArray();
+          if (pending.some((token) => !Array.isArray(token.projectIds)))
+            throw new PortalError(
+              "An account-wide invitation is already pending. Revoke it in Organizations before sending a project-only invitation.",
+            );
+          const projectIds = [
+            ...new Set([
+              project._id,
+              ...pending.flatMap((token) => token.projectIds as string[]),
+            ]),
+          ];
+          await issueToken(
+            email,
+            {
+              kind: "invite",
+              organizationId: project.companyId,
+              role: "member",
+              projectIds,
+              createdBy: actor.id,
+            },
+            actor.email,
+          );
           results.push({ email, sent: true });
         } catch (error) {
-          results.push({ email, sent: false, error: error instanceof PortalError ? error.message : "Unable to send invitation. Try again." });
+          results.push({
+            email,
+            sent: false,
+            error:
+              error instanceof PortalError
+                ? error.message
+                : "Unable to send invitation. Try again.",
+          });
         }
       }
       return json({ results });
     }
     const id = text(data.organizationId, "Organization");
-    await canManageOrganization(actor, id);
+    const org = await canManageOrganization(actor, id);
+    const audit = c.db.collection("portalAudit");
+    const base = {
+      organizationId: id,
+      actorId: actor.id,
+      by: isStaff(actor) ? "SBD staff" : actor.email,
+      at: new Date(),
+    };
+    if (data.action === "history") {
+      const history = await audit
+        .find({
+          organizationId: id,
+          action: {
+            $in: [
+              "membership",
+              "invite",
+              "revoke-invite",
+              "accepted",
+              "assigned",
+              "unassigned",
+            ],
+          },
+        })
+        .sort({ at: -1 })
+        .limit(50)
+        .project({ _id: 0, action: 1, by: 1, email: 1, at: 1, description: 1 })
+        .toArray();
+      return json({ history });
+    }
+    if (data.action === "assign") {
+      if (!isStaff(actor)) throw new PortalError("SBD staff required", 403);
+      const field = org.type === "company" ? "companyId" : "operatorId";
+      const projectId = text(data.projectId, "Project");
+      await transaction(async (session) => {
+        const p = await c.projects.findOne(
+          { _id: projectId, archived: false },
+          { session },
+        );
+        if (!p || p.version !== data.version || p[field] !== data.previousId)
+          throw new PortalError("Project changed. Refresh and try again.", 409);
+        const previous = p[field];
+        if (previous === id) throw new PortalError("Project already assigned");
+        await c.projects.updateOne(
+          { _id: projectId },
+          {
+            $set: {
+              [field]: id,
+              operatorApproval: false,
+              updatedAt: new Date(),
+            },
+            $inc: { version: 1 },
+          },
+          { session },
+        );
+        // A later transfer back must not restore a former selected-project grant.
+        await c.memberships.updateMany(
+          { organizationId: previous, projectIds: projectId },
+          { $pull: { projectIds: projectId } },
+          { session },
+        );
+        await c.db
+          .collection<{
+            kind: string;
+            organizationId: string;
+            projectIds?: string[];
+            usedAt?: Date;
+          }>("accountTokens")
+          .updateMany(
+            {
+              kind: "invite",
+              organizationId: previous,
+              projectIds: projectId,
+              usedAt: { $exists: false },
+            },
+            { $pull: { projectIds: projectId } },
+            { session },
+          );
+        await audit.insertMany(
+          [
+            { ...base, action: "assigned", description: p.name },
+            {
+              ...base,
+              organizationId: previous,
+              action: "unassigned",
+              description: p.name,
+            },
+          ],
+          { session },
+        );
+      });
+      return json({ success: true });
+    }
+    async function access() {
+      const role = enumValue(data.role, ["admin", "member"] as const, "Role");
+      const scope = enumValue(
+        data.scope,
+        ["all", "selected"] as const,
+        "Project access",
+      );
+      if (scope === "all") return { role, projectIds: undefined };
+      if (role === "admin")
+        throw new PortalError("Administrators need all projects");
+      if (!Array.isArray(data.projectIds))
+        throw new PortalError("Choose projects");
+      const projectIds = [
+        ...new Set(data.projectIds.map((v) => text(v, "Project"))),
+      ];
+      if (projectIds.length === 0 && data.action === "invite")
+        throw new PortalError("Select at least one project");
+      const count = await c.projects.countDocuments({
+        _id: { $in: projectIds },
+        archived: false,
+        $or: [{ companyId: id }, { operatorId: id }],
+      });
+      if (count !== projectIds.length)
+        throw new PortalError(
+          "Choose active projects in this organization",
+          403,
+        );
+      return { role, projectIds };
+    }
+    const describe = (role: string, ids?: string[]) =>
+      role === "admin"
+        ? "Administrator, all projects"
+        : ids
+          ? "Member, " + ids.length + " selected"
+          : "Member, all projects";
     if (data.action === "rename") {
       if (!isStaff(actor)) throw new PortalError("SBD staff required", 403);
       await c.organizations.updateOne(
@@ -136,42 +329,59 @@ export async function POST(request: Request) {
       const email = validEmail(data.email);
       await rateLimit(`invite:${actor.id}`, 30);
       if (data.action === "revoke-invite") {
-        await c.db
-          .collection("accountTokens")
-          .updateMany(
-            {
-              email,
-              organizationId: id,
-              kind: "invite",
-              usedAt: { $exists: false },
-            },
-            { $set: { revoked: true } },
-          );
+        await c.db.collection("accountTokens").updateMany(
+          {
+            email,
+            organizationId: id,
+            kind: "invite",
+            usedAt: { $exists: false },
+          },
+          { $set: { revoked: true } },
+        );
+        await audit.insertOne({ ...base, action: "revoke-invite", email });
         return json({ success: true });
       }
-      const pendingProjectInvite = await c.db.collection("accountTokens").findOne({ email, organizationId: id, kind: "invite", projectIds: { $exists: true }, revoked: { $ne: true }, usedAt: { $exists: false } });
-      const hasAdmin = await c.memberships.findOne({
-        organizationId: id,
-        role: "admin",
-        projectIds: { $exists: false },
-        active: true,
+      const { role, projectIds } = await access();
+      if (await c.memberships.findOne({ organizationId: id, email }))
+        throw new PortalError(
+          "Already on the team. Edit their access instead.",
+          409,
+        );
+      if (
+        data.replace !== true &&
+        (await c.db.collection("accountTokens").findOne({
+          email,
+          organizationId: id,
+          kind: "invite",
+          usedAt: { $exists: false },
+          revoked: { $ne: true },
+          delivery: { $ne: "failed" },
+        }))
+      )
+        throw new PortalError("Already invited. Use Edit and resend.", 409);
+      await issueToken(
+        email,
+        {
+          kind: "invite",
+          organizationId: id,
+          role,
+          ...(projectIds ? { projectIds } : {}),
+          createdBy: actor.id,
+        },
+        actor.email,
+      );
+      await audit.insertOne({
+        ...base,
+        action: "invite",
+        email,
+        projectIds,
+        description: describe(role, projectIds),
       });
-      const role =
-        !hasAdmin && isStaff(actor)
-          ? "admin"
-          : enumValue(data.role, ["admin", "member"] as const, "Role");
-      await issueToken(email, {
-        kind: "invite",
-        organizationId: id,
-        role: pendingProjectInvite ? "member" : role,
-        ...(pendingProjectInvite ? { projectIds: pendingProjectInvite.projectIds as string[] } : {}),
-        createdBy: actor.id,
-      }, isStaff(actor) ? undefined : actor.email);
       return json({ success: true });
     }
     if (data.action === "membership") {
-      const memberId = text(data.memberId, "Membership ID"),
-        role = enumValue(data.role, ["admin", "member"] as const, "Role");
+      const memberId = text(data.memberId, "Membership ID");
+      const { role, projectIds } = await access();
       if (typeof data.active !== "boolean")
         throw new PortalError("Active status required");
       const active = data.active;
@@ -186,14 +396,31 @@ export async function POST(request: Request) {
           { session },
         );
         if (!member) throw new PortalError("Membership not found", 404);
-        if (member.projectIds && role === "admin")
-          throw new PortalError("Project viewers cannot become account administrators through a role change. Use an account-wide invitation.");
+        if (!isStaff(actor) && member.userId === actor.id)
+          throw new PortalError(
+            "Ask another administrator to change your access",
+            403,
+          );
+        if (
+          data.previous !==
+          JSON.stringify([
+            member.role,
+            member.active,
+            member.projectIds ?? null,
+          ])
+        )
+          throw new PortalError("Access changed. Refresh and try again.", 409);
         if (
           member.role === "admin" &&
           member.active &&
           (!active || role !== "admin") &&
           (await c.memberships.countDocuments(
-            { organizationId: id, role: "admin", active: true, projectIds: { $exists: false } },
+            {
+              organizationId: id,
+              role: "admin",
+              active: true,
+              projectIds: { $exists: false },
+            },
             { session },
           )) <= 1
         )
@@ -202,22 +429,37 @@ export async function POST(request: Request) {
           );
         await c.memberships.updateOne(
           { _id: memberId },
-          { $set: { role, active } },
+          {
+            $set: { role, active, ...(projectIds ? { projectIds } : {}) },
+            ...(!projectIds ? { $unset: { projectIds: "" as const } } : {}),
+          },
           { session },
         );
-        await c.db
-          .collection("portalAudit")
-          .insertOne(
-            {
-              actorId: actor.id,
-              action: "membership",
-              memberId,
-              role,
-              active,
-              at: new Date(),
-            },
-            { session },
-          );
+        await c.db.collection("accountTokens").updateMany(
+          {
+            email: member.email,
+            organizationId: id,
+            kind: "invite",
+            usedAt: { $exists: false },
+          },
+          { $set: { revoked: true } },
+          { session },
+        );
+        await c.db.collection("portalAudit").insertOne(
+          {
+            ...base,
+            email: member.email,
+            projectIds,
+            previous: data.previous,
+            description: active ? describe(role, projectIds) : "Disabled",
+            action: "membership",
+            memberId,
+            role,
+            active,
+            at: new Date(),
+          },
+          { session },
+        );
       });
       return json({ success: true });
     }

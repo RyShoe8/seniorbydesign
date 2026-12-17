@@ -93,12 +93,12 @@ const OrganizationDirectory = require("../components/portal/OrganizationDirector
 test("organization directory combines people, scoped admin invitations and mobile search", () => {
   const props = { organizations, members: [{ _id: "m", organizationId: "company:a", email: "jane@example.test", fullName: "Jane Smith", position: "Director", phone: "5551234567", role: "admin", active: true }], projects: [], invitations: [], busy: false, send() {} };
   const staff = render(OrganizationDirectory, { ...props, staff: true, manage: () => true });
-  assert.match(staff, /<details/);
+  assert.match(staff, /Create organization/);
   assert.match(staff, /type="search"/);
-  assert.match(staff, /Jane Smith|jane@example.test|5551234567/);
-  assert.match(staff, /Invite account administrators/);
-  const member = render(OrganizationDirectory, { ...props, staff: false, manage: () => false });
-  assert.doesNotMatch(member, /Send invitation|Make admin|Make member/);
+  assert.match(staff, /1 active/);
+  assert.match(staff, /People &amp; access/);
+  const member = render(OrganizationDirectory, { ...props, organizations:[organizations[0]],staff: false });
+  assert.match(member,/People &amp; access/); assert.doesNotMatch(member, /Rename|Create organization/);
 });
 
 const { PortalPortfolio } = require("../components/portal/PortalWorkspace.tsx");
@@ -152,11 +152,13 @@ test("presentation section leads with current files, keeps history, and hides im
 
 
 test("project invitations explain scope and support multiple addresses", () => {
-  const ProjectInvites = require("../components/portal/ProjectInvites.tsx").default;
-  const html = render(ProjectInvites, { projectId: "southland", name: "Southland" });
-  assert.match(html, /<textarea/);
-  assert.match(html, /this project only/);
-  assert.match(html, /Send project invitations/);
+  const {AccessDrawer,ProjectPeople}=require("../components/portal/OrganizationDirectory.tsx");
+  const props={project,projects:[project,{...project,_id:"other"}],org:organizations[0],organizations:[organizations[0]],members:[],invitations:[]};
+  const html=render(AccessDrawer,props);
+  assert.equal((html.match(/type="checkbox" checked/g)||[]).length,1);
+  assert.match(html,/Send invitations/);
+  assert.match(render(ProjectPeople,props),/People with access/);
+  assert.equal(render(ProjectPeople,{...props,organizations:[]}).includes("Invite people"),false);
 });
 
 test("file source paths appear in staff hints and not client markup", () => {
@@ -185,12 +187,12 @@ test("Documents library exposes source hints on current and earlier files for st
 
 
 test("organization invites accept multiple addresses and clearly label account-wide access", () => {
-  const Form = require("../components/portal/OrganizationInvites.tsx").default;
-  const html = render(Form, { organizationId: "company:a", staff: true, disabled: false });
+  const Form = require("../components/portal/OrganizationDirectory.tsx").AccessDrawer;
+  const html = render(Form, { org:organizations[0],projects:[project] });
   assert.match(html, /<textarea/);
-  assert.match(html, /all projects for this organization/);
+  assert.match(html, /All current and future projects/);
   assert.match(html, /Send invitations/);
-  assert.match(html, /selected projects/);
+  assert.match(html, /0 selected projects/);
 });
 test("batch invitations validate and deduplicate emails and retain per-address failures", async () => {
   const { inviteEmails, sendInviteBatch } = require("../lib/portal/invite-batch.ts");

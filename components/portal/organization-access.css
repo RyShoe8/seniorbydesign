@@ -1,0 +1,156 @@
+.portal-app .org-access {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.org-access .access-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.org-access .access-line > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.org-access .access-line :is(h2, h3) {
+  margin: 0;
+}
+.org-access .access-tabs {
+  justify-content: flex-start;
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--portal-line);
+}
+.org-access .access-row {
+  border-top: 1px solid var(--portal-line);
+  padding: 16px 0;
+}
+.org-access small {
+  display: block;
+  color: #695d53;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.org-access .access-team {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding-block: 16px;
+}
+.org-access .access-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  border: 0;
+  max-height: 100dvh;
+  height: 100dvh;
+  width: min(100%, 520px);
+  max-width: 100%;
+  background: white;
+  color: inherit;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.access-drawer::backdrop {
+  background: #21191266;
+}
+.org-access .access-drawer form {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  margin: 0;
+}
+.org-access .access-drawer :is(header, footer) {
+  position: sticky;
+  z-index: 1;
+  background: #faf8f5;
+  padding: 18px 24px;
+  inset: auto;
+  border-block: 1px solid var(--portal-line);
+}
+.org-access .access-drawer header {
+  top: 0;
+}
+.org-access .access-drawer footer {
+  bottom: 0;
+  display: grid;
+  gap: 10px;
+  margin-top: auto;
+}
+.org-access .access-drawer [role="alert"] {
+  color: #8c3023;
+  max-height: 18vh;
+  overflow: auto;
+}
+.org-access .access-drawer fieldset {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  border: none;
+  padding: 24px;
+  margin: 0;
+}
+.org-access
+  :is(input:not([type="radio"], [type="checkbox"]), select, textarea) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  margin: 6px 0;
+  border: 1px solid #bdb3a8;
+  border-radius: 6px;
+  background: white;
+  color: inherit;
+}
+.org-access .access-options {
+  border: 1px solid var(--portal-line);
+  border-radius: 8px;
+}
+.org-access .access-check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px;
+  cursor: pointer;
+  margin: 0;
+  font-size: 15px;
+}
+.org-access .access-check:has(:checked) {
+  background: #edf2eb;
+  color: #234f3b;
+}
+.org-access .access-check input {
+  appearance: auto;
+  width: 19px;
+  min-height: 0;
+  height: 19px;
+  flex: none;
+  padding: 0;
+  margin: 0;
+  accent-color: #365f49;
+}
+.org-access summary {
+  cursor: pointer;
+  padding-block: 12px;
+  font-weight: 600;
+}
+@media (max-width: 560px) {
+  .org-access .access-tabs button {
+    flex: 1;
+    padding: 8px;
+    font-size: 14px;
+  }
+  .org-access .access-drawer :is(header, fieldset, footer) {
+    padding: 14px;
+  }
+  .org-access .access-drawer h2 {
+    font-size: 22px;
+  }
+}

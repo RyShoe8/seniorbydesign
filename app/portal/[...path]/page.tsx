@@ -13,7 +13,7 @@ export default async function Page({ params: routeParams }: { params: Promise<{ 
     if (!actor) redirect("/account/login");
     if (!actor || !isStaff(actor) || !canAccessPortalPreview(actor)) notFound();
   }
-  if (section === "contacts") redirect("/portal/organizations");
+  if (section === "contacts" || section === "members") redirect("/portal/organizations");
   if (section === "imports") redirect("/portal/create/project/import");
   if (!["overview", "projects", "remodels", "requests", "approvals", "orders", "contacts", "documents", "organizations", "members", "create", "smartsheet"].includes(section)) notFound();
   if (section === "create") {

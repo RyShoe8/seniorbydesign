@@ -285,6 +285,8 @@ export async function acceptToken(
           { session },
         );
         if (!org) throw new PortalError("Organization is no longer active");
+        if(token.projectIds && !token.projectIds.length)throw new PortalError("This invitation no longer includes any projects");
+        await db.collection("portalAudit").insertOne({organizationId:token.organizationId,action:"accepted",email:token.email,at:new Date()},{session});
         const membershipId = `${userId}:${token.organizationId}`;
         const priorMembership = await memberships.findOne(
           { _id: membershipId },

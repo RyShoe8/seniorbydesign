@@ -217,6 +217,21 @@ class Browser {
     assert.deepEqual(directory.value.members, []);
     assert.deepEqual(directory.value.invitations, []);
     assert.equal((await customer.request("/api/portal/organizations")).value.members.length, 2);
+    const endpoint="/api/portal/organizations";
+    const edit={action:"membership",organizationId:"company:client-a",memberId:scopedId,role:"member",active:true,scope:"selected",projectIds:[],previous:JSON.stringify(["member",true,[p._id]])};
+    assert.equal((await other.request(endpoint,edit)).status,403);
+    assert.equal((await customer.request(endpoint,{...edit,projectIds:["foreign"]})).status,403);
+    assert.equal((await customer.request(endpoint,{...edit,role:"admin"})).status,400);
+    assert.equal((await customer.request(endpoint,edit)).status,200);
+    assert.equal((await other.request("/api/portal/projects")).value.projects.length,0);
+    assert.equal((await customer.request(endpoint,edit)).status,409);
+    assert.equal((await admin.request(endpoint,{...edit,scope:"all",previous:JSON.stringify(["member",true,[]])})).status,200);
+    assert.equal((await other.request("/api/portal/projects")).value.projects.length,1);
+    assert.equal((await customer.request(endpoint,{...edit,projectIds:[p._id],previous:JSON.stringify(["member",true,null])})).status,200);
+    assert.equal((await customer.request(endpoint,{action:"history",organizationId:edit.organizationId})).value.history.length,3);
+    assert.equal((await other.request(endpoint,{action:"history",organizationId:edit.organizationId})).status,403);
+    assert.equal((await customer.request(endpoint,{action:"assign",organizationId:edit.organizationId})).status,403);
+    console.log("PASS shared access editing, revocation, stale edits and history");
     await db.collection("portalMemberships").deleteOne({ _id: scopedId });
     assert.equal((await other.request("/api/portal/files/sync")).status, 401);
     assert.equal((await other.request("/api/portal/notifications")).status, 401);
@@ -286,8 +301,8 @@ class Browser {
     });
     assert.equal(result.value.changes[0].action, "Unchanged");
     console.log("PASS identical import reports unchanged");
-    result = await customer.request("/api/portal/organizations", {
-      action: "membership",
+    result = await admin.request("/api/portal/organizations", {
+      action: "membership", scope:"all",previous:JSON.stringify(["admin",true,null]),
       organizationId: "company:client-a",
       memberId: clientId + ":company:client-a",
       role: "member",
@@ -371,6 +386,25 @@ class Browser {
       .updateOne({ _id: clientId }, { $set: { disabled: true } });
     assert.equal((await customer.request("/api/portal/projects")).status, 401);
     console.log("PASS account disable invalidates existing session");
+    const newOrg="company:transfer";
+    assert.equal((await admin.request(endpoint,{action:"create",type:"company",slug:"transfer",name:"Transfer"})).status,200);
+    const before=await db.collection("portalProjects").findOne({_id:p._id});
+    const move={action:"assign",organizationId:newOrg,projectId:p._id,previousId:before.companyId,version:before.version};
+    const invitation={action:"invite",scope:"selected",projectIds:[p._id],role:"member",organizationId:newOrg,email:"test@example.test"};
+    assert.equal((await admin.request(endpoint,invitation)).status,403);
+    assert.equal((await admin.request(endpoint,move)).status,200);
+    assert.equal((await admin.request(endpoint,move)).status,409);
+    for(let i=0;i<2;i++){
+      const attempt=await admin.request(endpoint,invitation);
+      assert.equal(attempt.status,503,JSON.stringify(attempt.value));
+      const pending=await db.collection("accountTokens").find({organizationId:newOrg,revoked:{$ne:true}}).toArray();
+      assert.equal(pending.length,1);
+      assert.equal(pending[0].role,"member");
+      assert.deepEqual(pending[0].projectIds,[p._id]);
+    }
+    assert.equal((await admin.request(endpoint,{...invitation,action:"revoke-invite"})).status,200);
+    assert.equal(await db.collection("accountTokens").countDocuments({organizationId:newOrg,revoked:{$ne:true}}),0);
+    console.log("PASS project transfers, first member scope, failed delivery retry and revoke");
     console.log("INTEGRATION CHECKS PASSED");
   } finally {
     await client.close();

@@ -76,7 +76,7 @@ function content(email: AccountEmail): Content {
             "Follow each project's progress and upcoming installations",
             "View current quotes, presentations and documents",
           ],
-      note: `${email.projectScoped ? "This invitation grants access only to projects selected by SBD; any existing access stays unchanged." : `You'll only see projects connected to ${email.organization}.`} ${newAccount}`,
+      note: `${email.projectScoped ? "This invitation grants access only to the selected projects. Any existing access stays unchanged." : `You'll only see projects connected to ${email.organization}.`} ${newAccount}`,
       button: "Accept invitation",
       expiry: "This personal link works once and expires in 3 days. Please don't forward it.",
       ignore: "Not expecting this? You can ignore this email and no account will be created.",

@@ -14,7 +14,7 @@ import { ProjectEditor } from "./ProjectEditor";
 import OrganizationDirectory from "./OrganizationDirectory";
 import SmartsheetPanel from "./SmartsheetPanel";
 import ProjectFiles from "./ProjectFiles";
-import ProjectInvites from "./ProjectInvites";
+import { ProjectPeople } from "./OrganizationDirectory";
 import SourceTooltip from "./SourceTooltip";
 import { QuoteRows } from "./ProjectWork";
 import Link from "next/link";
@@ -56,6 +56,7 @@ import type {
 } from "@/lib/portal/types";
 import "./portal.css";
 import "./portal-work.css";
+import "./organization-access.css";
 import "@/components/brand/workspace-theme.css";
 const projectSections = [["overview", "Overview"], ["quotes", "Quote"], ["approvals", "Approvals"], ["presentation", "Presentation"], ["payment", "Payment"], ["orders", "Order & install"], ["documents", "Documents"], ["contacts", "Contacts"], ["activity", "History"]];
 
@@ -165,6 +166,7 @@ export default function PortalApp({
       email: string;
       organizationId: string;
       role: string;
+      projectIds?: string[];
       delivery: string;
       expiresAt: string;
     }[]
@@ -328,9 +330,10 @@ export default function PortalApp({
       (m) => m.organizationId === id && m.role === "admin" && !m.projectIds,
     );
   const manageable = organizations.filter((o) => canManage(o._id));
-  const canAccessAccountTeam = !staff && manageable.length > 0;
+  const canAccessAccountTeam = staff || manageable.length > 0;
+  const directory = {organizations:manageable,members,invitations,projects,staff,actorId:actor?.id||"",reload:load,send:(data:unknown)=>api("organizations",data)};
   useEffect(() => {
-    if (!loading && tab === "members" && !canAccessAccountTeam) {
+    if (!loading && tab === "organizations" && !canAccessAccountTeam) {
       router.replace("/portal/overview");
     }
   }, [loading, tab, canAccessAccountTeam, router]);
@@ -356,7 +359,7 @@ export default function PortalApp({
     ["overview", "Overview"],
     ["projects", "Projects"],
     ["approvals", "Approvals"],
-    ...(staff ? [["organizations", "Companies & operators"]] : []),
+    ...(canAccessAccountTeam ? [["organizations", "Organizations"]] : []),
     ["documents", "Documents"],
     ...(staff
       ? [
@@ -365,7 +368,6 @@ export default function PortalApp({
           ["smartsheet", "Smartsheet sync"],
         ]
       : []),
-    ...(canAccessAccountTeam ? [["members", "Account team"]] : []),
   ];
   const scopedProjects = org ? projects.filter(p => [p.companyId, p.operatorId].includes(org)) : projects;
   const scopeQuery = org ? `organization=${encodeURIComponent(org)}` : "";
@@ -405,7 +407,7 @@ export default function PortalApp({
         approvals: projects.filter((p) => !p.archived && (staff ? needsRevision(p) : needsDecision(p))).length,
       }}
     >
-      {((staff && ["create", "organizations", "smartsheet"].includes(tab)) || (tab === "members" && canAccessAccountTeam)) && (
+      {((staff && ["create", "smartsheet"].includes(tab)) || (tab === "organizations" && canAccessAccountTeam)) && (
         <div className="portal-page-heading">
           <div>
             {staff && <span className="portal-eyebrow">WORKSPACE MANAGEMENT</span>}
@@ -415,9 +417,7 @@ export default function PortalApp({
                 ? "Create a project or company from scratch, or import JSON."
                 : tab === "smartsheet"
                   ? "Keep project details in step between this portal and Smartsheet."
-                : tab === "members"
-                  ? "The right people, connected to the right projects."
-                  : "Browse the companies and operators connected to your projects."}
+                : "Manage projects and choose who can see them."}
             </p>
           </div>
         </div>
@@ -562,7 +562,7 @@ export default function PortalApp({
           {(detailSection === "quotes" || detailSection === "approvals") && <ProjectRequestsQuotes section={detailSection} project={project} staff={staff} actor={actor} busy={busy} workflow={workflow} events={events} />}
           {(detailSection === "documents" || detailSection === "presentation") && <ProjectFiles project={project} presentation={detailSection === "presentation"} admin={actor?.role === "admin"} staff={staff} onChanged={load} />}
           {(detailSection === "payment" || detailSection === "orders") && <ProjectOperations key={`${project._id}-${detailSection}`} project={project} section={detailSection} staff={staff} canManage={!!(staff || canManage(project.companyId) || canManage(project.operatorId))} busy={busy} workflow={workflow} />}
-          {detailSection === "contacts" && <section className="portal-panel" id="contacts"><h2>Contacts</h2>{staff && <ProjectInvites key={project._id} projectId={project._id} name={project.name} />}<dl className="portal-request-summary"><div><dt>Primary contact</dt><dd>{project.request?.contactName || "Not recorded"}</dd></div><div><dt>Contact email</dt><dd>{project.request?.contactEmail || "Not recorded"}</dd></div><div tabIndex={0} data-source={smartsheetHint("company")}><dt>Client</dt><dd>{name(project.companyId)}</dd></div><div tabIndex={0} data-source={smartsheetHint("operator")}><dt>Operator</dt><dd>{name(project.operatorId)}</dd></div><div tabIndex={0} data-source={smartsheetHint("request.assignedTo")}><dt>SBD owner</dt><dd>{project.request?.assignedTo || "Unassigned"}</dd></div><div><dt>Operator approval authority</dt><dd>{project.operatorApproval ? "Enabled" : "Company administrators only"}</dd></div></dl>
+          {detailSection === "contacts" && <section className="portal-panel" id="contacts"><h2>Contacts</h2>{canAccessAccountTeam && <ProjectPeople key={project._id} {...directory} project={project} />}<dl className="portal-request-summary"><div><dt>Primary contact</dt><dd>{project.request?.contactName || "Not recorded"}</dd></div><div><dt>Contact email</dt><dd>{project.request?.contactEmail || "Not recorded"}</dd></div><div tabIndex={0} data-source={smartsheetHint("company")}><dt>Client</dt><dd>{name(project.companyId)}</dd></div><div tabIndex={0} data-source={smartsheetHint("operator")}><dt>Operator</dt><dd>{name(project.operatorId)}</dd></div><div tabIndex={0} data-source={smartsheetHint("request.assignedTo")}><dt>SBD owner</dt><dd>{project.request?.assignedTo || "Unassigned"}</dd></div><div><dt>Operator approval authority</dt><dd>{project.operatorApproval ? "Enabled" : "Company administrators only"}</dd></div></dl>
               {staff && (
                 <button
                   className="secondary"
@@ -908,139 +908,7 @@ export default function PortalApp({
             </form>
           </section>
       )}
-      {tab === "organizations" && <OrganizationDirectory onInvited={load} organizations={organizations} members={members} invitations={invitations} projects={projects} staff={staff} busy={busy} manage={id => !!canManage(id)} send={data => run(() => api("organizations", data))} />}
-      {tab === "members" && canAccessAccountTeam && (
-        <section className="portal-panel">
-          <h2>Invite a teammate</h2>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const f = new FormData(e.currentTarget);
-              run(() =>
-                api("organizations", {
-                  action: "invite",
-                  email: f.get("email"),
-                  organizationId: f.get("organization"),
-                  role: f.get("role"),
-                }),
-              );
-            }}
-          >
-            {manageable.length === 1 ? (
-              <input type="hidden" name="organization" value={manageable[0]._id} />
-            ) : (
-              <label title={smartsheetHint()}>
-                Organization
-                <select title={smartsheetHint()} name="organization" required>
-                  {manageable.map((o) => (
-                    <option title={smartsheetHint()} key={o._id} value={o._id}>
-                      {o.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <label title={smartsheetHint()}>
-              Email
-              <input title={smartsheetHint()} name="email" type="email" required />
-            </label>
-            <label title={smartsheetHint()}>
-              Access
-              <select title={smartsheetHint()} name="role">
-                <option title={smartsheetHint()} value="member">Team member: can view projects and documents</option>
-                <option title={smartsheetHint()} value="admin">Account administrator: can also approve quotes and invite people</option>
-              </select>
-            </label>
-            {staff && (
-              <p className="portal-muted">
-                The first SBD invitation to an organization grants account-admin
-                access.
-              </p>
-            )}
-            <button disabled={busy}>Send invitation</button>
-          </form>
-          <h2>Members</h2>
-          {members.map((m) => (
-            <div className="portal-row" key={m._id}>
-              <div>
-                <strong>{m.fullName || m.email}</strong>{m.userId === actor?.id ? " (you)" : ""}
-                <p className="portal-muted">
-                  {m.fullName ? `${m.email} · ` : ""}{manageable.length > 1 ? `${name(m.organizationId)} · ` : ""}
-                  {m.role === "admin" ? "Account administrator" : "Team member"}
-                  {m.active ? "" : " · Disabled"}
-                </p>
-              </div>
-              {m.userId !== actor?.id && <div className="portal-actions">
-                <button
-                  className="secondary"
-                  disabled={busy}
-                  onClick={() =>
-                    run(() =>
-                      api("organizations", {
-                        action: "membership",
-                        organizationId: m.organizationId,
-                        memberId: m._id,
-                        role: m.role === "admin" ? "member" : "admin",
-                        active: m.active,
-                      }),
-                    )
-                  }
-                >
-                  {m.role === "admin" ? "Make team member" : "Make administrator"}
-                </button>
-                <button
-                  className="secondary"
-                  disabled={busy}
-                  onClick={() =>
-                    run(() =>
-                      api("organizations", {
-                        action: "membership",
-                        organizationId: m.organizationId,
-                        memberId: m._id,
-                        role: m.role,
-                        active: !m.active,
-                      }),
-                    )
-                  }
-                >
-                  {m.active ? "Disable" : "Restore"}
-                </button>
-              </div>}
-            </div>
-          ))}
-          {invitations.length > 0 && <h2>Invitations</h2>}
-          {invitations.map((i, n) => (
-            <div className="portal-row" key={n}>
-              <span>
-                {i.email} · {name(i.organizationId)} ·{" "}
-                {new Date(i.expiresAt) < new Date() ? "Expired" : i.delivery}
-              </span>
-              <div className="portal-actions">
-                <button
-                  disabled={busy}
-                  className="secondary"
-                  onClick={() =>
-                    run(() => api("organizations", { action: "invite", ...i }))
-                  }
-                >
-                  Resend
-                </button>
-                <button
-                  disabled={busy}
-                  className="secondary"
-                  onClick={() =>
-                    run(() =>
-                      api("organizations", { action: "revoke-invite", ...i }),
-                    )
-                  }
-                >
-                  Revoke
-                </button>
-              </div>
-            </div>
-          ))}
-        </section>
-      )}
+      {!loading && tab === "organizations" && canAccessAccountTeam && <OrganizationDirectory {...directory} />}
     </PortalShell>
   );
 }
