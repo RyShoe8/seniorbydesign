@@ -1,3 +1,4 @@
+import { imageType } from "@/lib/public-media";
 import { NextResponse } from 'next/server';
 import { getStaffSession } from '@/lib/portal/server';
 import { getMediaCollection } from '@/lib/db';
@@ -50,6 +51,8 @@ export async function POST(request: Request) {
   }
 
   try {
+    if (Number(request.headers.get("content-length")) > 4_500_000)
+      return NextResponse.json({ error: "Image too large" }, { status: 413 });
     const formData = await request.formData();
     const file = formData.get('file') as File;
     const folder = (formData.get('folder') as string) || 'services';
@@ -58,13 +61,17 @@ export async function POST(request: Request) {
     const altDescription = (formData.get('altDescription') as string) || undefined;
     const altTextField = (formData.get('altText') as string) || undefined;
 
-    if (!file) {
-      return NextResponse.json({ error: 'No file provided' }, { status: 400 });
+    if (typeof folder !== "string" || !/^[a-z0-9_-]+(?:\/[a-z0-9_-]+)*$/i.test(folder) || folder.length > 100)
+      return NextResponse.json({ error: "Invalid image folder" }, { status: 400 });
+    if (!file || typeof file === "string" || !file.size || file.size > 4 * 1024 * 1024) {
+      return NextResponse.json({ error: 'Choose an image up to 4 MB' }, { status: 400 });
     }
 
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
 
+    const type = imageType(file.name, buffer);
+    if (!type || type !== file.type) return NextResponse.json({ error: "Choose a valid JPEG, PNG, GIF, AVIF or WebP image." }, { status: 400 });
     const ext = file.name.includes('.') ? file.name.split('.').pop()! : 'jpg';
     const spaceType = defaultSpaceTypeForFolder(folder, spaceTypeField ?? undefined);
     const uniqueToken = crypto.randomBytes(2).toString('hex');
@@ -78,7 +85,7 @@ export async function POST(request: Request) {
     const blobPath = `images/${folder}/${filename}`;
     const blob = await putBlob(blobPath, buffer, {
       access: 'public',
-      contentType: file.type,
+      contentType: type,
     });
 
     const publicUrl = blob.url;
@@ -102,27 +109,5 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ url: publicUrl, altText, filename });
-  } catch (error: unknown) {
-    const err = error as { message?: string; code?: string };
-    let errorMessage = 'Failed to upload file';
-    let errorDetails = err.message || 'Unknown error';
-
-    if (err.message?.includes('BLOB_READ_WRITE_TOKEN')) {
-      errorMessage = 'Vercel Blob Storage token is missing or invalid';
-      errorDetails =
-        'Please configure BLOB_READ_WRITE_TOKEN in your Vercel environment variables';
-    } else if (err.message?.includes('Cannot find module')) {
-      errorMessage = 'Vercel Blob Storage package not installed';
-      errorDetails = 'Please install @vercel/blob package: npm install @vercel/blob';
-    }
-
-    return NextResponse.json(
-      {
-        error: errorMessage,
-        details: errorDetails,
-        code: err.code || 'UPLOAD_ERROR',
-      },
-      { status: 500 }
-    );
-  }
+  } catch { return NextResponse.json({ error: "Image upload failed" }, { status: 500 }); }
 }

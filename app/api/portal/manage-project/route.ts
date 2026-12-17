@@ -1,4 +1,5 @@
-import { SOURCE_ROOT, sourcePath, sourceUrl } from "@/lib/sharepoint/files";
+import { checkedProjectFolder } from "@/lib/sharepoint/auto";
+import { sourceUrl } from "@/lib/sharepoint/files";
 import { announceProject } from "@/lib/portal/client-updates";
 import { randomUUID } from "crypto";
 import { collections, transaction } from "@/lib/portal/db";
@@ -114,8 +115,7 @@ export async function POST(request: Request) {
         // Emptying the box hands the folder back to automatic matching.
         if (!folder) { delete p.filesFolder; delete p.filesFolderAuto; }
         else {
-          const path = sourcePath(folder);
-          if (path === SOURCE_ROOT) throw new PortalError("Choose the project's own folder inside Comm - Remodels");
+          const path = await checkedProjectFolder(p, folder);
           // A folder a person chose is kept as it is; saving the one the portal found changes nothing.
           if (sourceUrl(path) !== p.filesFolder) { p.filesFolder = sourceUrl(path); delete p.filesFolderAuto; }
         }

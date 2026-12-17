@@ -17,6 +17,7 @@
     "test:portal:integration": "node scripts/test-portal-integration.cjs"
   },
   "dependencies": {
+    "@googlemaps/js-api-loader": "^1.16.2",
     "@seniorbydesign/signature-engine": "workspace:*",
     "@tiptap/extension-image": "^2.11.5",
     "@tiptap/extension-link": "^2.11.5",
@@ -24,26 +25,31 @@
     "@tiptap/pm": "^2.11.5",
     "@tiptap/react": "^2.11.5",
     "@tiptap/starter-kit": "^2.11.5",
-    "sanitize-html": "^2.13.1",
-    "next": "^14.0.0",
+    "@vercel/blob": "^2.3.0",
+    "bcryptjs": "^2.4.3",
+    "mongodb": "^7.10.1",
+    "next": "^15.5.31",
+    "next-auth": "^4.24.15",
+    "pdfjs-dist": "^6.5.438",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "next-auth": "^4.24.0",
-    "mongodb": "^6.0.0",
-    "bcryptjs": "^2.4.3",
-    "@googlemaps/js-api-loader": "^1.16.2",
-    "@vercel/blob": "^2.3.0",
-    "pdfjs-dist": "^3.11.174"
+    "sanitize-html": "^2.19.0"
   },
   "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/google.maps": "^3.55.0",
     "@types/node": "^20.0.0",
     "@types/react": "^18.2.0",
     "@types/react-dom": "^18.2.0",
     "@types/sanitize-html": "^2.13.0",
-    "@types/bcryptjs": "^2.4.6",
-    "@types/google.maps": "^3.55.0",
-    "typescript": "^5.0.0",
-    "eslint": "^8.0.0",
-    "eslint-config-next": "^14.0.0"
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.31",
+    "typescript": "^5.0.0"
+  },
+  "overrides": {
+    "postcss": "^8.5.35",
+    "minimatch@3": {
+      "brace-expansion": "^2.0.3"
+    }
   }
 }

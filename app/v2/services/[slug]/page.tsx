@@ -19,14 +19,15 @@ import {
 import styles from './page.module.css';
 
 type Props = {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 };
 
 function canonicalPathSlug(serviceSlug: string) {
   return normalizeServiceSlug(serviceSlug);
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params: routeParams }: Props): Promise<Metadata> {
+  const params = await routeParams;
   const decodedSlug = decodeURIComponent(params.slug);
   const service = await getService(decodedSlug);
 
@@ -55,7 +56,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export const revalidate = 0;
 
-export default async function ServicePage({ params }: Props) {
+export default async function ServicePage({ params: routeParams }: Props) {
+  const params = await routeParams;
   const decodedSlug = decodeURIComponent(params.slug);
   const service = await getService(decodedSlug);
 

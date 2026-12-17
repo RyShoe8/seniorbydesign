@@ -63,7 +63,7 @@ export default function AdminLayout({children}: {children: React.ReactNode}) {
       const items = section.items.filter(i => (i.href !== '/admin/users' || session.user?.role === 'admin') && (i.label + ' ' + i.description).toLowerCase().includes(query.toLowerCase()));
       return items.length > 0 && <div className="workspace-nav-group" key={section.label}><p>{section.label}</p>{items.map(item => <Link key={item.href} href={item.href} className={`workspace-nav-link ${current?.href === item.href ? 'active' : ''}`} aria-current={current?.href === item.href ? 'page' : undefined} onClick={() => setOpen(false)}><PortalIcon name={item.icon} size={19} />{item.label}</Link>)}</div>;
     })}</nav>
-    <div className="workspace-sidebar-footer">{canAccessPortalPreview(session.user) && <a className="workspace-portal-link" href="/portal">Client portal <span aria-hidden="true">→</span></a>}<span className="workspace-account">{session.user?.email}</span><button className="workspace-signout" onClick={() => signOut({callbackUrl:'/admin/login'})}>Sign out</button></div>
+    <div className="workspace-sidebar-footer">{canAccessPortalPreview(session.user) && <Link className="workspace-portal-link" href="/portal">Client portal <span aria-hidden="true">→</span></Link>}<span className="workspace-account">{session.user?.email}</span><button className="workspace-signout" onClick={() => signOut({callbackUrl:'/admin/login'})}>Sign out</button></div>
   </>;
   return <AdminFeedback><div className="admin-workspace">
     <a className="workspace-skip" href="#admin-content">Skip to content</a>
@@ -71,7 +71,7 @@ export default function AdminLayout({children}: {children: React.ReactNode}) {
     <dialog ref={menu} className="workspace-mobile-menu" onCancel={() => setOpen(false)}><button className="workspace-close" aria-label="Close navigation" onClick={() => setOpen(false)}>×</button>{navigation}</dialog>
     <div className="workspace-body"><header className="workspace-topbar"><button className="workspace-menu-button" aria-label="Open navigation" aria-expanded={open} onClick={() => setOpen(true)}><PortalIcon name="menu" /></button>
       <Link className="workspace-mobile-logo" href="/admin" aria-label="Workspace overview"><Image src="/images/sbd-logo-transparent.png" alt="Senior By Design" width={88} height={30} /></Link>
-      <div className="workspace-breadcrumb"><Link href="/admin">Workspace</Link><span>/</span><strong>{current?.label || 'Editor'}</strong></div><a href="/" target="_blank" rel="noopener noreferrer">Live site</a><a className="portal-avatar" href="/account/change" aria-label="Account and password">{(session.user?.email || 'SBD').slice(0, 2).toUpperCase()}</a></header>
+      <div className="workspace-breadcrumb"><Link href="/admin">Workspace</Link><span>/</span><strong>{current?.label || 'Editor'}</strong></div><a href="/" target="_blank" rel="noopener noreferrer">Live site</a><Link className="portal-avatar" href="/account/change" aria-label="Account and password">{(session.user?.email || 'SBD').slice(0, 2).toUpperCase()}</Link></header>
     <main id="admin-content" className="admin-content">{pathname !== '/admin' && <div className="workspace-context"><span>SENIOR BY DESIGN / {current?.label?.toUpperCase() || 'EDITOR'}</span><p>{current?.description}</p></div>}{children}</main>
     <footer className="workspace-footer"><span>SENIOR BY DESIGN</span><span>Thoughtful spaces. Lasting partnerships.</span></footer></div>
   </div></AdminFeedback>;

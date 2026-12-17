@@ -15,10 +15,11 @@ import {
 import { blogContextualLinks } from '@/lib/internal-links';
 
 type Props = {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 };
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params: routeParams }: Props): Promise<Metadata> {
+  const params = await routeParams;
   const decodedSlug = decodeURIComponent(params.slug);
   const post = await getPublishedBlogPost(decodedSlug);
 
@@ -45,7 +46,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-export default async function BlogPostPage({ params }: Props) {
+export default async function BlogPostPage({ params: routeParams }: Props) {
+  const params = await routeParams;
   const decodedSlug = decodeURIComponent(params.slug);
   const post = await getPublishedBlogPost(decodedSlug);
 

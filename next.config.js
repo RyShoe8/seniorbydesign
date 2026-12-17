@@ -4,7 +4,7 @@ const nextConfig = {
   reactStrictMode: true,
   distDir: process.env.SBD_BUILD_DIR || '.next',
   // Optimize for production
-  swcMinify: true,
+  poweredByHeader: false,
   images: {
     remotePatterns: [
       {
@@ -25,6 +25,13 @@ const nextConfig = {
   },
   async headers() {
     return [
+      { source: '/:path*', headers: [
+        { key: 'X-Content-Type-Options', value: 'nosniff' },
+        { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+        { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+        { key: 'Content-Security-Policy', value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" },
+        { key: 'Content-Security-Policy-Report-Only', value: "default-src 'self'; script-src 'self' https://www.google.com https://www.gstatic.com https://maps.googleapis.com; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; frame-src 'self' https://www.google.com https://www.youtube.com; connect-src 'self' https://*.googleapis.com; worker-src 'self' blob:" },
+      ] },
       ...['/v2', '/v2/:path*', '/portal/:path*', '/account/:path*'].map(source => ({ source, headers: [{key:'X-Robots-Tag',value:'noindex, nofollow, noarchive'}] })),
       {
         source: '/email-assets/:path*',

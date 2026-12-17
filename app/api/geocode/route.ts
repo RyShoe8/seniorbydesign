@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { geocodeZipCode } from '@/lib/geocoding';
+import { publicLimit } from "@/lib/public-input";
 
 export const dynamic = 'force-dynamic';
 
@@ -7,7 +7,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const query = searchParams.get('q');
 
-  if (!query) {
+  if (!query?.trim() || query.length > 120) {
     return NextResponse.json(
       { error: 'Query parameter is required' },
       { status: 400 }
@@ -15,6 +15,7 @@ export async function GET(request: Request) {
   }
 
   try {
+    try { await publicLimit(request, "geocode", 60); } catch { return NextResponse.json({ error: "Please try again later" }, { status: 429 }); }
     // Geocode the query (can be zip code or state name)
     // Use server-side API key - this route runs on the server
     const apiKey = process.env.GOOGLE_MAPS_API_KEY;

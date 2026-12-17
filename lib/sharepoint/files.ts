@@ -27,15 +27,13 @@ export function classifyFile(name: string, path = ""): { category: FileCategory 
   const words = `${path}/${name}`.toLowerCase();
   if (/(budget|costing|margin|internal|working|draft|vendor|purchase.order|archive|completed remodels)/i.test(words))
     return { category: "", reason: "Working, financial, vendor, or archived file: review before sharing" };
-  // The file's own name decides first: "FFE Remodel Agreement" is a contract and "FFE Presentation" a presentation,
-  // so "FFE" by itself says nothing. The folder is only a fallback.
-  const title = name.toLowerCase();
-  for (const text of [title, words]) {
-    if (/\b(presentations?|presenations?|finish boards?|ff&?e boards?)\b/.test(text) || (text === title && /\.(pptx?|ppsx?)$/.test(title)))
-      return { category: "Presentations", reason: "Presentation name or file type" };
-    if (/\b(quotes?|proposals?)\b/.test(text)) return { category: "Quotes", reason: "Quote or proposal" };
-    if (/\b(contracts?|agree?ments?|ageements?)\b/.test(text)) return { category: "Contracts", reason: "Contract or agreement" };
-  }
+  const labels = words.replace(/_/g, " ");
+  if (/\b(invoice[s]?|billing|payroll|banking|payment[s]?|receipt[s]?|statement[s]?|financial[s]?)\b/i.test(labels))
+    return { category: "", reason: "Financial file — review before sharing" };
+  if (/\b(quotes?|proposals?)\b/.test(labels)) return { category: "Quotes", reason: "Review the quote before publishing" };
+  if (/\b(contracts?|agree?ments?|ageements?)\b/.test(labels)) return { category: "Contracts", reason: "Review the contract before publishing" };
+  if (/\b(presentations?|presenations?|finish boards?|ff&?e boards?)\b/.test(labels) || /\.(pptx?|ppsx?)$/i.test(name))
+    return { category: "Presentations", reason: "Presentation name or file type" };
   // "Crossing Communities FFE.pdf" is the FF&E presentation; quotes and contracts naming FFE were caught above.
   if (/\bff&?e\b/.test(name.toLowerCase())) return { category: "Presentations", reason: "FF&E file" };
   if (/\b(floor[ -]?plans?|drawings?|specifications?|flooring|paint schedule)\b/i.test(words)) return { category: "Documents", reason: "Project drawing or specification" };

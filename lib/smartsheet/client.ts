@@ -46,7 +46,9 @@ export async function updateRowCells(sheetId: number, updates: { id: number; cel
   assertSheetWrite();
   const rows = updates.map((row) => ({ id: row.id, cells: safeCells(row.cells) })).filter((row) => row.cells.length);
   if (!rows.length) return;
-  await call(`/sheets/${sheetId}/rows`, { method: "PUT", body: JSON.stringify(rows) });
+  const response = await call<{ resultCode: number; result?: { id: number }[] }>(`/sheets/${sheetId}/rows`, { method: "PUT", body: JSON.stringify(rows) });
+  if (response.resultCode !== 0 || !rows.every(row => response.result?.some(saved => saved.id === row.id)))
+    throw new PortalError("Smartsheet did not confirm every row. Check the sync preview before retrying.", 502);
 }
 export async function createSheetWebhook(sheetId: number, callbackUrl: string) {
   const created = await call<{ result: { id: number; sharedSecret: string } }>("/webhooks", {

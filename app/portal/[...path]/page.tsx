@@ -5,7 +5,8 @@ import { canAccessPortalPreview } from "@/lib/portal/access";
 import PortalPage from "../page";
 export const dynamic = "force-dynamic";
 export { metadata } from "../page";
-export default async function Page({ params }: { params: { path: string[] } }) {
+export default async function Page({ params: routeParams }: { params: Promise<{ path: string[] }> }) {
+  const params = await routeParams;
   const [section, kind, method] = params.path;
   if (["create", "imports", "smartsheet"].includes(section)) {
     const actor = await currentActor();

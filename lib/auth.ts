@@ -3,6 +3,7 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import { getUsersCollection } from "./db";
 import bcrypt from "bcryptjs";
 import { emailKey, staffRole } from "./portal/policy";
+import { verifyStaffCode } from "./portal/staff-code";
 import { rateLimit } from "./portal/rate-limit";
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -10,6 +11,7 @@ export const authOptions: NextAuthOptions = {
       name: "Email and password",
       credentials: {
         email: { label: "Email", type: "email" },
+        code: { label: "Email verification code", type: "text" },
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
@@ -38,6 +40,9 @@ export const authOptions: NextAuthOptions = {
           return null;
         if (!(await bcrypt.compare(credentials.password, user.password)))
           return null;
+        if (staffRole(user) && process.env.NODE_ENV === "production" &&
+          !await verifyStaffCode(user._id.toString(), email, user.sessionVersion || 0, credentials.code))
+          throw new Error("StaffCodeInvalid");
         return {
           id: user._id.toString(),
           email: user.email,

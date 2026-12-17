@@ -75,6 +75,7 @@ class Browser {
           _id: adminId,
           email: "ryanschumacher@themediashop.co",
           role: "admin",
+          portalAccess: true,
         },
         { _id: clientId, email: "client@example.test", role: "external" },
         { _id: otherId, email: "other@example.test", role: "external" },
@@ -209,6 +210,17 @@ class Browser {
     );
     assert.equal((await customer.request("/api/admin/users")).status, 403);
     console.log("PASS tenant isolation and CMS exclusion");
+    const scopedId = otherId.toString() + ":company:client-a";
+    await db.collection("portalMemberships").insertOne({ _id: scopedId, userId: otherId.toString(), organizationId: "company:client-a", email: "other@example.test", active: true, role: "member", projectIds: [p._id] });
+    const directory = await other.request("/api/portal/organizations");
+    assert.equal(directory.status, 200);
+    assert.deepEqual(directory.value.members, []);
+    assert.deepEqual(directory.value.invitations, []);
+    assert.equal((await customer.request("/api/portal/organizations")).value.members.length, 2);
+    await db.collection("portalMemberships").deleteOne({ _id: scopedId });
+    assert.equal((await other.request("/api/portal/files/sync")).status, 401);
+    assert.equal((await other.request("/api/portal/notifications")).status, 401);
+    console.log("PASS project viewer directory privacy and scheduler authentication");
     const action = async (b, action, extra = {}) =>
       b.request("/api/portal/workflow", {
         projectId: p._id,

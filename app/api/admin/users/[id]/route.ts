@@ -12,7 +12,8 @@ export const dynamic = "force-dynamic";
  * re-reads the account, and it no longer exists. History keeps the person's email on each
  * entry, and a password-free record of the account is kept in deletedUsers.
  */
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: Request, { params: routeParams }: { params: Promise<{ id: string }> }) {
+  const params = await routeParams;
   try {
     checkOrigin(request);
     const actor = await requireActor(true);

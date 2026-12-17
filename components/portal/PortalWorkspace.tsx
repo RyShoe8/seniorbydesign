@@ -226,9 +226,9 @@ export function PortalShell({
             <span>Your partnership with SBD.</span>
           </div>
           {staff && (
-            <a href="/admin" className="portal-website-link">
+            <Link href="/admin" className="portal-website-link">
               Website administration <PortalIcon name="arrow" size={15} />
-            </a>
+            </Link>
           )}
           <button className="portal-signout" onClick={signOut}>
             <PortalIcon name="logout" size={17} />
@@ -274,7 +274,7 @@ export function PortalShell({
               </summary>
               <div className="portal-account-menu-list">
                 <span>{email}</span>
-                <a href="/account/change">Account settings</a>
+                <Link href="/account/change">Account settings</Link>
                 <button type="button" onClick={signOut}>Sign out</button>
               </div>
             </details>

@@ -40,7 +40,7 @@ export async function GET() {
         ),
     );
     const members = await c.memberships
-      .find({ organizationId: { $in: organizations.map((o) => o._id) } })
+      .find({ organizationId: { $in: manageable.map((o) => o._id) } })
       .toArray();
     const invitations = await c.db
       .collection("accountTokens")
@@ -153,6 +153,7 @@ export async function POST(request: Request) {
       const hasAdmin = await c.memberships.findOne({
         organizationId: id,
         role: "admin",
+        projectIds: { $exists: false },
         active: true,
       });
       const role =
@@ -185,12 +186,14 @@ export async function POST(request: Request) {
           { session },
         );
         if (!member) throw new PortalError("Membership not found", 404);
+        if (member.projectIds && role === "admin")
+          throw new PortalError("Project viewers cannot become account administrators through a role change. Use an account-wide invitation.");
         if (
           member.role === "admin" &&
           member.active &&
           (!active || role !== "admin") &&
           (await c.memberships.countDocuments(
-            { organizationId: id, role: "admin", active: true },
+            { organizationId: id, role: "admin", active: true, projectIds: { $exists: false } },
             { session },
           )) <= 1
         )

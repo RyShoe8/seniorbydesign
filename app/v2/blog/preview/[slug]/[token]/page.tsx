@@ -7,10 +7,11 @@ import { BlogPostArticle } from '../../../BlogPostArticle';
 import { metaDescription, titleDerivedKeywords, BASE_BLOG_KEYWORDS } from '@/lib/blog-seo';
 
 type Props = {
-  params: { slug: string; token: string };
+  params: Promise<{ slug: string; token: string }>;
 };
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params: routeParams }: Props): Promise<Metadata> {
+  const params = await routeParams;
   const post = await getBlogPostForPreview(params.slug, params.token);
 
   if (!post) {
@@ -40,7 +41,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function BlogPreviewPage({ params }: Props) {
+export default async function BlogPreviewPage({ params: routeParams }: Props) {
+  const params = await routeParams;
   const post = await getBlogPostForPreview(params.slug, params.token);
 
   if (!post) {

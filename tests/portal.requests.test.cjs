@@ -78,7 +78,7 @@ test("Requests & Quotes: SBD/client workflow, revision safety, isolation and pri
       const filename = path.resolve(__dirname, "..", file);
       const routeModule = new Module(filename);
       const nativeRequire = Module.createRequire(filename);
-      routeModule.require = id => ({ "@/lib/sharepoint/files": require("../lib/sharepoint/files.ts"), "@/lib/portal/client-updates": { announceProject: async () => {} }, "@/lib/portal/db": database, "@/lib/portal/server": server, "@/lib/portal/policy": policy, "@/lib/portal/requests": requestHelpers, "@/lib/portal/project-fields": require("../lib/portal/project-fields.ts"), "@/lib/portal/visibility": require("../lib/portal/visibility.ts"), "@/lib/smartsheet/sync": { pushProjectSafely: async () => {} } }[id] || nativeRequire(id));
+      routeModule.require = id => ({ "@/lib/sharepoint/boundary": require("../lib/sharepoint/boundary.ts"), "@/lib/sharepoint/auto": { checkedProjectFolder: async (_, url) => require("../lib/sharepoint/files.ts").sourcePath(url) }, "@/lib/sharepoint/files": require("../lib/sharepoint/files.ts"), "@/lib/portal/client-updates": { announceProject: async () => {} }, "@/lib/portal/db": database, "@/lib/portal/server": server, "@/lib/portal/policy": policy, "@/lib/portal/requests": requestHelpers, "@/lib/portal/project-fields": require("../lib/portal/project-fields.ts"), "@/lib/portal/visibility": require("../lib/portal/visibility.ts"), "@/lib/smartsheet/sync": { pushProjectSafely: async () => {} } }[id] || nativeRequire(id));
       routeModule._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, filename);
       return routeModule.exports;
     };
@@ -134,7 +134,10 @@ test("Requests & Quotes: SBD/client workflow, revision safety, isolation and pri
     assert.equal((await action(customer, "approve", { quote: "747", revision: project.scopes[0].revision })).status, 409);
     assert.equal((await action(customer, "add-quote-document", { name: "Unauthorized", url: "https://seniorbydesign.sharepoint.com/rev2.pdf", note: "Attempt" })).status, 403);
     assert.equal((await action(staff, "add-quote-document", { name: "Bad URL", url: "https://example.com/rev2.pdf", note: "Attempt" })).status, 400);
-    ok(await action(staff, "add-quote-document", { name: "Quote 747 Rev 2.pdf", url: "https://seniorbydesign.sharepoint.com/rev2.pdf", note: "Updated fabric quote" }));
+    const folder = "https://seniorbydesign.sharepoint.com/sites/SBDFiles/Shared%20Documents/Comm%20-%20Remodels/Southland";
+    await collections.projects.updateOne({ _id: project._id }, { $set: { filesFolder: folder } });
+    assert.equal((await action(staff, "add-quote-document", { name: "Wrong project", url: folder + "Other/rev2.pdf", note: "Attempt" })).status, 403);
+    ok(await action(staff, "add-quote-document", { name: "Quote 747 Rev 2.pdf", url: folder + "/rev2.pdf", note: "Updated fabric quote" }));
     const revision2 = (await current()).documents.find(d => d.name === "Quote 747 Rev 2.pdf");
     const staleVersion = (await current()).version;
     ok(await action(staff, "bind-quote", { quote: "747", documentId: revision2.id, confirmStableRevision: true, note: "Fabric change addressed" }));

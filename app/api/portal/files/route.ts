@@ -3,7 +3,8 @@ import { collections } from "@/lib/portal/db";
 import { PortalError } from "@/lib/portal/policy";
 import { ingestFile } from "@/lib/sharepoint/ingest";
 import { readSourceFile, scanFolder, sharepointConfigured } from "@/lib/sharepoint/client";
-import { syncAllFiles, syncProjectFiles } from "@/lib/sharepoint/auto";
+import { requireInside } from "@/lib/sharepoint/boundary";
+import { checkedProjectFolder, syncAllFiles, syncProjectFiles } from "@/lib/sharepoint/auto";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -56,7 +57,13 @@ export async function POST(request: Request) {
       if (!sharepointConfigured()) throw new PortalError("Automatic file sync needs the Microsoft connection to be set up first", 503);
       return json(await syncProjectFiles(target, { files: 10, until: Date.now() + 45000 }));
     }
-    if (data.action === "scan") return json({ files: await scanFolder(String(data.folder || "")) });
+    if (!target.filesFolder) throw new PortalError("Link this project’s SharePoint folder before adding files.");
+    const root = await checkedProjectFolder(target, target.filesFolder);
+    if (data.action === "scan") {
+      requireInside(root, String(data.folder || ""), true);
+      return json({ files: await scanFolder(String(data.folder)) });
+    }
+    requireInside(root, String(data.url || ""));
     if (data.action !== "publish") throw new PortalError("Unknown file action");
     const file = uploaded ? { bytes: Buffer.from(await uploaded.arrayBuffer()), sourceItemId: undefined, eTag: undefined } : await readSourceFile(String(data.url || ""));
     return json(await ingestFile(id, data.version, data, file.bytes, actor, file.sourceItemId, file.eTag));

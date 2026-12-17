@@ -176,7 +176,7 @@ export default function StaffAccess() {
                     type="checkbox"
                     aria-label={`Client portal access for ${name}`}
                     disabled={busy}
-                    checked={u.portalAccess ?? (u.email.toLowerCase() === OWNER)}
+                    checked={u.portalAccess === true}
                     onChange={(e) => send({ id: u._id, portalAccess: e.target.checked }, "PUT", undefined, `Client portal access turned ${e.target.checked ? "on" : "off"} for ${name}.`)}
                   />
                   <span aria-hidden="true">Portal</span>

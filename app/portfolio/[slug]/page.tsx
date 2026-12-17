@@ -28,7 +28,7 @@ import heroStyles from '../page.module.css';
 import styles from './page.module.css';
 
 type Props = {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 };
 
 function portfolioImageUnoptimized(url: string): boolean {
@@ -36,7 +36,8 @@ function portfolioImageUnoptimized(url: string): boolean {
   return resolved.startsWith('http') || resolved.startsWith('/api/image-proxy');
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params: routeParams }: Props): Promise<Metadata> {
+  const params = await routeParams;
   const category = await getPortfolioCategory(params.slug);
 
   if (!category) {
@@ -59,7 +60,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-export default async function PortfolioDetailPage({ params }: Props) {
+export default async function PortfolioDetailPage({ params: routeParams }: Props) {
+  const params = await routeParams;
   const category = await getPortfolioCategory(params.slug);
 
   if (!category) {

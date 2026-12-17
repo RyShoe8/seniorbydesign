@@ -1,3 +1,4 @@
+import { publicLimit, validForm, escapeText } from "@/lib/public-input";
 import { NextResponse } from 'next/server';
 import { addContactToBrevo, sendTransactionalEmail, NewsletterSignupData } from '@/lib/brevo';
 import { getBrochureRequestsCollection } from '@/lib/db';
@@ -7,8 +8,11 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
   try {
+    if (Number(request.headers.get("content-length")) > 32768) return NextResponse.json({ error: "Form too large" }, { status: 413 });
+    await publicLimit(request, "newsletter", 20);
     const body: NewsletterSignupData & { recaptchaToken?: string } = await request.json();
 
+    if (!validForm(body as unknown as Record<string, unknown>)) return NextResponse.json({ error: "Check the form fields and email address." }, { status: 400 });
     const recaptchaOk = await verifyRecaptchaV3(
       body.recaptchaToken,
       'newsletter',
@@ -44,35 +48,8 @@ export async function POST(request: Request) {
     // Send confirmation email if brochure type is digital
     if (body.brochureType === 'digital') {
       try {
-        // Get base URL - prioritize production domain for email reliability
-        // Always use production domain for emails to ensure images load
-        let baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://seniorbydesign.com';
-        
-        // If NEXT_PUBLIC_BASE_URL is not set, try to get from request but fallback to production
-        if (!process.env.NEXT_PUBLIC_BASE_URL) {
-          const origin = request.headers.get('origin');
-          const host = request.headers.get('host');
-          
-          // Only use request origin/host if it's the production domain
-          if (origin && origin.includes('seniorbydesign.com')) {
-            baseUrl = origin;
-          } else if (host && host.includes('seniorbydesign.com')) {
-            baseUrl = `https://${host}`;
-          } else {
-            // Default to production domain for email reliability
-            baseUrl = 'https://seniorbydesign.com';
-          }
-        }
-        
-        // Ensure baseUrl doesn't have trailing slash and is HTTPS
-        baseUrl = baseUrl.replace(/\/$/, '').replace(/^http:/, 'https:');
-        
-        const logoFileName = 'senior-living-logo-design-sbd.webp';
-        const logoUrl = `${baseUrl}/images/${logoFileName}`;
-        
-        // Log for debugging (remove in production if needed)
-        console.log('Email logo URL:', logoUrl);
-        
+        const baseUrl = 'https://seniorbydesign.com';
+        const logoUrl = baseUrl + '/images/senior-living-logo-design-sbd.webp';
         // Website lead-capture grants PDF access only (not /experience — that is admin-email only).
         // Construct brochure download URL - encode spaces in filename
         const brochureFileName = 'SBD Interactive Brochure.pdf';
@@ -93,7 +70,7 @@ export async function POST(request: Request) {
               <img src="${logoUrl}" alt="Senior By Design" width="200" style="max-width: 200px; height: auto; display: block; margin: 0 auto; border: 0;" />
             </div>
             <h2 style="color: #593825; margin-top: 0;">Thank you for subscribing!</h2>
-            <p>Dear ${body.firstName || 'Valued Customer'},</p>
+            <p>Dear ${escapeText(body.firstName || 'Valued Customer')},</p>
             <p>Thank you for joining the Senior By Design family! We're excited to have you with us.</p>
             <p>As requested, here is your digital brochure. You can download it using the link below:</p>
             <p style="text-align: center; margin: 30px 0;">
@@ -115,17 +92,9 @@ export async function POST(request: Request) {
     }
     
     return NextResponse.json({ success: true });
-  } catch (error: any) {
-        // Return appropriate error message
-    const errorMessage = error?.message || 'Failed to process signup';
-    return NextResponse.json(
-      { error: errorMessage },
-      { status: 500 }
-    );
+  } catch (error) {
+    if (error instanceof Error && "status" in error && error.status === 429)
+      return NextResponse.json({ error: "Too many submissions. Please try again later." }, { status: 429 });
+    return NextResponse.json({ error: "Unable to submit the form. Please try again." }, { status: 500 });
   }
 }
-
-
-
-
-

@@ -5,8 +5,9 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(
   request: Request,
-  { params }: { params: { slug: string } }
+  { params: routeParams }: { params: Promise<{ slug: string }> }
 ) {
+  const params = await routeParams;
   try {
     const collection = await getPortfolioCategoriesCollection();
     const category = await collection.findOne({ slug: params.slug });

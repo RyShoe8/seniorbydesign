@@ -114,6 +114,7 @@ export async function syncSheet({ dryRun = false }: { dryRun?: boolean } = {}) {
   const statusColumn = findColumn(sheet.columns, ["Status"]);
   const plan: PlannedChange[] = [];
   const updates: { id: number; cells: CellWrite[] }[] = [];
+  const confirmations: (() => Promise<unknown>)[] = [];
   const quoteRows = new Map<string, SheetQuoteRow[]>();
 
   for (const row of sheet.rows) {
@@ -163,7 +164,7 @@ export async function syncSheet({ dryRun = false }: { dryRun?: boolean } = {}) {
     }
     if (writes && merged.cells.length) {
       updates.push({ id: row.id, cells: merged.cells });
-      await c.projects.updateOne({ _id: merged.project._id }, { $set: { "smartsheet.snapshot": { ...merged.snapshot, ...merged.pushed } } });
+      confirmations.push(() => c.projects.updateOne({ _id: merged.project._id, "smartsheet.rowId": row.id, "smartsheet.snapshot": merged.snapshot }, { $set: { "smartsheet.snapshot": { ...merged.snapshot, ...merged.pushed } } }));
     }
   }
   const present = new Set(sheet.rows.map((row) => row.id));
@@ -181,7 +182,10 @@ export async function syncSheet({ dryRun = false }: { dryRun?: boolean } = {}) {
     if (JSON.stringify(project.sheetQuoteRows || []) === JSON.stringify(next)) continue;
     await c.projects.updateOne({ _id: project._id }, next.length ? { $set: { sheetQuoteRows: next } } : { $unset: { sheetQuoteRows: "" } });
   }
-  if (writes) await updateRowCells(sheetId, updates);
+  if (writes) {
+    await updateRowCells(sheetId, updates);
+    for (const confirm of confirmations) await confirm();
+  }
   await saveState({
     lastSyncAt: new Date(), lastError: "",
     issues: plan.filter((entry) => entry.issues.length).map((entry) => ({ rowId: entry.rowId!, project: entry.project, messages: entry.issues })),

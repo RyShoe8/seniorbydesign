@@ -4,6 +4,13 @@ export async function middleware(req: NextRequest) {
   const path = req.nextUrl.pathname;
   if (req.nextUrl.hostname === "clients.seniorbydesign.com" && path === "/")
     return NextResponse.redirect(new URL("/portal", req.url));
+  if (path.startsWith("/api/admin/") && !["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+    if (req.headers.get("origin") !== req.nextUrl.origin)
+      return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
+  }
+  // These scheduled GET handlers independently verify dedicated bearer secrets.
+  if (req.method === "GET" && (path === "/api/portal/files/sync" || path === "/api/portal/notifications"))
+    return NextResponse.next();
   const token = await getToken({ req });
   if (
     path === "/portal" || path.startsWith("/portal/") ||

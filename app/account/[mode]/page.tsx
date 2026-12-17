@@ -5,7 +5,8 @@ export const metadata = {
   title: "Your account | Senior By Design",
   robots: { index: false, follow: false },
 };
-export default function Page({ params }: { params: { mode: string } }) {
+export default async function Page({ params: routeParams }: { params: Promise<{ mode: string }> }) {
+  const params = await routeParams;
   if (!["login", "reset", "accept", "change"].includes(params.mode)) notFound();
   if (params.mode === "change") return <AccountSettings />;
   return (

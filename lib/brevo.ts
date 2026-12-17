@@ -1,3 +1,4 @@
+import { escapeText } from "./public-input";
 // Brevo API integration using REST API directly (no SDK to avoid Next.js build issues)
 
 function getBrevoApiKey(): string {
@@ -284,11 +285,11 @@ export async function sendContactFormNotification(data: ContactFormData): Promis
   
   const htmlContent = `
     <h2>New Contact Form Submission</h2>
-    <p><strong>Name:</strong> ${data.name}</p>
-    <p><strong>Email:</strong> ${data.email}</p>
-    ${data.phone ? `<p><strong>Phone:</strong> ${data.phone}</p>` : ''}
+    <p><strong>Name:</strong> ${escapeText(data.name)}</p>
+    <p><strong>Email:</strong> ${escapeText(data.email)}</p>
+    ${data.phone ? `<p><strong>Phone:</strong> ${escapeText(data.phone)}</p>` : ''}
     <p><strong>Message:</strong></p>
-    <p>${data.message.replace(/\n/g, '<br>')}</p>
+    <p>${escapeText(data.message).replace(/\n/g, '<br>')}</p>
   `;
   
   const textContent = `

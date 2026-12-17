@@ -1,3 +1,5 @@
+import { ObjectId } from "mongodb";
+import { getUsersCollection } from "../db";
 import { sendTransactionalEmail } from "../brevo";
 import { collections } from "./db";
 import { renderProjectUpdateEmail } from "./email";
@@ -51,7 +53,16 @@ export async function announceProject(projectId: string) {
     const members = await c.memberships
       .find({ organizationId: { $in: [project.companyId, project.operatorId] }, active: true })
       .toArray();
-    const recipients = [...new Set(members.filter(member => !member.projectIds || member.projectIds.includes(project._id)).map((member) => member.email.toLowerCase()))];
+    const organizations = await c.organizations.find({ _id: { $in: [project.companyId, project.operatorId] }, active: true }).toArray();
+    const eligible = members.filter(m => organizations.some(o => o._id === m.organizationId) &&
+      (!m.projectIds || m.projectIds.includes(project._id)) && ObjectId.isValid(m.userId));
+    const users = await (await getUsersCollection()).find({
+      _id: { $in: eligible.map(m => new ObjectId(m.userId)) }, disabled: { $ne: true },
+      role: "external", emailVerifiedAt: { $type: "date" },
+    }).project({ email: 1 }).toArray();
+    const recipients = [...new Set(users.filter(u => eligible.some(m =>
+      m.userId === u._id.toString() && m.email.toLowerCase() === u.email.toLowerCase()
+    )).map(u => String(u.email).toLowerCase()))];
     const origin = accountOrigin("client");
     if (!recipients.length || !origin) return;
     const url = new URL(`/portal/projects/${encodeURIComponent(project._id)}`, origin).href;

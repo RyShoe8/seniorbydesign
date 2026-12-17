@@ -1,3 +1,6 @@
+import { checkedProjectFolder } from "@/lib/sharepoint/auto";
+import { requireInside } from "@/lib/sharepoint/boundary";
+import { sourcePath, sourceUrl } from "@/lib/sharepoint/files";
 import { announceProject } from "@/lib/portal/client-updates";
 import { collections, transaction } from "@/lib/portal/db";
 import { body, failure, json, requirePortalActor } from "@/lib/portal/server";
@@ -132,7 +135,9 @@ export async function POST(request: Request) {
         event.note = action === "submit-request" ? project.request.summary : text(data.note, "Update note", 2000);
       } else if (action === "add-quote-document") {
         if (!staff) throw new PortalError("Only SBD can attach quote documents", 403);
-        const url = documentUrl(data.url);
+        const url = sourceUrl(sourcePath(documentUrl(data.url)));
+        if (!project.filesFolder) throw new PortalError("Link the project’s SharePoint folder before attaching a quote.");
+        requireInside(await checkedProjectFolder(project, project.filesFolder), url);
         const document = { id: hash(url).slice(0, 32), name: text(data.name, "Document name", 300), url, category: "Quotes", historical: false };
         if (project.documents.some(d => d.id === document.id)) throw new PortalError("This document link is already attached", 409);
         if (!note) throw new PortalError("Enter a document note");

@@ -1,3 +1,4 @@
+import { projectRoot, overlaps } from "./boundary";
 import { collections } from "../portal/db";
 import { PortalError } from "../portal/policy";
 import type { Actor, Project } from "../portal/types";
@@ -27,6 +28,17 @@ async function folderIndex(force = false): Promise<FolderEntry[]> {
  * Finds the project's folder by its name and client. A folder set by a person or by the sheet is kept;
  * one the portal found is checked again, so a folder created later or renamed is picked up.
  */
+export async function checkedProjectFolder(project: Project, folder: string) {
+  const c = await collections();
+  const owner = await c.organizations.findOne({ _id: project.companyId, active: true });
+  const root = projectRoot(folder, project.name, owner?.name || "");
+  const others = await c.projects.find({ _id: { $ne: project._id }, archived: false, filesFolder: { $type: "string", $ne: "" } })
+    .project({ filesFolder: 1 }).toArray();
+  if (others.some(other => overlaps(root, other.filesFolder)))
+    throw new PortalError("This folder overlaps another project. Choose a dedicated project folder.", 409);
+  return root;
+}
+
 async function findFolder(project: Project, index: FolderEntry[]) {
   if (project.filesFolder && !project.filesFolderAuto) return { folder: project.filesFolder };
   const c = await collections();
@@ -37,6 +49,7 @@ async function findFolder(project: Project, index: FolderEntry[]) {
     return { error: `${match.error}. Set the folder under Edit project, or in the sheet's Portal Files Folder column.${match.candidates.length ? ` Possible folders: ${match.candidates.map((path) => path.split("/").slice(-2).join(" / ")).join("; ")}` : ""}` };
   }
   const folder = sourceUrl(match.path);
+  await checkedProjectFolder(project, folder);
   if (folder !== project.filesFolder)
     await c.projects.updateOne({ _id: project._id }, { $set: { filesFolder: folder, filesFolderAuto: true } });
   return { folder };
@@ -58,6 +71,7 @@ export async function syncProjectFiles(project: Project, budget: FileBudget, ind
   try {
     const found = await findFolder(project, index ?? await folderIndex());
     if (!found.folder) throw new PortalError(found.error || "No SharePoint folder found for this project");
+    await checkedProjectFolder(project, found.folder);
     const scanned: ScannedFile[] = await scanFolder(found.folder);
     const plan = planFiles(project.documents, scanned);
     pending = plan.review;
@@ -72,7 +86,7 @@ export async function syncProjectFiles(project: Project, budget: FileBudget, ind
       budget.files--;
       const source = await readSourceFile(file.url);
       const fresh = await c.projects.findOne({ _id: project._id, archived: false });
-      if (!fresh) break;
+      if (!fresh || fresh.filesFolder !== found.folder || fresh.companyId !== project.companyId || fresh.name !== project.name) throw new PortalError("Project folder changed. Check again.");
       const result = await ingestFile(
         fresh._id, fresh.version,
         // Earlier files in this run may already have moved the document on a version; the family keeps them together.

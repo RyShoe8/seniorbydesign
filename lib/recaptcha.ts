@@ -40,10 +40,10 @@ export async function verifyRecaptchaV3(
 
   if (!secret) {
     if (!warnedMissingSecret) {
-      console.warn('RECAPTCHA_SECRET is not set; reCAPTCHA verification is skipped');
+      console.warn('RECAPTCHA_SECRET is not set; reCAPTCHA production submissions will be rejected');
       warnedMissingSecret = true;
     }
-    return true;
+    return process.env.NODE_ENV !== "production";
   }
 
   if (!token || typeof token !== 'string' || !token.trim()) {
@@ -77,7 +77,7 @@ export async function verifyRecaptchaV3(
   if (!data.success) {
     return false;
   }
-  if (data.action && data.action !== expectedAction) {
+  if (data.action !== expectedAction || (process.env.VERCEL_ENV === "production" && !["seniorbydesign.com", "www.seniorbydesign.com"].includes(data.hostname || ""))) {
     return false;
   }
   const score = data.score;

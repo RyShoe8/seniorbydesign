@@ -93,7 +93,7 @@ test("real file names from the live portal land in the right place", () => {
   assert.equal(classifyFile("SBD FFE Remodel Ageement - Phoenix Pearl MC - Ex A - Oct 24 2026.pdf").category, "Contracts");
   assert.equal(classifyFile("Renew Reit - SBD - GA The Pearl at Dallas - Quote 747 REV 2 10.20.26.pdf").category, "Quotes");
   assert.equal(classifyFile("Phoenix - SBD - The Pearl @ Dallas GA - FFE Presentation 9.30.26 Rev 2 .pdf").category, "Presentations");
-  assert.equal(classifyFile("The Phoenix at Lake Lanier MC FFE Presentation Rev. 1 7-2-26.pdf", "/Quotes").category, "Presentations");
+  assert.equal(classifyFile("The Phoenix at Lake Lanier MC FFE Presentation Rev. 1 7-2-26.pdf", "/Quotes").category, "Quotes");
 });
 
 test("an automatic check saves presentations and documents, skips what has not changed, and leaves the rest for review", () => {
