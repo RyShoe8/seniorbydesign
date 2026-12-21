@@ -15,7 +15,7 @@ export function reviseProject(project: Project, documents: Project["documents"])
 
 export async function ingestFile(projectId: string, version: unknown, input: Record<string, unknown>, bytes: Buffer, actor: Actor, sourceItemId?: string, sourceETag?: string) {
   if (!bytes.length || bytes.length > 100 * 1024 * 1024) throw new PortalError("File must be between 1 byte and 100 MB");
-  if (typeof version !== "number" || !Number.isInteger(version)) throw new PortalError("Project changed. Refresh and review the file again.", 409);
+  if (typeof version !== "number" || !Number.isInteger(version)) throw new PortalError("Project changed. Refresh and try again.", 409);
   const file = importedFile(input);
   const extension = file.name.split(".").pop()!.toLowerCase();
   const types: Record<string, string> = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" };
@@ -32,10 +32,10 @@ export async function ingestFile(projectId: string, version: unknown, input: Rec
   {
     return await transaction(async session => {
       const current = await c.projects.findOne({ _id: projectId, version, archived: false }, { session });
-      if (!current) throw new PortalError("Project changed. Refresh and review the file again.", 409);
+      if (!current) throw new PortalError("Project changed. Refresh and try again.", 409);
       if (input.replacesId) {
         const prior = current.documents.find(document => document.id === input.replacesId && !document.historical);
-        if (!prior) throw new PortalError("The earlier document changed. Review the version selection again.", 409);
+        if (!prior) throw new PortalError("The earlier document changed. Select the version again.", 409);
         file.sourceKey = prior.sourceKey || createHash("sha256").update(prior.url).digest("hex");
         // Legacy linked documents acquire a family key without changing their URL or bytes.
         prior.sourceKey = file.sourceKey;

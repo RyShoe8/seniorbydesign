@@ -67,7 +67,7 @@ How it behaves:
 - Revisions of one document are grouped by name ("REV 1", "Rev. 2", dates and copy marks ignored) and saved oldest first, so the newest is current and the rest are earlier versions. An older revision that turns up later is not published over a newer one.
 - Folders are checked after every sheet sync, once a day on a schedule, and when an administrator presses "Check SharePoint now". Only projects that are on the sheet and not hidden are checked.
 - Presentations and project documents (floor plans, drawings, specifications) are saved automatically. A file is sorted by its own name first, then its folder.
-- Quotes and contracts are never published automatically, because a quote is tied to a client approval. They, and anything that looks internal (budgets, costing, vendor, drafts) or cannot be sorted, are listed on the project for a person to review and publish.
+- Newly scanned quotes, contracts, internal and unclassified files sync hidden. Staff can use Show to clients in Documents. Use Add file to replace a shared copy of these files. Client quote approval remains separate.
 - Versions: a changed file becomes the next version and the earlier one stays under "Earlier revisions". An unchanged file is skipped without being downloaded. Replacing a quote's document returns that quote to "Needs Approval".
 - Limits: 100 MB per file, and a few files per run so a large folder is brought in over several checks.
 

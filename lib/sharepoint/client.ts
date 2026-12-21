@@ -15,7 +15,7 @@ const SIGN_IN_HINTS: Record<string, string> = {
 export const sharepointConfigured = () => Boolean(process.env.SHAREPOINT_TENANT_ID && process.env.SHAREPOINT_CLIENT_ID && process.env.SHAREPOINT_CLIENT_SECRET);
 /** Server credentials have read access to the SBD Files site only. No sharing or write API is used. */
 async function connection() {
-  if (!sharepointConfigured()) throw new PortalError("Automatic scanning needs a Microsoft application connection. You can add reviewed file links below meanwhile.", 503);
+  if (!sharepointConfigured()) throw new PortalError("Automatic scanning needs a Microsoft application connection. You can add file links manually.", 503);
   const tenant = process.env.SHAREPOINT_TENANT_ID!;
   if (!/^[a-zA-Z0-9.-]+$/.test(tenant)) throw new PortalError("Invalid Microsoft tenant configuration", 503);
   const response = await fetch(`https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token`, {

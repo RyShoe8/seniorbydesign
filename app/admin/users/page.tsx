@@ -3,10 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import "@/components/portal/portal.css";
 import "./staff-access.css";
+import { teams, type TeamId, type Assignment, type Preset } from "@/lib/staff-teams";
 
 const OWNER = "ryanschumacher@themediashop.co";
 const PROTECTED = [OWNER, "glenn@sbdid.com"];
-type StaffUser = { _id: string; email: string; fullName?: string; role: string; disabled?: boolean; portalAccess?: boolean };
+type StaffUser = { position?: string; assignment?: Assignment; _id: string; email: string; fullName?: string; role: string; disabled?: boolean; portalAccess?: boolean };
 type View = "all" | "admin" | "team" | "disabled";
 const matchesView = (u: StaffUser, view: View) =>
   view === "all" || (view === "disabled" ? !!u.disabled : !u.disabled && (u.role === "admin") === (view === "admin"));
@@ -39,7 +40,62 @@ function RowMenu({ label, children }: { label: string; children: React.ReactNode
   );
 }
 
+function TeamEditor({ user, roster, busy, save, close }: {
+  user: StaffUser; roster: Preset[]; busy: boolean;
+  save: (assignment: Assignment | null) => Promise<string>;
+  close: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [error, setError] = useState("");
+  const match = roster.find(p => p.name.includes(" ") && p.name.toLowerCase() === user.fullName?.trim().toLowerCase());
+  const initial = user.assignment || match;
+  const [team, setTeam] = useState<TeamId | "">(initial?.team || "");
+  const [title, setTitle] = useState(initial?.title ?? user.position ?? "");
+  const [lead, setLead] = useState(initial?.lead || "");
+  useEffect(() => { dialog.current?.showModal(); }, []);
+  async function submit(assignment: Assignment | null) {
+    const problem = await save(assignment);
+    if (problem) setError(problem);
+    else close();
+  }
+  return (
+    <dialog ref={dialog} className="staff-editor" aria-labelledby="assignment-heading" onCancel={e => busy ? e.preventDefault() : close()}>
+      <form onSubmit={e => { e.preventDefault(); if (team) submit({ team, title, lead }); }}>
+        <h2 id="assignment-heading">{user.fullName || user.email}</h2>
+        <p>Team assignments do not change account access or email signatures.</p>
+        <label>Fill from the December 2026 org chart
+          <select defaultValue={user.assignment ? "" : match?.name || ""} onChange={e => {
+            const preset = roster.find(p => p.name === e.target.value);
+            setTeam(preset?.team || ""); setTitle(preset?.title || ""); setLead(preset?.lead || "");
+          }}>
+            <option value="">Enter manually</option>
+            {roster.map(p => <option key={p.name} value={p.name}>{p.name === "John" ? "John (surname unconfirmed)" : p.name}</option>)}
+          </select>
+        </label>
+        <label>Team
+          <select required value={team} onChange={e => { setTeam(e.target.value as TeamId | ""); setLead(""); }}>
+            <option value="">Choose a team</option>
+            {Object.entries(teams).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </label>
+        <label>Job title<input maxLength={120} value={title} onChange={e => setTitle(e.target.value)} /></label>
+        <label>Reports to<input list="staff-leads" maxLength={80} value={lead} onChange={e => setLead(e.target.value)} /></label>
+        <datalist id="staff-leads">{roster.filter(p => p.team === team && !p.lead && p.name !== user.fullName).map(p => <option key={p.name} value={p.name} />)}</datalist>
+        {error && <p role="alert">{error}</p>}
+        <div className="staff-buttons">
+          <button disabled={busy}>Save team</button>
+          <button className="secondary" type="button" disabled={busy} onClick={close}>Cancel</button>
+          {user.assignment && <button className="secondary" type="button" disabled={busy} onClick={() => submit(null)}>Unassign</button>}
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
 export default function StaffAccess() {
+  const [roster, setRoster] = useState<Preset[]>([]);
+  const [editing, setEditing] = useState<StaffUser | null>(null);
+  const [teamFilter, setTeamFilter] = useState("");
   const { data: session } = useSession();
   const [query, setQuery] = useState(""), [view, setView] = useState<View>("all");
   const [users, setUsers] = useState<StaffUser[] | null>(null),
@@ -57,6 +113,7 @@ export default function StaffAccess() {
     const d = await r.json();
     if (!r.ok) throw new Error(d.error);
     setUsers(d.users);
+    setRoster(d.roster || []);
     setInvites(d.invitations);
   }
   useEffect(() => {
@@ -74,8 +131,11 @@ export default function StaffAccess() {
       if (!r.ok) throw new Error(d.error);
       await load();
       setMessage(d.message || done);
+      return "";
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Please try again");
+      const problem = e instanceof Error ? e.message : "Please try again";
+      setMessage(problem);
+      return problem;
     } finally {
       setBusy(false);
     }
@@ -83,11 +143,15 @@ export default function StaffAccess() {
   const staff = [...(users || [])].sort((a, b) =>
     Number(!!a.disabled) - Number(!!b.disabled) || (a.fullName || a.email).localeCompare(b.fullName || b.email));
   const words = query.trim().toLowerCase();
-  const shown = staff.filter((u) => matchesView(u, view) && `${u.fullName || ""} ${u.email}`.toLowerCase().includes(words));
+  const shown = staff.filter((u) => matchesView(u, view) &&
+    (!teamFilter || (u.assignment?.team || "none") === teamFilter) &&
+    `${u.fullName || ""} ${u.email} ${u.assignment?.title || ""} ${u.assignment?.lead || ""}`.toLowerCase().includes(words));
   const views: [View, string][] = [["all", "All"], ["admin", "Administrators"], ["team", "Team"], ["disabled", "Disabled"]];
   return (
     <div className="portal-app staff-access">
       <h1>Staff access</h1>
+      {editing && <TeamEditor user={editing} roster={roster} busy={busy} close={() => setEditing(null)}
+        save={assignment => send({ id: editing._id, assignment }, "PUT", undefined, "Team assignment saved.")} />}
       <p>
         Team members manage website content. Administrators can also manage staff access.
         Company and operator accounts are managed in Client Portal.
@@ -135,13 +199,18 @@ export default function StaffAccess() {
       <section className="portal-panel staff-panel">
         <div className="staff-tools">
           <h2>Staff {users && <span className="portal-count">{users.length}</span>}</h2>
-          <input type="search" aria-label="Search staff by name or email" placeholder="Search name or email" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input type="search" aria-label="Search by name, email, job title or lead" placeholder="Search staff or job title" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <select aria-label="Filter by team" value={teamFilter} onChange={e => setTeamFilter(e.target.value)}>
+            <option value="">All teams</option>
+            {Object.entries(teams).map(([key, label]) => <option key={key} value={key}>{label} ({staff.filter(u => u.assignment?.team === key).length})</option>)}
+            <option value="none">Unassigned ({staff.filter(u => !u.assignment).length})</option>
+          </select>
           <select aria-label="Show" value={view} onChange={(e) => setView(e.target.value as View)}>
             {views.map(([key, label]) => <option key={key} value={key}>{label} ({staff.filter((u) => matchesView(u, key)).length})</option>)}
           </select>
         </div>
         <div className="staff-line staff-head" aria-hidden="true">
-          <span>Name</span><span>Role</span><span>Client portal</span><span>Status</span><span />
+          <span>Name</span><span>Access</span><span>Client portal</span><span>Status</span><span />
         </div>
         <ul className="staff-list">
           {shown.map((u) => {
@@ -153,6 +222,11 @@ export default function StaffAccess() {
                 <span className="staff-name">
                   <strong>{name}{own && " (you)"}</strong>
                   {u.fullName && <small>{u.email}</small>}
+                  <button type="button" className="staff-assignment" disabled={busy} aria-label={`Edit team for ${name}`} onClick={() => setEditing(u)}>
+                    {u.assignment ? teams[u.assignment.team] : "Assign team"}
+                  </button>
+                  {u.assignment?.title && <small>{u.assignment.title}</small>}
+                  {u.assignment?.lead && <small>Reports to {u.assignment.lead}</small>}
                 </span>
                 <span className="staff-role">
                   {editable ? (
@@ -220,7 +294,7 @@ export default function StaffAccess() {
         </ul>
         {!users && !message && <p className="staff-empty">Loading staff…</p>}
         {users && shown.length === 0 && (
-          <p className="staff-empty">No staff match. <button type="button" className="secondary" onClick={() => { setQuery(""); setView("all"); }}>Show everyone</button></p>
+          <p className="staff-empty">No staff match. <button type="button" className="secondary" onClick={() => { setQuery(""); setView("all"); setTeamFilter(""); }}>Show everyone</button></p>
         )}
       </section>
     </div>

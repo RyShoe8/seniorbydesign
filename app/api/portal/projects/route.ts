@@ -37,7 +37,7 @@ export async function GET() {
         ...(sheetQuoteRows ? { sheetQuoteRows: isStaff(actor) ? sheetQuoteRows : sheetQuoteRows.map(clientQuoteRow) } : {}),
         ...(isStaff(actor) && smartsheet?.details ? { smartsheetDetails: smartsheet.details } : {}),
         ...(isStaff(actor) && filesFolder ? { filesFolder } : {}),
-        ...(isStaff(actor) && filesSync ? { filesSync } : {}),
+        ...(isStaff(actor) && filesSync ? { filesSync: { at: filesSync.at, added: filesSync.added, more: filesSync.more, error: filesSync.error } } : {}),
         request: p.request ? (isStaff(actor) ? p.request : (({ quotedAmount, internalNotes, notes, ...request }) => request)(p.request)) : undefined,
         // Where a file came from and where its bytes are kept stay on the server; files open through /api/portal/documents.
         // Documents SBD has hidden are left out for clients entirely.

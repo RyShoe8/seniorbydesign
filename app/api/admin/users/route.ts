@@ -1,3 +1,5 @@
+import { validAssignment } from "@/lib/staff-teams";
+import { roster } from "@/lib/staff-roster";
 import { ObjectId } from "mongodb";
 import { getUsersCollection } from "@/lib/db";
 import { body, failure, json, requireActor } from "@/lib/portal/server";
@@ -34,6 +36,7 @@ export async function GET() {
         role: staffRole(u as { email: string; role: string }),
       })),
       invitations,
+      roster,
     });
   } catch (error) {
     return failure(error);
@@ -85,6 +88,24 @@ export async function PUT(request: Request) {
     if (actor.role !== "admin")
       throw new PortalError("Administrator required", 403);
     const data = await body(request, 10000);
+    if (data.assignment !== undefined) {
+      const { id, assignment } = data;
+      if (typeof id !== "string" || !ObjectId.isValid(id) ||
+          Object.keys(data).some(key => key !== "id" && key !== "assignment") ||
+          (assignment !== null && !validAssignment(assignment)))
+        throw new PortalError("Invalid team assignment");
+      // Team changes never grant access or invalidate a person's session.
+      const users = await getUsersCollection();
+      const updatedAt = new Date();
+      const result = await users.updateOne(
+        { _id: new ObjectId(id), role: { $in: ["admin", "team", "user"] } },
+        assignment === null
+          ? { $unset: { assignment: "" }, $set: { updatedAt } }
+          : { $set: { assignment: { team: assignment.team, title: assignment.title.trim(), lead: assignment.lead.trim() }, updatedAt } },
+      );
+      if (!result.matchedCount) throw new PortalError("Staff account not found", 404);
+      return json({ success: true });
+    }
     if (
       typeof data.id !== "string" ||
       !ObjectId.isValid(data.id) ||

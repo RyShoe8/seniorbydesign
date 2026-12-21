@@ -205,3 +205,13 @@ test("batch invitations validate and deduplicate emails and retain per-address f
   assert.deepEqual(results.map(result => result.sent), [false, true]);
   assert.deepEqual(sent, ["two@example.test"]);
 });
+
+test("file tools ignore old SharePoint review queues and keep manual import available", () => {
+  const FileIngest = require("../components/portal/FileIngest.tsx").default;
+  const filesSync = { at: "2026-01-01", pending: [{ name: "Old draft.pdf", category: "", url: "draft" }] };
+  for (const presentation of [true, false]) {
+    const html = render(FileIngest, { project: { ...project, filesSync }, presentation, onChanged() {} });
+    assert.doesNotMatch(html, /Old draft|review|publish file/i);
+    assert.match(html, presentation ? /Add presentation/ : /Add file/);
+  }
+});

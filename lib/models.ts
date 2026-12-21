@@ -9,6 +9,7 @@ export interface User {
   portalAccess?: boolean;
   fullName?: string;
   position?: string;
+  assignment?: import("./staff-teams").Assignment;
   phone?: string;
   disabled?: boolean;
   adminGranted?: boolean;

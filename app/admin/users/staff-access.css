@@ -77,3 +77,20 @@
   .staff-invitation { grid-template-columns: minmax(0, 1fr) auto; }
   .staff-invitation .staff-buttons { grid-column: 1 / -1; }
 }
+
+.staff-tools { flex-wrap: wrap; }
+.staff-access .staff-tools select[aria-label="Filter by team"] { width: min(100%, 275px); }
+.staff-access .staff-name button.staff-assignment {
+  display: block; background: transparent; color: var(--ws-ink); border: 0; padding: 4px 0;
+  min-height: 0; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; text-align: left;
+}
+.staff-editor {
+  margin: auto; width: min(480px, 94vw); padding: 24px; border: 1px solid var(--ws-line);
+  border-radius: 12px; color: var(--ws-ink); overflow-wrap: anywhere;
+}
+.staff-editor::backdrop { background: rgb(15 25 25 / 45%); }
+.staff-editor form, .staff-editor label { display: grid; gap: 6px; min-width: 0; }
+.staff-editor form { gap: 14px; }
+.staff-editor :is(input, select) { width: 100%; min-width: 0; }
+.staff-editor .staff-buttons { flex-wrap: wrap; }
+.staff-editor [role="alert"] { color: #952e24; }

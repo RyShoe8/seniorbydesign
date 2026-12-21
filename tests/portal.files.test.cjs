@@ -31,7 +31,7 @@ test("only files inside the Comm - Remodels library are accepted", () => {
   ]) assert.throws(() => sourcePath(bad), bad);
 });
 
-test("presentations are presentations, documents are documents, and working files wait for review", () => {
+test("presentations are presentations, documents are documents, and working files stay unclassified", () => {
   assert.equal(classifyFile("The Pearl - FFE Presentation Rev 2.pdf").category, "Presentations");
   assert.equal(classifyFile("Finish board.pptx").category, "Presentations");
   assert.equal(classifyFile("Quote 747 REV 2.pdf").category, "Quotes");
@@ -43,7 +43,7 @@ test("presentations are presentations, documents are documents, and working file
   assert.equal(classifyFile("IMG_2231.pdf").category, "");
 });
 
-test("a file needs a reviewed category before it can be published", () => {
+test("a file needs a valid category before it can be published", () => {
   const url = `${base}/ReNew/Pearl/Presentation.pdf`;
   assert.throws(() => importedFile({ url }), /Choose a category/);
   assert.throws(() => importedFile({ url, category: "Secret" }), /Choose a category/);
@@ -96,7 +96,7 @@ test("real file names from the live portal land in the right place", () => {
   assert.equal(classifyFile("The Phoenix at Lake Lanier MC FFE Presentation Rev. 1 7-2-26.pdf", "/Quotes").category, "Quotes");
 });
 
-test("an automatic check saves presentations and documents, skips what has not changed, and leaves the rest for review", () => {
+test("an automatic check saves presentations and documents, skips what has not changed, and saves other files hidden", () => {
   const { planFiles } = require("../lib/sharepoint/files.ts");
   const at = (name) => `${base}/ReNew/Pearl/${encodeURIComponent(name)}`;
   const saved = (name, category, eTag) => ({ id: name, name, url: at(name), category, historical: false, storageId: "a".repeat(24), contentHash: "h", sourceETag: eTag, revision: 1 });
@@ -110,10 +110,22 @@ test("an automatic check saves presentations and documents, skips what has not c
   // Unchanged presentation is not downloaded again.
   assert.equal(plan.unchanged, 1);
   // Changed document, brand new presentation, and an older linked file that has no saved copy yet.
-  assert.deepEqual(plan.ingest.map((file) => [file.name, file.replacesId]).sort(), [["Finish board.pdf", "old"], ["Floor plan.pdf", "Floor plan.pdf"], ["New Presentation.pdf", undefined]]);
-  // Quotes and contracts are never published automatically; internal and unsorted files wait too.
-  assert.deepEqual(plan.review.map((file) => file.name), ["Quote 801.pdf", "SBD FFE Agreement.pdf", "Budget worksheet.xlsx", "IMG_2231.pdf"]);
-  assert.ok(!plan.ingest.some((file) => /quote|agreement|budget/i.test(file.name)));
+  assert.deepEqual(plan.ingest.filter(file => !file.hidden).map((file) => [file.name, file.replacesId]).sort(), [["Finish board.pdf", "old"], ["Floor plan.pdf", "Floor plan.pdf"], ["New Presentation.pdf", undefined]]);
+  assert.equal("review" in plan, false);
+  const hidden = plan.ingest.filter(file => file.hidden);
+  assert.deepEqual(hidden.map(file => [file.name, file.category]).sort(), [
+    ["Budget worksheet.xlsx", "Documents"], ["IMG_2231.pdf", "Documents"],
+    ["Quote 801.pdf", "Quotes"], ["SBD FFE Agreement.pdf", "Contracts"],
+  ]);
+  const { visibleDocuments, setDocumentHidden } = require("../lib/portal/visibility.ts");
+  const documents = mergeFiles([], hidden.map(file => stored(importedFile(file), file.name))).documents;
+  assert.deepEqual(visibleDocuments(documents, false), []);
+  assert.equal(visibleDocuments(documents, true).length, 4);
+  const quote = documents.find(doc => doc.category === "Quotes");
+  setDocumentHidden({ documents, scopes: [] }, quote.id, false);
+  assert.deepEqual(visibleDocuments(documents, false), [quote]);
+  assert.equal(planFiles(documents, [found(quote.name, "changed")]).ingest.length, 0);
+  assert.equal(mergeFiles(documents, [{ ...quote, hidden: true, contentHash: "changed" }]).added, 0);
 });
 
 test("the sheet's folder column only accepts a project folder inside Comm - Remodels", () => {
