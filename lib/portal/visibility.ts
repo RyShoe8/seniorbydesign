@@ -21,6 +21,8 @@ export function visibleEvents<E extends Pick<WorkflowEvent, "action" | "note"> &
   const names = new Set(hidden.map((doc) => doc.name));
   return events.filter((event) => {
     if (event.action === "document-hidden" || event.action === "document-shown") return false;
+    // Photo edits can name a space the client can't see yet.
+    if (event.action === "space-saved" || event.action === "space-removed") return false;
     if (event.document && ids.has(event.document.id)) return false;
     const saved = event.action === "files-imported" ? SAVED.exec(event.note || "") : null;
     return !(saved && names.has(saved[1]));

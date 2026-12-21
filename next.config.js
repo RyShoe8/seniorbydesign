@@ -2,6 +2,8 @@
 const nextConfig = {
   transpilePackages: ['@seniorbydesign/signature-engine'],
   reactStrictMode: true,
+  // The iPhone photo decoder is one large self-contained file: load it from node_modules instead of bundling it.
+  serverExternalPackages: ['heic-decode'],
   distDir: process.env.SBD_BUILD_DIR || '.next',
   // Optimize for production
   poweredByHeader: false,

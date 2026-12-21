@@ -14,6 +14,7 @@ import { ProjectEditor } from "./ProjectEditor";
 import OrganizationDirectory from "./OrganizationDirectory";
 import SmartsheetPanel from "./SmartsheetPanel";
 import ProjectFiles from "./ProjectFiles";
+import PhotoSpaces from "./PhotoSpaces";
 import { ProjectPeople } from "./OrganizationDirectory";
 import SourceTooltip from "./SourceTooltip";
 import { QuoteRows } from "./ProjectWork";
@@ -39,6 +40,8 @@ const ACTIVITY_LABELS: Record<string, string> = {
   "delivery-issue": "Delivery issue reported",
   "request-install": "Installation date requested",
   "resolve-report": "Report answered",
+  "space-saved": "Before and after photos saved",
+  "space-removed": "Before and after photos removed",
 };
 const activityLabel = (action: string) => {
   const words = action.replaceAll("-", " ");
@@ -58,7 +61,7 @@ import "./portal.css";
 import "./portal-work.css";
 import "./organization-access.css";
 import "@/components/brand/workspace-theme.css";
-const projectSections = [["overview", "Overview"], ["quotes", "Quote"], ["approvals", "Approvals"], ["presentation", "Presentation"], ["payment", "Payment"], ["orders", "Order & install"], ["documents", "Documents"], ["contacts", "Contacts"], ["activity", "History"]];
+const projectSections = [["overview", "Overview"], ["quotes", "Quote"], ["approvals", "Approvals"], ["presentation", "Presentation"], ["payment", "Payment"], ["orders", "Order & install"], ["documents", "Documents"], ["photos", "Photos"], ["contacts", "Contacts"], ["activity", "History"]];
 
 type ViewProject = DisplayProject;
 type Preview = {
@@ -117,7 +120,7 @@ export default function PortalApp({
     const readSection = () => {
       const hash = decodeURIComponent(window.location.hash.slice(1));
       const section = hash.startsWith("quote-") ? "approvals" : hash === "updates" ? "orders" : hash === "team" ? "contacts" : hash;
-      setDetailSection(["overview", "quotes", "presentation", "approvals", "payment", "orders", "contacts", "documents", "activity"].includes(section) ? section : "overview");
+      setDetailSection(["overview", "quotes", "presentation", "approvals", "payment", "orders", "contacts", "documents", "photos", "activity"].includes(section) ? section : "overview");
     };
     readSection();
     window.addEventListener("hashchange", readSection);
@@ -561,6 +564,7 @@ export default function PortalApp({
           </div>
           {(detailSection === "quotes" || detailSection === "approvals") && <ProjectRequestsQuotes section={detailSection} project={project} staff={staff} actor={actor} busy={busy} workflow={workflow} events={events} />}
           {(detailSection === "documents" || detailSection === "presentation") && <ProjectFiles project={project} presentation={detailSection === "presentation"} admin={actor?.role === "admin"} staff={staff} onChanged={load} />}
+          {detailSection === "photos" && <PhotoSpaces key={project._id} project={project} staff={staff} onChanged={load} />}
           {(detailSection === "payment" || detailSection === "orders") && <ProjectOperations key={`${project._id}-${detailSection}`} project={project} section={detailSection} staff={staff} canManage={!!(staff || canManage(project.companyId) || canManage(project.operatorId))} busy={busy} workflow={workflow} />}
           {detailSection === "contacts" && <section className="portal-panel" id="contacts"><h2>Contacts</h2>{canAccessAccountTeam && <ProjectPeople key={project._id} {...directory} project={project} />}<dl className="portal-request-summary"><div><dt>Primary contact</dt><dd>{project.request?.contactName || "Not recorded"}</dd></div><div><dt>Contact email</dt><dd>{project.request?.contactEmail || "Not recorded"}</dd></div><div tabIndex={0} data-source={smartsheetHint("company")}><dt>Client</dt><dd>{name(project.companyId)}</dd></div><div tabIndex={0} data-source={smartsheetHint("operator")}><dt>Operator</dt><dd>{name(project.operatorId)}</dd></div><div tabIndex={0} data-source={smartsheetHint("request.assignedTo")}><dt>SBD owner</dt><dd>{project.request?.assignedTo || "Unassigned"}</dd></div><div><dt>Operator approval authority</dt><dd>{project.operatorApproval ? "Enabled" : "Company administrators only"}</dd></div></dl>
               {staff && (

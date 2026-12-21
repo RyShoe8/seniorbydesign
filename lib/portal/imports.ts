@@ -80,6 +80,8 @@ export async function previewImport(input: unknown, actor: Actor) {
       operatorApproval: old?.operatorApproval || false,
       workflowTouched: old?.workflowTouched || false,
       ...(old?.request ? { request: old.request } : {}),
+      // Imports carry no photos, so the project keeps the ones it has.
+      ...(old?.spaces ? { spaces: old.spaces } : {}),
     };
     if (old) {
       // Retain approved quote associations and all earlier document revisions.

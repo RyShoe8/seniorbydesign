@@ -54,6 +54,28 @@ export interface PortalDocument {
   /** Hidden from clients by SBD staff. Applies to every version; staff still see and open it. */
   hidden?: boolean;
 }
+/** A photo saved in the portal: a compressed web copy and a small one for lists. The original stays where it came from. */
+export interface PortalPhoto {
+  id: string;
+  storageId: string;
+  thumbId: string;
+  width: number;
+  height: number;
+  /** The original file's name. Staff only. */
+  name: string;
+  source: "sharepoint" | "upload";
+  addedAt: string;
+}
+/** One area of a project with its before and after views. Clients see it once it has both. */
+export interface PhotoSpace {
+  id: string;
+  name: string;
+  before?: PortalPhoto;
+  after?: PortalPhoto;
+  /** Goes up on every save, so two people editing the same space can't overwrite each other. */
+  version: number;
+  updatedAt: string;
+}
 export interface ProjectRequest {
   quoteReferences?: string[];
   quoteReference?: string;
@@ -90,6 +112,7 @@ export interface Project {
   summary: string;
   scopes: Scope[];
   documents: PortalDocument[];
+  spaces?: PhotoSpace[];
   paymentDetail?: string;
   orderDetail?: string;
   payment: "Awaiting Confirmation" | "Awaiting Payment" | "Paid";
@@ -142,6 +165,7 @@ export interface ImportProject extends Omit<
   | "filesSync"
   | "clientNotified"
   | "sheetQuoteRows"
+  | "spaces"
   | "operatorApproval"
   | "workflowTouched"
   | "archived"

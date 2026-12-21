@@ -1,4 +1,5 @@
 "use client";
+import type { DisplaySpace } from "@/lib/portal/spaces";
 import { smartsheetHint } from "@/lib/smartsheet/field-hints";
 import Link from "next/link";
 import { projectAction, projectInstall, orderStatusText, paymentStatusText } from "@/lib/portal/requests";
@@ -7,8 +8,9 @@ import Image from "next/image";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Project, Organization, SheetQuoteRow } from "@/lib/portal/types";
 
-export type DisplayProject = Omit<Project, "documents" | "smartsheet" | "sheetQuoteRows"> & {
+export type DisplayProject = Omit<Project, "documents" | "spaces" | "smartsheet" | "sheetQuoteRows"> & {
   documents: (Omit<Project["documents"][number], "url"> & { sourceLocation?: string })[];
+  spaces?: DisplaySpace[];
   smartsheetDetails?: Record<string, string>;
   /** Clients receive these without `rowId` and `details`. */
   sheetQuoteRows?: (Pick<SheetQuoteRow, "quote" | "name" | "install" | "projectPhase" | "status"> & Partial<Pick<SheetQuoteRow, "rowId" | "details">>)[];

@@ -27,13 +27,15 @@
     "@tiptap/starter-kit": "^2.11.5",
     "@vercel/blob": "^2.3.0",
     "bcryptjs": "^2.4.3",
+    "heic-decode": "^2.1.0",
     "mongodb": "^7.10.1",
     "next": "^15.5.31",
     "next-auth": "^4.24.15",
     "pdfjs-dist": "^6.5.438",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "sanitize-html": "^2.19.0"
+    "sanitize-html": "^2.19.0",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
