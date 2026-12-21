@@ -111,6 +111,43 @@ export async function scanFolder(url: string) {
   return files;
 }
 
+export interface SourcePhoto { name: string; url: string; thumbnail?: string }
+const PHOTO = /\.(jpe?g|png|webp|gif|tiff?|avif|hei[cf])$/i;
+const SIDE_FOLDER = { before: /\b(before|existing|pre)\b/i, after: /\b(after|finished|final|completed?|install(ed|ation)?)\b/i };
+/**
+ * One folder of a project's photos, for staff to choose from. Nothing is copied or shown to clients.
+ * With no folder given it opens the most likely one: the project's photo folder, then its before or after folder.
+ */
+export async function browsePhotos(root: string, folder: string | null, side: "before" | "after") {
+  const { get, drive } = await connection();
+  type Item = { id: string; name: string; folder?: object; file?: object; thumbnails?: { medium?: { url: string } }[] };
+  type Page = { value: Item[]; "@odata.nextLink"?: string };
+  const list = async (path: string) => {
+    const relative = path.slice("/sites/SBDFiles/Shared Documents/".length).split("/").map(encodeURIComponent).join("/");
+    const items: Item[] = [];
+    let next: string | undefined = `drives/${encodeURIComponent(drive.id)}/root:/${relative}:/children?$top=200&$expand=thumbnails`;
+    for (let pages = 0; next && pages < 5; pages++) {
+      const page: Page = await get<Page>(next);
+      items.push(...page.value.filter((item) => !/[/\\]|^\.\.?$/.test(item.name)));
+      next = page["@odata.nextLink"];
+    }
+    return { path, items, more: Boolean(next) };
+  };
+  let current = await list(folder || root);
+  if (!folder) for (const wanted of [/photo|picture|image/i, SIDE_FOLDER[side]]) {
+    const matches = current.items.filter((item) => item.folder && wanted.test(item.name));
+    if (matches.length === 1) current = await list(`${current.path}/${matches[0].name}`);
+  }
+  const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { numeric: true });
+  return {
+    path: current.path, more: current.more,
+    folders: current.items.filter((item) => item.folder).map((item) => ({ name: item.name, path: `${current.path}/${item.name}` })).sort(byName),
+    photos: current.items.filter((item) => item.file && PHOTO.test(item.name)).map((item): SourcePhoto => ({
+      name: item.name, url: sourceUrl(`${current.path}/${item.name}`), thumbnail: item.thumbnails?.[0]?.medium?.url,
+    })).sort(byName),
+  };
+}
+
 export async function readSourceFile(url: string) {
   const path = sourcePath(url);
   const { get, drive, token } = await connection();

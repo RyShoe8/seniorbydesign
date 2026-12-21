@@ -3,6 +3,7 @@ import { failure, json, requirePortalActor } from "@/lib/portal/server";
 import { canRead, isStaff } from "@/lib/portal/policy";
 import { clientQuoteRow } from "@/lib/portal/requests";
 import { sourcePath } from "@/lib/sharepoint/files";
+import { visibleSpaces } from "@/lib/portal/spaces";
 import { visibleDocuments } from "@/lib/portal/visibility";
 export const dynamic = "force-dynamic";
 export async function GET() {
@@ -32,8 +33,9 @@ export async function GET() {
     return json({
       actor,
       // Sync bookkeeping is internal and can hold staff-only values such as quoted amounts.
-      projects: projects.map(({ smartsheet, sheetQuoteRows, clientNotified, filesFolder, filesFolderAuto, filesSync, ...p }) => ({
+      projects: projects.map(({ spaces, smartsheet, sheetQuoteRows, clientNotified, filesFolder, filesFolderAuto, filesSync, ...p }) => ({
         ...p,
+        spaces: visibleSpaces(spaces, isStaff(actor)),
         ...(sheetQuoteRows ? { sheetQuoteRows: isStaff(actor) ? sheetQuoteRows : sheetQuoteRows.map(clientQuoteRow) } : {}),
         ...(isStaff(actor) && smartsheet?.details ? { smartsheetDetails: smartsheet.details } : {}),
         ...(isStaff(actor) && filesFolder ? { filesFolder } : {}),

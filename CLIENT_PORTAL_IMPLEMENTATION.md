@@ -73,6 +73,18 @@ How it behaves:
 
 The rules are in `lib/sharepoint/files.ts` (sorting and versions) and `lib/sharepoint/auto.ts` (the automatic check). Test them with `node --test tests/portal.files.test.cjs`.
 
+## Before and after photos
+
+Each project has a Photos tab, where SBD staff add spaces (any area, such as a dining room or courtyard) with a before view and an after view.
+
+- A space is shown to clients as soon as it is saved with both photos. With only one, staff see it and clients don't.
+- "SharePoint" shows the photos in the project's linked folder and copies only the one chosen. The automatic file check still skips photo folders, so nothing is published on its own.
+- "Upload" takes a photo of up to 50 MB: JPG, PNG, HEIC, WebP, TIFF, GIF, AVIF or BMP. Camera RAW files must be exported first.
+- Every photo is turned into two compressed WebP copies (up to 2400 and 720 pixels), which removes its location and camera details. Uploads go straight to the private Blob store, and the original upload is deleted once converted.
+- Photos open only through `/api/portal/photos`, to people who can see the project.
+
+It needs no new settings: it uses the SharePoint and `PORTAL_FILES_READ_WRITE_TOKEN` settings above. The rules are in `lib/portal/spaces.ts` and the conversion is in `lib/portal/photo-files.ts`. Test them with `node --test tests/portal.photos.test.cjs`.
+
 ## Client update emails
 
 A project's client contacts (active members of its company and operator) are emailed when its stage, its project phase or its client notes change, whether the change came from the sheet or was made in the portal. The first time a project is seen only its current state is recorded, so linking rows never sends a burst of email. Each send is logged in the `portalClientEmails` collection. Set `PORTAL_CLIENT_EMAILS=off` to stop these emails. See `lib/portal/client-updates.ts`.

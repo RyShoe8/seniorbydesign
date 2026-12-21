@@ -1,4 +1,4 @@
-import { get, head, put } from "@vercel/blob";
+import { del, get, head, put } from "@vercel/blob";
 import { PortalError } from "./policy";
 
 /**
@@ -40,4 +40,17 @@ export async function openFile(storageId: string) {
   const result = await get(storageId.slice("blob:".length), { access, token, useCache: false });
   if (!result || result.statusCode !== 200 || !result.stream) return null;
   return { stream: result.stream, size: result.blob.size };
+}
+
+/** Photos arrive here straight from the browser, are converted, and are then deleted. */
+const UPLOADS = "portal-photo-uploads/";
+export const isUploadPath = (pathname: string) => new RegExp(`^${UPLOADS}[0-9a-f-]{36}$`).test(pathname);
+export const uploadToken = () => store().token;
+export async function takeUpload(pathname: string, maxBytes: number) {
+  if (!isUploadPath(pathname)) throw new PortalError("Upload the photo again");
+  const { token, access } = store();
+  const result = await get(pathname, { access, token, useCache: false });
+  if (!result || result.statusCode !== 200 || !result.stream) throw new PortalError("The upload did not finish. Try again.", 404);
+  if (result.blob.size > maxBytes) { await result.stream.cancel(); return { bytes: null, discard: () => del(pathname, { token }) }; }
+  return { bytes: Buffer.from(await new Response(result.stream).arrayBuffer()), discard: () => del(pathname, { token }) };
 }

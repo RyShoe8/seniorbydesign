@@ -28,6 +28,8 @@ export default function SharePointMapping() {
     <p>If you prefer separate PDFs, keep the descriptive name the same and increase the revision number: <code>Southland MC Presentation REV 1.pdf</code>, then <code>Southland MC Presentation REV 2.pdf</code>. The portal ignores revision labels and dates when grouping names. Keep room and document names consistent so separate documents stay separate.</p>
     <p><strong>Quotes and contracts still need SBD to publish each revision.</strong> Use Add file or Review file, and under <strong>This file is</strong> select <strong>New version of</strong> the earlier document. For a quote, confirm the new document in Approvals before asking for approval again.</p>
     <p>The portal keeps copies it has imported. It does not copy all older versions from SharePoint’s own version history.</p>
+    <h3>Before and after photos</h3>
+    <p>Photos are never shared automatically. Open the project’s <strong>Photos</strong> section, add a space, and choose its before and after photos from the linked folder or upload them. Clients see the space once it is saved with both.</p>
     <h3>When will changes appear?</h3>
     <p>The portal checks every 30 minutes and after Smartsheet sends an update. Files are copied in batches, so a backlog or connection problem can take longer. Use <strong>Check for updates</strong> in the project’s Presentation or Documents section to check now. Files that need review appear to clients only after SBD publishes them.</p>
     <p>If you rely on automatic folder matching, a new project folder can take up to six hours to be discovered. Paste its exact link into Edit project details to avoid that wait. The folder must match the project and cannot be shared with another active project.</p>

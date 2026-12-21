@@ -136,4 +136,29 @@ test("hidden documents and staff notes", async (t) => {
     const p = await clientView();
     assert.deepEqual(p.documents.map((d) => d.id).sort(), ["b1", "b2", "p1doc", "q1"]);
   });
+
+  await t.test("staff save before and after photos; clients get a space only when both are there", async () => {
+    const photosRoute = require("../app/api/portal/photos/route.ts");
+    const draft = (id, projectId = "p1") => ({ _id: id, id, projectId, storageId: `blob:${id}`, thumbId: `blob:${id}-s`, width: 4, height: 3, name: "IMG.heic", source: "upload", addedAt: "" });
+    await c.db.collection("portalPhotoDrafts").insertMany([draft("a"), draft("b"), draft("elsewhere", "p2")]);
+    const save = (body) => post(photosRoute.POST, { projectId: "p1", action: "save", ...body });
+    as(client);
+    assert.equal((await save({ name: "Lobby", before: "a" })).status, 403);
+    as(staff);
+    assert.equal((await save({ name: "Lobby", before: "elsewhere" })).status, 409, "another project's photo is refused");
+    const first = await (await save({ name: "Lobby", before: "a" })).json();
+    assert.equal(first.visible, false);
+    assert.deepEqual((await clientView()).spaces, []);
+    assert.equal((await get(photosRoute.GET, "/api/portal/photos?project=p1&photo=a")).status, 404);
+    // The file sync changing the project meanwhile doesn't block a save.
+    await c.projects.updateOne({ _id: "p1" }, { $inc: { version: 1 } });
+    as(staff);
+    const second = await save({ name: "Lobby", spaceId: first.id, version: 1, before: "a", after: "b" });
+    assert.equal((await second.json()).visible, true);
+    assert.equal((await save({ name: "Lounge", spaceId: first.id, version: 1 })).status, 409, "an out-of-date edit is refused");
+    const seen = await clientView();
+    assert.deepEqual(seen.spaces.map((space) => [space.name, space.before.id, space.after.id]), [["Lobby", "a", "b"]]);
+    assert.doesNotMatch(JSON.stringify(seen.spaces), /blob:|IMG/);
+    assert.equal((await post(photosRoute.POST, { projectId: "p1", action: "remove", spaceId: first.id, version: 2 })).status, 403);
+  });
 });

@@ -1,0 +1,46 @@
+.portal-spaces { list-style: none; margin: 0; padding: 0; display: grid; gap: 36px; }
+.portal-space-heading { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+.portal-workspace .portal-space-heading :is(h2, h3) { margin: 0; flex: 1 1 auto; }
+.portal-space-state { padding: 4px 10px; border-radius: 999px; font-size: 13px; background: var(--ws-sage-soft); color: var(--ws-sage); }
+.portal-space-state.waiting { background: var(--ws-clay-soft); color: var(--ws-clay); }
+.portal-space-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.portal-space-pair figure { margin: 0; min-width: 0; }
+.portal-space-pair :is(figcaption, legend) { font-size: 15px; font-weight: 600; color: var(--ws-muted); margin-bottom: 8px; padding: 0; }
+.portal-workspace .portal-space-photo { display: block; position: relative; width: 100%; aspect-ratio: 4 / 3; min-height: 0; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: #ece3d3; }
+.portal-workspace button.portal-space-photo { cursor: zoom-in; }
+.portal-workspace button.portal-space-photo:focus-visible { outline: 3px solid var(--ws-gold); outline-offset: 2px; }
+.portal-space-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.portal-workspace .portal-space-photo.empty { display: flex; align-items: center; justify-content: center; padding: 16px; text-align: center; font-size: 14px; color: var(--ws-muted); background: #f8f5ef; border: 1px dashed #d5c8b2; }
+.portal-space-working { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: #fffdf8d9; color: var(--ws-ink); font-size: 14px; font-weight: 600; }
+
+.portal-workspace .portal-space-viewer { width: min(1500px, calc(100vw - 32px)); }
+.portal-space-viewer img { display: block; width: 100%; height: auto; max-height: 75vh; object-fit: contain; border-radius: 6px; background: #ece3d3; }
+
+.portal-space-slot { padding: 0; margin: 0; border: 0; min-width: 0; }
+.portal-space-slot.dropping .portal-space-photo { outline: 3px solid var(--ws-gold); }
+.portal-space-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.portal-workspace .portal-space-actions > :is(button, label) { min-height: 44px; margin: 0; font-size: 14px; }
+.portal-workspace .portal-project-dialog .portal-space-upload { font-size: 14px; position: relative; display: inline-flex; align-items: center; padding: 0 16px; border: 1px solid var(--ws-brown); border-radius: 6px; color: var(--ws-brown); cursor: pointer; }
+.portal-workspace .portal-project-dialog .portal-space-upload input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+.portal-space-upload:focus-within { outline: 3px solid var(--ws-gold); outline-offset: 2px; }
+.portal-space-slot:disabled .portal-space-upload { opacity: .55; }
+.portal-space-note { margin: 18px 0 0; color: var(--ws-muted); }
+.portal-space-remove { margin-right: auto; }
+
+.portal-space-picker { margin-top: 20px; padding: 18px; background: #f8f5ef; border: 1px solid var(--ws-line); border-radius: 8px; }
+.portal-workspace .portal-project-detail .portal-space-picker h3 { margin: 0 0 10px; font-size: 18px; }
+.portal-space-picker [role="navigation"] { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 14px; font-size: 14px; overflow-wrap: anywhere; }
+.portal-space-folders, .portal-space-grid { list-style: none; margin: 0 0 16px; padding: 0; }
+.portal-space-folders { display: flex; flex-wrap: wrap; gap: 8px; }
+.portal-space-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; max-height: 420px; overflow-y: auto; }
+.portal-workspace .portal-space-grid button { display: block; width: 100%; height: auto; padding: 4px; border: 1px solid var(--ws-line); border-radius: 6px; background: #fff; color: var(--ws-ink); font-size: 12px; font-weight: 400; text-align: left; cursor: pointer; }
+.portal-workspace .portal-space-grid button:is(:hover, :focus-visible) { border-color: var(--ws-brown); box-shadow: 0 0 0 1px var(--ws-brown); }
+.portal-space-thumb { display: block; aspect-ratio: 4 / 3; margin-bottom: 6px; border-radius: 4px; overflow: hidden; background: #ece3d3; }
+.portal-space-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.portal-space-grid button > span:last-child { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 600px) {
+  .portal-spaces .portal-space-pair { gap: 8px; }
+  .portal-space-viewer .portal-space-pair, .portal-space-dialog .portal-space-pair { grid-template-columns: minmax(0, 1fr); }
+}
+.portal-workspace .portal-space-picker [role="navigation"] span { display: inline-flex; align-items: center; gap: 6px; }
+.portal-workspace .portal-space-picker [role="navigation"] button { min-height: 32px; padding: 0; font-size: 14px; text-decoration: underline; }
