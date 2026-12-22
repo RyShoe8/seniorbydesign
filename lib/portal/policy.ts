@@ -275,7 +275,10 @@ export function parseImport(input: unknown): {
         ],
   };
 }
+/** Its Smartsheet row does not have Portal Visible ticked. Only the Smartsheet page may name it; nothing is deleted. */
+export const isUnticked = (project: { smartsheet?: Project["smartsheet"] }) => project.smartsheet?.snapshot?.archived === true;
 export function canRead(actor: Actor, project: Project) {
+  if (isUnticked(project)) return false;
   return (
     isStaff(actor) ||
     (!project.archived &&

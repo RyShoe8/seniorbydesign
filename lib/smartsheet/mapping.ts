@@ -396,7 +396,8 @@ export function reconcile(options: {
       continue;
     }
     // Edited on both sides since the last sync: the sheet's value stands, so it is never overwritten.
-    const takeSheet = sheet !== null && (ingest || sheetChanged);
+    // An unticked row always hides its project, even if someone brought it back in the portal.
+    const takeSheet = sheet !== null && (ingest || sheetChanged || (field.key === "archived" && sheet === true));
     if (takeSheet || (agreed && sheetChanged && !portalChanged)) {
       try {
         field.write(project, sheet, ctx);

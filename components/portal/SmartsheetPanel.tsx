@@ -89,11 +89,11 @@ export default function SmartsheetPanel({ admin, onSynced }: { admin: boolean; o
       {status?.coverage && <DataCoverage coverage={status.coverage} />}
       {status?.sheet && <section className="portal-panel" aria-labelledby="sync-title">
         <h2 id="sync-title">Smartsheet updates</h2>
-        <p>To add a project to the portal, tick <strong>Portal Visible</strong> on its row in the {status.sheet.name} sheet. Untick it to hide the project from clients.</p>
+        <p>To add a project to the portal, tick <strong>Portal Visible</strong> on its row in the {status.sheet.name} sheet. Untick it to hide the project from everyone in the portal, staff included. Nothing is deleted.</p>
         <dl className="portal-project-stats">
           <div><dt>Last updated</dt><dd>{status.lastSyncAt ? new Date(status.lastSyncAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Not yet"}</dd></div>
           <div><dt>Ticked rows in the portal</dt><dd>{status.linked ?? 0} of {status.sheet.rows}</dd></div>
-          <div><dt>Hidden from clients</dt><dd>{status.unticked ?? 0}<small>Linked rows that are not ticked</small></dd></div>
+          <div><dt>Hidden from the portal</dt><dd>{status.unticked ?? 0}<small>Linked rows that are not ticked</small></dd></div>
           <div><dt>Automatic updates</dt><dd>{status.webhookActive ? "On" : "Off"}<small>{status.webhookActive ? "Runs when the sheet changes" : "Update by hand below"}</small></dd></div>
           <div><dt>Send portal edits to the sheet</dt><dd>{admin
             ? <label className="portal-source-toggle"><input type="checkbox" role="switch" aria-label="Send portal edits to the sheet" checked={status.writesEnabled} disabled={busy} onChange={event => setWrites(event.target.checked)} /> {status.writesEnabled ? "On" : "Off"}</label>

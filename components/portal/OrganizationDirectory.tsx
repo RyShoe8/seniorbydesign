@@ -1,6 +1,7 @@
 "use client";
 import { ask } from "./Ask";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Organization, Membership } from "@/lib/portal/types";
 import type { DisplayProject as Project } from "./PortalWorkspace";
@@ -527,24 +528,36 @@ export function ProjectPeople(props: Props & { project: Project }) {
   );
 }
 
+const VIEWS = ["Overview", "Projects", "People & access"];
+/** The Organizations page, or one organization on it. */
+export const organizationsHref = (id = "", view = "Overview") =>
+  `/portal/organizations${id ? `?${new URLSearchParams({ account: id, ...(view === "Overview" ? {} : { view }) })}` : ""}`;
+
 export default function OrganizationDirectory(props: Props) {
   const { organizations, staff, send, reload } = props;
-  const [id, choose] = useState(
-    !staff && organizations.length === 1 ? organizations[0]._id : "",
-  );
-  const [tab, setTab] = useState("Overview");
+  // The open organization lives in the address, so the browser's back button returns to the list.
+  const query = useSearchParams();
+  const id =
+    organizations.find((o) => o._id === query?.get("account"))?._id ||
+    (!staff && organizations.length === 1 ? organizations[0]._id : "");
+  const view = query?.get("view") || "";
+  const tab = VIEWS.includes(view) ? view : "Overview";
   const [q, search] = useState("");
   const [projectId, select] = useState("");
   const [history, show] = useState<Entry[]>([]);
   const [notice, notify] = useState("");
   const org = organizations.find((o) => o._id === id);
-  function navigate(id: string, tab = "Overview") {
-    choose(id);
-    setTab(tab);
+  useEffect(() => {
     search("");
     select("");
     notify("");
     show([]);
+  }, [id, tab]);
+  function navigate(next: string, tab = "Overview") {
+    const url = organizationsHref(next, tab);
+    // Changing tabs inside an organization is not a page of its own.
+    if (next && next === id) window.history.replaceState(null, "", url);
+    else window.history.pushState(null, "", url);
   }
   if (!org) {
     const found = organizations.filter((o) =>
@@ -666,7 +679,7 @@ export default function OrganizationDirectory(props: Props) {
       ) : (
         <>
           <div className="access-line access-tabs">
-            {["Overview", "Projects", "People & access"].map((t) => (
+            {VIEWS.map((t) => (
               <button
                 className={t === tab ? "" : "secondary"}
                 aria-pressed={t === tab}
@@ -820,7 +833,7 @@ export default function OrganizationDirectory(props: Props) {
                       <strong>{p.name}</strong>
                       <small>{p.location}</small>
                     </div>
-                    <Link href={"/portal/projects/" + p._id + "#contacts"}>
+                    <Link href={`/portal/projects/${encodeURIComponent(p._id)}?${new URLSearchParams({ from: "organizations", account: id })}#contacts`}>
                       Manage project access
                     </Link>
                   </div>

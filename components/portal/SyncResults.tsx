@@ -19,7 +19,7 @@ const list = (names: string[]) => names.length > 1 ? `${names.slice(0, -1).join(
 
 /** What a row did or would do, in words. */
 export function rowResult(entry: SyncEntry) {
-  if (entry.hidden) return entry.current ? "Hidden from clients" : `${actionLabel[entry.action]}, hidden from clients`;
+  if (entry.hidden) return entry.current ? "Hidden from the portal" : `${actionLabel[entry.action]}, hidden from the portal`;
   if (entry.current) return entry.issues.length ? "Needs attention" : entry.differences.some((difference) => difference.kind === "changed-in-portal") ? "Different from the sheet" : "Up to date";
   return actionLabel[entry.action] || entry.action;
 }
@@ -28,7 +28,7 @@ export function rowNotes(entry: SyncEntry) {
   const changed = fields("changed-in-portal"), blank = fields("blank-in-sheet");
   return [
     ...entry.issues,
-    ...(entry.hidden ? ["Tick Portal Visible on the sheet to show it to clients"] : []),
+    ...(entry.hidden ? ["Tick Portal Visible on the sheet to show it in the portal"] : []),
     ...(changed.length ? [`Changed in the portal, so different from the sheet: ${list(changed)}`] : []),
     ...(blank.length ? [`Blank in the sheet, so the portal keeps its own value: ${list(blank)}`] : []),
   ];

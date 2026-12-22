@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ProjectRequestsQuotes, RequestPipeline } from "./RequestsQuotes";
 import { ProjectEditor } from "./ProjectEditor";
-import OrganizationDirectory from "./OrganizationDirectory";
+import OrganizationDirectory, { organizationsHref } from "./OrganizationDirectory";
 import SmartsheetPanel from "./SmartsheetPanel";
 import QuickBooksPanel from "./QuickBooksPanel";
 import ProjectFiles from "./ProjectFiles";
@@ -112,7 +112,7 @@ export default function PortalApp({
     const query = new URLSearchParams(window.location.search);
     setOrg(organizationQuery);
     const origin = query.get("from") || "projects";
-    setDetailOrigin(["overview", "projects", "remodels", "requests", "approvals", "orders"].includes(origin) ? origin : "projects");
+    setDetailOrigin(["overview", "projects", "remodels", "requests", "approvals", "orders", "organizations", "documents"].includes(origin) ? origin : "projects");
   }, [pathname, organizationQuery]);
   const [history, setHistory] = useState<
     {
@@ -329,7 +329,8 @@ export default function PortalApp({
     await load();
     setDetailSection("overview");
     const origin = selected ? detailOrigin : ["projects", "remodels", "requests", "approvals", "orders"].includes(tab) ? tab : "projects";
-    router.push(`/portal/projects/${encodeURIComponent(id)}?from=${origin}`);
+    const account = selected && origin === "organizations" ? searchParams.get("account") : "";
+    router.push(`/portal/projects/${encodeURIComponent(id)}?from=${origin}${account ? `&account=${encodeURIComponent(account)}` : ""}`);
   }
   const navigation = [
     ["overview", "Overview"],
@@ -491,8 +492,8 @@ export default function PortalApp({
       {!loading && selected && !project && <div className="portal-panel"><h2>Project unavailable</h2><p>This project could not be found or you do not have access.</p><button onClick={() => navigate("projects")}>Back to projects</button></div>}
       {project && tab === "projects" && (
         <div className="portal-project-detail" data-source-project={project._id}>
-          <button className="portal-text-button portal-back" onClick={() => navigate(detailOrigin)}>
-            ← All projects
+          <button className="portal-text-button portal-back" onClick={() => detailOrigin === "organizations" ? router.push(organizationsHref(searchParams.get("account") || "", "Projects")) : navigate(detailOrigin)}>
+            ← {detailOrigin === "projects" ? "All projects" : navigation.find(([key]) => key === detailOrigin)?.[1] || "Back"}
           </button>
           <div className="portal-work-heading portal-detail-title">
             <div>

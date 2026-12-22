@@ -320,3 +320,21 @@ test("coverage counts projects clients can see, and says why the rest are not co
   assert.equal(result.files.gaps[0].reason, "No folder");
   assert.equal(result.both, 2);
 });
+
+test("a project whose row is not ticked is hidden from staff and clients, and cannot be brought back from the portal", () => {
+  const { canRead } = require("../lib/portal/policy.ts");
+  const staff = { id: "s", email: "s", role: "admin", memberships: [] };
+  const client = { id: "c", email: "c", memberships: [{ organizationId: "company:a", role: "admin", active: true }] };
+  const base = { _id: "p", companyId: "company:a", operatorId: "operator:a", archived: false };
+  const ticked = { ...base, smartsheet: { rowId: 1, snapshot: { archived: false } } }, unticked = { ...base, smartsheet: { rowId: 1, snapshot: { archived: true } } };
+  for (const actor of [staff, client]) assert.deepEqual([ticked, unticked, base].map((project) => canRead(actor, project)), [true, false, true]);
+  assert.equal(canRead(staff, { ...ticked, archived: true }), true, "staff can still restore a ticked project they archived");
+
+  const first = ingested();
+  const off = reconcile({ project: first.project, snapshot: first.snapshot, row: sheetRow({ ...after(), "Portal Visible": false }), columns, ctx });
+  assert.equal(off.project.archived, true);
+  const restored = reconcile({ project: { ...off.project, archived: false }, snapshot: off.snapshot, row: sheetRow({ ...after(), "Portal Visible": false }), columns, ctx });
+  assert.equal(restored.project.archived, true);
+  const on = reconcile({ project: off.project, snapshot: off.snapshot, row: sheetRow(after()), columns, ctx });
+  assert.equal(on.project.archived, false);
+});

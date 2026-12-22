@@ -24,7 +24,7 @@ export default function DataCoverage({ coverage }: { coverage: Coverage }) {
       <div><dt>Getting SharePoint files</dt>{figure(files.covered, files.empty ? `, ${files.empty} with no files yet` : "")}</div>
       <div><dt>Both</dt>{figure(both)}</div>
     </dl>
-    {hidden > 0 && <p className="portal-muted">{hidden} archived project{hidden === 1 ? " is" : "s are"} not counted. Unticking Portal Visible in Smartsheet archives a project.</p>}
+    {hidden > 0 && <p className="portal-muted">{hidden} hidden or archived project{hidden === 1 ? " is" : "s are"} not counted.</p>}
     <Gaps title="Not linked to Smartsheet" gaps={sheet.gaps} />
     <Gaps title="Not getting SharePoint files" gaps={files.gaps} />
   </section>;

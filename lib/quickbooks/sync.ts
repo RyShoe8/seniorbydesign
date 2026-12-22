@@ -269,7 +269,7 @@ export async function quickbooksStatus() {
     configured: quickbooksConfigured(), connected: Boolean(connection), expired: Boolean(connection?.expired), redirectUri: callback,
     connectedAt: connection?.connectedAt ?? null, connectedBy: connection?.connectedBy ?? "",
     lastSyncAt: saved?.lastSyncAt ?? null, lastError: connection ? saved?.lastError || "" : "",
-    projects: (await projects.find({}).project<{ _id: string; name: string; archived: boolean }>({ name: 1, archived: 1 }).sort({ name: 1 }).toArray()),
+    projects: (await projects.find({ "smartsheet.snapshot.archived": { $ne: true } }).project<{ _id: string; name: string; archived: boolean }>({ name: 1, archived: 1 }).sort({ name: 1 }).toArray()),
     counts: { matched: matched.length, review: review.length, other: other.length, ignored: all.filter((invoice) => invoice.ignored).length },
     unsent: matched.filter((invoice) => invoice.state === "draft").map(shown),
     review: review.slice(0, MOST).map(shown), matched: matched.slice(0, MOST).map(shown), other: other.slice(0, MOST).map(shown),
