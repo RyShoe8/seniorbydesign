@@ -10,6 +10,7 @@ import {
 import {
   isStaff,
   PortalError,
+  makeSlug,
   slug,
   text,
   enumValue,
@@ -105,18 +106,19 @@ export async function POST(request: Request) {
           ["company", "operator"] as const,
           "Organization type",
         ),
-        key = slug(data.slug, "Organization slug");
+        name = text(data.name, "Organization name"),
+        key = slug(data.slug ?? makeSlug(name).slice(0, 100).replace(/-$/, ""), "Organization ID");
       const org = {
         _id: `${type}:${key}`,
         type,
         slug: key,
-        name: text(data.name, "Organization name"),
+        name,
         active: true,
         version: 1,
         createdAt: new Date(),
       };
       if (await c.organizations.findOne({ _id: org._id }))
-        throw new PortalError("This organization slug already exists", 409);
+        throw new PortalError("An organization with this name or ID already exists", 409);
       await c.organizations.insertOne(org);
       return json({ success: true });
     }

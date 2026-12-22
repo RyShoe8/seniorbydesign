@@ -118,12 +118,12 @@ export function QuickField({ project, field, label, value, type, options, placeh
   return (
     <span className="portal-quick-field">
       {type === "select" ? (
-        <select title={smartsheetHint(field)} aria-label={aria} value={value} disabled={state === "saving"} onChange={(event) => save(event.target.value)}>
-          {placeholder !== undefined && <option title={smartsheetHint(field)} value="">{placeholder}</option>}
-          {options?.map((option) => <option title={smartsheetHint(field)} key={option}>{option}</option>)}
+        <select data-source={smartsheetHint(field)} aria-label={aria} value={value} disabled={state === "saving"} onChange={(event) => save(event.target.value)}>
+          {placeholder !== undefined && <option value="">{placeholder}</option>}
+          {options?.map((option) => <option key={option}>{option}</option>)}
         </select>
       ) : (
-        <input title={smartsheetHint(field)} type="date" aria-label={aria} defaultValue={value} key={value} disabled={state === "saving"} onBlur={(event) => save(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} />
+        <input data-source={smartsheetHint(field)} type="date" aria-label={aria} defaultValue={value} key={value} disabled={state === "saving"} onBlur={(event) => save(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} />
       )}
       <small role="status" className={error ? "portal-quick-error" : ""}>{error || (state === "saving" ? "Saving…" : state === "saved" ? "Saved" : "")}</small>
     </span>
@@ -132,7 +132,7 @@ export function QuickField({ project, field, label, value, type, options, placeh
 
 export function QuickStage({ project, onChanged }: { project: DisplayProject; onChanged?: () => Promise<void> | void }) {
   // Linked to Smartsheet: the Status is set on the sheet and shown here exactly as written there.
-  if (project.request?.sheetStatus) return <span className="portal-sheet-stage" title={smartsheetHint("request.sheetStatus")}><strong>{project.request.sheetStatus}</strong><small>From Smartsheet</small></span>;
+  if (project.request?.sheetStatus) return <span className="portal-sheet-stage" data-source={smartsheetHint("request.sheetStatus")}><strong>{project.request.sheetStatus}</strong><small>From Smartsheet</small></span>;
   return <QuickField project={project} field="stage" label="Stage" type="select" value={project.request?.stage || ""} options={requestStages} placeholder={project.request?.stage ? undefined : "Set stage"} onChanged={onChanged} />;
 }
 export function QuickPhase({ project, onChanged }: { project: DisplayProject; onChanged?: () => Promise<void> | void }) {
@@ -159,7 +159,7 @@ export function QuoteRows({ project, staff }: { project: DisplayProject; staff: 
         <article key={`${row.quote}-${index}`}>
           <h4>{row.name} <small>Quote {row.quote}</small></h4>
           <dl>
-            <div tabIndex={0} data-source={smartsheetHint("request.projectPhase")}><dt>Phase</dt><dd>{row.projectPhase || "Not recorded"}</dd></div>
+            {row.projectPhase && <div tabIndex={0} data-source={smartsheetHint("request.projectPhase")}><dt>Phase</dt><dd>{row.projectPhase}</dd></div>}
             <div tabIndex={0} data-source={smartsheetHint("install")}><dt>Estimated installation</dt><dd>{displayDate(row.install || null)}</dd></div>
             {(row.status || (staff && row.details?.Status)) && <div tabIndex={0} data-source={smartsheetHint("request.sheetStatus")}><dt>Status</dt><dd>{row.status || row.details?.Status}</dd></div>}
             {staff && row.details?.["Assigned to"] && <div tabIndex={0} data-source={smartsheetHint("request.assignedTo")}><dt>SBD owner</dt><dd>{row.details["Assigned to"]}</dd></div>}
