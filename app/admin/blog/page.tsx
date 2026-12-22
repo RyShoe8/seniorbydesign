@@ -219,7 +219,7 @@ export default function BlogManagement() {
                   defaultValue={editingPost?.slug || ''}
                   placeholder="will-be-generated-from-title-if-empty"
                 />
-                <small style={{ color: 'var(--warm-grey-3)', fontSize: '14px' }}>
+                <small style={{ color: 'var(--ws-muted)', fontSize: '14px' }}>
                   Leave empty to auto-generate from title
                 </small>
               </div>
@@ -239,7 +239,7 @@ export default function BlogManagement() {
                 <small
                   style={{
                     display: 'block',
-                    color: 'var(--warm-grey-3)',
+                    color: 'var(--ws-muted)',
                     fontSize: '14px',
                     marginBottom: '0.5rem',
                   }}
@@ -310,7 +310,7 @@ export default function BlogManagement() {
               </div>
               {editingPost && !editingPost.publishedAt && editingPost.previewToken && (
                 <div className="form-group">
-                  <p style={{ marginBottom: '0.5rem', fontSize: '14px', color: 'var(--warm-grey-3)' }}>
+                  <p style={{ marginBottom: '0.5rem', fontSize: '14px', color: 'var(--ws-muted)' }}>
                     Share this draft with a secret preview link (not indexed by search engines).
                   </p>
                   <button
@@ -669,7 +669,7 @@ export default function BlogManagement() {
           border-radius: 8px;
           padding: var(--spacing-lg);
           text-align: center;
-          color: var(--warm-grey-3);
+          color: var(--ws-muted);
         }
 
         .blog-card-content {
@@ -694,7 +694,7 @@ export default function BlogManagement() {
         }
 
         .blog-card-value {
-          color: var(--warm-grey-3);
+          color: var(--ws-muted);
           font-size: 16px;
           word-wrap: break-word;
         }
@@ -732,7 +732,7 @@ export default function BlogManagement() {
         }
 
         .upload-status {
-          color: var(--sbd-gold);
+          color: var(--ws-gold-ink);
           font-size: 14px;
           margin-top: 0.5rem;
         }

@@ -462,7 +462,7 @@ export default function ProjectMapManagement() {
         .form-group small {
           display: block;
           margin-top: 0.25rem;
-          color: var(--warm-grey-3);
+          color: var(--ws-muted);
           font-size: 14px;
         }
 
@@ -584,7 +584,7 @@ export default function ProjectMapManagement() {
         }
 
         .project-card-value {
-          color: var(--warm-grey-3);
+          color: var(--ws-muted);
           font-size: 16px;
         }
 

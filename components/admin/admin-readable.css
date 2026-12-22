@@ -1,0 +1,81 @@
+/* Readable text for the staff workspace, matching the client portal. Nothing a person needs to read is
+   under 14px (13px for spaced capitals), and quiet text keeps about 7:1 contrast. !important because
+   these are floors: they have to hold over page-level styles. Loaded last by the admin layout.
+   The email signature preview is left alone: it shows exactly what gets copied. */
+.admin-workspace {
+  --ws-muted: #574731;
+  --ws-gold-ink: #64450b;
+  --ws-clay: #8a3512;
+  --ws-sage: #2b5531;
+  --text-muted: var(--ws-muted);
+  font-size: 15px;
+}
+/* The shared theme sets these again on .portal-app, which Staff access uses. */
+.admin-workspace .portal-app { --ws-muted: #574731; --ws-gold-ink: #64450b; --ws-clay: #8a3512; --ws-sage: #2b5531; }
+
+/* Sidebar and top bar */
+.admin-workspace .workspace-nav-link { font-size: 15px; color: #f1e8da; }
+.admin-workspace .workspace-nav-link:hover { color: #fff; }
+.admin-workspace .workspace-nav-link.active, .admin-workspace .workspace-portal-link { color: #24160e; }
+.admin-workspace .workspace-portal-link, .admin-workspace .workspace-account, .admin-workspace .workspace-signout { font-size: 14px; }
+.admin-workspace :is(.workspace-account, .workspace-signout, .workspace-brand span, .workspace-label, .workspace-nav-group p) { color: #e6dac7; }
+.admin-workspace :is(.workspace-label, .workspace-nav-group p) { font-size: 13px; font-weight: 600; letter-spacing: .08em; }
+.admin-workspace .workspace-brand span { font-size: 12px; letter-spacing: .06em; }
+.admin-workspace .workspace-nav-search input { font-size: 15px; }
+.admin-workspace .workspace-nav-search input::placeholder { color: #e6dac7; opacity: 1; }
+.admin-workspace :is(.workspace-topbar > a, .workspace-breadcrumb, .workspace-breadcrumb strong, .workspace-footer, .workspace-footer span) { font-size: 14px; }
+.admin-workspace .portal-avatar { font-size: 13px; font-weight: 600; }
+
+/* Page introductions and headings */
+.admin-workspace .workspace-context > span, .admin-workspace [class*="eyebrow"] { font-size: 13px !important; letter-spacing: .1em; color: var(--ws-gold-ink); }
+.admin-workspace .admin-content .workspace-context p { font-size: 15px; color: var(--ws-muted); }
+.admin-workspace .admin-content h2 { font-size: max(21px, 1em); }
+
+/* Body text, hints, labels and tables */
+.admin-workspace .admin-content :is(p, li, small, label, legend, summary, code, td, .admin-search span, .admin-result-count, .admin-empty, .admin-upload-control, .image-alt, .back-link, .testimonial-name, .testimonial-details, [class$="-card-value"], [class$="-card-link"]):not([class*="frame"] *) { font-size: max(14px, 1em) !important; }
+.admin-workspace .admin-content :is(small, .hint, .empty-state, .admin-result-count, .admin-empty, .testimonial-details, .testimonial-review, .image-alt, .media-path, [class*="page_hint"], [class*="page_muted"], [class*="page_lead"]):not([class*="frame"] *) { color: var(--ws-muted) !important; opacity: 1; }
+.admin-workspace .admin-content .admin-table :is(td, td strong) { font-size: 15px !important; }
+.admin-workspace .admin-content .admin-table th { font-size: 13px !important; letter-spacing: .08em; }
+.admin-workspace .admin-content [class$="-card-label"] { font-size: 13px !important; color: var(--ws-muted) !important; }
+.admin-workspace .admin-content :is(.resource-card-note, .image-alt) { color: var(--ws-ink) !important; }
+.admin-workspace .admin-content :is(.back-link, [class$="-card-link"], .admin-table a:not(.btn-small)) { color: var(--ws-brown); }
+.admin-workspace .admin-content .admin-chip { font-size: 13px !important; }
+.admin-workspace .admin-content ::placeholder { color: var(--ws-muted); opacity: 1; }
+.admin-workspace .admin-content :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]), select, textarea) { font-size: max(15px, 1em); color: var(--ws-ink); }
+.admin-workspace input::file-selector-button { font-size: 14px; }
+
+/* Buttons: an unavailable button is still legible */
+.admin-workspace .admin-content :is(button, .btn, .btn-small, .btn-secondary):not(.admin-dialog-bar button) { font-size: max(14px, 1em) !important; }
+.admin-workspace .admin-content button:disabled { opacity: .75; }
+.admin-workspace .admin-content .btn-danger { color: var(--ws-clay); border-color: var(--ws-clay); }
+.admin-workspace .admin-dialog-bar, .admin-workspace .admin-dialog-message { font-size: 14px; }
+.admin-workspace .brochure-tabs button { color: var(--ws-muted); }
+.admin-workspace .brochure-savebar span { font-size: 14px; color: var(--ws-muted); }
+
+.admin-workspace .admin-content button[type="button"]:disabled { color: var(--ws-ink) !important; background: #e4d9c4 !important; opacity: 1; }
+.admin-workspace .admin-content [class*="helpDetails"] * { font-size: 14px !important; }
+.admin-workspace .admin-content [class*="brandPanel"] > summary span { font-size: 14px; }
+
+/* Map preview and request chart */
+.admin-workspace .map-search-button { background: var(--ws-brown) !important; color: #fff8eb !important; }
+.admin-workspace :is(.map-placeholder-info, .map-search-results) { color: var(--ws-ink) !important; }
+.admin-workspace .admin-content .chart { overflow-x: auto; }
+@media (max-width: 768px) { .admin-workspace .admin-content .chart svg { min-width: 640px; } }
+
+/* Overview */
+.admin-workspace [class*="welcome"] p { font-size: 16px !important; color: var(--ws-muted); }
+.admin-workspace [class*="featureLink"] > span { font-size: 13px; letter-spacing: .1em; }
+.admin-workspace [class*="featureLink"] p { color: #4b3b2a; }
+.admin-workspace [class*="featureLink"] strong, .admin-workspace [class*="statCard"] :is(span, small) { font-size: 14px !important; }
+.admin-workspace [class*="sectionHeading"] > span { font-size: 14px; color: var(--ws-muted); }
+.admin-workspace [class*="sectionHeading"] h2 { font-size: 20px !important; }
+.admin-workspace [class*="taskCard"] h3 { font-size: 16px !important; }
+.admin-workspace [class*="taskCard"] p, .admin-workspace [class*="note"] :is(p, strong) { font-size: 14px !important; color: var(--ws-muted); }
+.admin-workspace [class*="taskCard"] > span { font-size: 19px; font-weight: 600; }
+.admin-portal-strip span, .admin-portal-strip a { font-size: 14px; }
+.admin-workspace .admin-portal-strip a { color: #24160e; }
+
+/* Staff access */
+.admin-workspace .staff-access .portal-count { font-size: 14px !important; color: var(--ws-gold-ink); }
+.admin-workspace .staff-access :is(.staff-line, .staff-name small, .staff-head, .staff-portal, .staff-menu summary, .staff-menu-list button, .staff-invite label) { font-size: 14px !important; }
+.admin-workspace .staff-access .staff-name strong { font-size: 15px; }

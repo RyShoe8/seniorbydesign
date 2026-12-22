@@ -588,7 +588,7 @@ export default function ServicesManagement() {
         }
 
         .service-card-value {
-          color: var(--warm-grey-3);
+          color: var(--ws-muted);
           font-size: 16px;
         }
 
@@ -625,7 +625,7 @@ export default function ServicesManagement() {
         }
 
         .upload-status {
-          color: var(--sbd-gold);
+          color: var(--ws-gold-ink);
           font-size: 14px;
           margin-top: 0.5rem;
         }

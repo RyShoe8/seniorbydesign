@@ -89,7 +89,7 @@ export default function ImageUploadField({
   return (
     <div style={{ marginBottom: '1rem' }} className={className}>
       {label && (
-        <label style={{ display: 'block', marginBottom: '0.35rem', fontWeight: 600, fontSize: '0.85rem', color: 'var(--sbd-brown)' }}>
+        <label style={{ display: 'block', marginBottom: '0.35rem', fontWeight: 600, fontSize: '14px', color: 'var(--sbd-brown)' }}>
           {label}
         </label>
       )}
@@ -108,7 +108,7 @@ export default function ImageUploadField({
             />
           </div>
         ) : (
-          <div style={{ width: '80px', height: '60px', borderRadius: '6px', border: '1px dashed var(--warm-grey-3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', color: 'var(--text-muted)', flexShrink: 0 }}>
+          <div style={{ width: '80px', height: '60px', borderRadius: '6px', border: '1px dashed var(--warm-grey-3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', color: 'var(--text-muted)', flexShrink: 0 }}>
             No image
           </div>
         )}
@@ -129,12 +129,12 @@ export default function ImageUploadField({
               alignItems: 'center',
               justifyContent: 'center',
               padding: '0.5rem 1rem',
-              background: 'var(--sbd-gold)',
+              background: 'var(--ws-brown)',
               color: '#fff',
               borderRadius: '4px',
               cursor: isCompressing || isUploading ? 'not-allowed' : 'pointer',
               fontWeight: 600,
-              fontSize: '13px',
+              fontSize: '14px',
               whiteSpace: 'nowrap',
               opacity: isCompressing || isUploading ? 0.7 : 1,
               transition: 'opacity 200ms ease',
@@ -158,19 +158,19 @@ export default function ImageUploadField({
               value={altValue || ''}
               onChange={(e) => onAltChange(e.target.value)}
               placeholder="Image Alt Text (SEO)"
-              style={{ width: '100%', padding: '0.4rem 0.75rem', fontSize: '13px', border: '1px solid var(--warm-grey-1)', borderRadius: '4px', color: 'var(--text-muted)' }}
+              style={{ width: '100%', padding: '0.4rem 0.75rem', fontSize: '14px', border: '1px solid var(--warm-grey-1)', borderRadius: '4px', color: 'var(--text-muted)' }}
             />
           )}
 
           {/* Status feedback */}
           {statusMsg && (
-            <div style={{ fontSize: '12px', color: '#155724', background: '#d4edda', padding: '0.25rem 0.5rem', borderRadius: '4px' }}>
+            <div style={{ fontSize: '14px', color: '#155724', background: '#d4edda', padding: '0.25rem 0.5rem', borderRadius: '4px' }}>
               {statusMsg}
             </div>
           )}
 
           {errorMsg && (
-            <div style={{ fontSize: '12px', color: '#721c24', background: '#f8d7da', padding: '0.25rem 0.5rem', borderRadius: '4px' }}>
+            <div style={{ fontSize: '14px', color: '#721c24', background: '#f8d7da', padding: '0.25rem 0.5rem', borderRadius: '4px' }}>
               {errorMsg}
             </div>
           )}

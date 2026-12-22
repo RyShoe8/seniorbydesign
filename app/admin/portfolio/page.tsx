@@ -242,7 +242,7 @@ export default function PortfolioManagement() {
                   defaultValue={editingCategory?.order || categories.length + 1}
                   placeholder="1"
                 />
-                <p style={{ fontSize: '14px', color: 'var(--warm-grey-3)', marginTop: '0.5rem' }}>
+                <p style={{ fontSize: '14px', color: 'var(--ws-muted)', marginTop: '0.5rem' }}>
                   Setting order to 3 will place this category 3rd and automatically shift others back.
                 </p>
               </div>
@@ -673,7 +673,7 @@ export default function PortfolioManagement() {
         }
 
         .portfolio-card-value {
-          color: var(--warm-grey-3);
+          color: var(--ws-muted);
           font-size: 16px;
         }
 

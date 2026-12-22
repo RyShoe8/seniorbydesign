@@ -354,7 +354,7 @@ export default function MediaManagement() {
           display: flex;
           align-items: center;
           justify-content: center;
-          color: var(--warm-grey-3);
+          color: var(--ws-muted);
           font-style: italic;
         }
 
@@ -372,19 +372,19 @@ export default function MediaManagement() {
 
         .media-alt {
           font-size: 14px;
-          color: var(--warm-grey-3);
+          color: var(--ws-muted);
           margin-bottom: var(--spacing-sm);
           min-height: 40px;
         }
 
         .media-alt em {
-          color: var(--warm-grey-3);
+          color: var(--ws-muted);
           font-style: italic;
         }
 
         .media-path {
-          font-size: 12px;
-          color: var(--warm-grey-3);
+          font-size: 14px;
+          color: var(--ws-muted);
           font-family: monospace;
           margin-bottom: var(--spacing-md);
           word-break: break-all;
@@ -416,7 +416,7 @@ export default function MediaManagement() {
 
         .form-input-disabled {
           background: var(--warm-grey-1);
-          color: var(--warm-grey-3);
+          color: var(--ws-muted);
           cursor: not-allowed;
         }
 

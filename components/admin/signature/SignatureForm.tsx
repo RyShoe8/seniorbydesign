@@ -18,7 +18,7 @@ const fieldStyle: CSSProperties = {
 
 const labelStyle: CSSProperties = {
   display: 'block',
-  fontSize: '13px',
+  fontSize: '14px',
   fontWeight: 600,
   marginBottom: '0.25rem',
   color: '#333',
