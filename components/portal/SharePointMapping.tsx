@@ -2,7 +2,7 @@ export default function SharePointMapping() {
   return <section aria-label="SharePoint files">
     <p>Each project has its own SharePoint folder. Files saved in that folder, or in its subfolders, appear on that project in the portal.</p>
     <h3>Choose the project’s folder</h3>
-    <p>The portal looks for a folder that matches the project and client names. If it can’t find one clear match, or you don’t want to wait up to six hours for it to find a new folder, set it yourself:</p>
+    <p>The portal looks for a folder that matches the project and client names. If it can’t find one clear match, set it yourself:</p>
     <ol>
       <li>In SharePoint, open <strong>SBD Files, Shared Documents, Comm - Remodels</strong> and copy the link to the project’s folder.</li>
       <li>In the portal, open the project and choose <strong>Edit project details</strong>.</li>
@@ -25,6 +25,6 @@ export default function SharePointMapping() {
     <p>You can also save a separate file with a higher revision number, such as <code>Southland MC Presentation REV 2.pdf</code>. Keep the rest of the name the same.</p>
     <p>For a revised quote, choose <strong>Send to client</strong> again with the same quote number. To replace a contract or other file that started hidden, use <strong>Add file</strong> and choose <strong>New version of</strong> under <strong>This file is</strong>.</p>
     <h3>When files appear</h3>
-    <p>The portal checks automatically, and again after the sheet changes. A large folder can take several checks. To check one project now, choose <strong>Check for updates</strong> in its Presentation or Documents section.</p>
+    <p>The portal checks for new and changed files every minute. A large folder can take several checks. To check one project now, choose <strong>Check for updates</strong> in its Presentation or Documents section.</p>
   </section>;
 }

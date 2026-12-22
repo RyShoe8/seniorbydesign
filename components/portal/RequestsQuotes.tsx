@@ -9,12 +9,11 @@ import type { Actor, Organization } from "@/lib/portal/types";
 
 import type { DisplayProject } from "./PortalWorkspace";
 
-import { activityLabel, resolutionLabel } from "./activity";
 import { ProjectEditor } from "./ProjectEditor";
 import { displayDate, StatusBadge } from "./PortalWorkspace";
 
 import { orderStatusText, currentScopes, quoteReady, projectPhase, projectAction, projectInstall, pipelineGroups, pipelineGroupIndex, requestTypes } from "@/lib/portal/requests";
-import { quotesStatus, quoteStatus } from "@/lib/portal/quotes";
+import { quoteHistory, quotesStatus, quoteStatus, type HistoryEvent } from "@/lib/portal/quotes";
 import { ask } from "./Ask";
 import QuoteFiles from "./QuoteFiles";
 import { PipelineFilter, ProjectSteps, QuoteRows, QuickInstall, QuickOrder, QuickPhase, QuickStage, WaitingBadge } from "./ProjectWork";
@@ -96,11 +95,32 @@ export function RequestPipeline({ projects, organizations, staff, mode = "reques
   </>;
 }
 
-const quoteEvents = ["submit-request", "update-request", "send-quote", "add-quote", "add-quote-document", "bind-quote", "approve", "request-changes", "reopen", "remove-quote-file", "restore-quote-file", "resolve-report"];
+/** A date with no time is shown as written; anything else in the reader's own time. */
+const stepDate = (at: string) => at.length === 10 ? displayDate(at) : new Date(at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+/** Every handoff between SBD and the client, with its date and who has it now. */
+function QuoteHistory({ project, events, staff }: { project: DisplayProject; events: HistoryEvent[]; staff: boolean }) {
+  const steps = quoteHistory(project, events, staff);
+  const next = projectAction(project, staff);
+  const names = { sbd: "SBD", client: staff ? "the client" : "you" };
+  const last = steps.filter(step => step.with).at(-1);
+  const sheetStatus = project.request?.sheetStatus;
+  const undated = staff && !project.scopes.length && sheetStatus && /quoted|approv/i.test(sheetStatus) && !steps.some(step => step.sheet);
+  return <section className="portal-quote-history" aria-labelledby="quote-history-title">
+    <h3 id="quote-history-title">Quote and Approval history</h3>
+    {next.owner !== "none" && <p><strong>Now with {names[next.owner]}{last?.at && last.with === next.owner ? ` since ${stepDate(last.at)}` : ""}.</strong> {next.label}.</p>}
+    {steps.length > 0 && <ol>{steps.map(step => <li key={step.id}>
+      <span className="portal-history-date" tabIndex={step.id === "received" && staff ? 0 : undefined} data-source={step.id === "received" ? smartsheetHint("request.receivedAt") : undefined}>{step.at ? stepDate(step.at) : "Date not recorded"}</span>
+      <div><strong>{step.title}</strong>{step.note && <p>&ldquo;{step.note}&rdquo;</p>}{staff && step.by && <small>{step.by}</small>}</div>
+      {step.with && <span className="portal-history-with">{step.with === "sbd" ? "Handed to SBD" : staff ? "Handed to the client" : "Handed to you"}</span>}
+    </li>)}</ol>}
+    {!steps.length && <p>Nothing has been recorded yet.</p>}
+    {undated && <p className="portal-muted">Smartsheet says &ldquo;{sheetStatus}&rdquo;, but no quote has been sent from the portal. If it was sent another way, the portal has no date for it.</p>}
+  </section>;
+}
 
 export function ProjectRequestsQuotes({ project, staff, actor, busy, workflow, events, onChanged = () => {} }: {
   project: DisplayProject; staff: boolean; actor: Actor | null; busy: boolean; workflow: Workflow;
-  events: { _id: string; action: string; email: string; at: string; note: string; quote?: string; resolution?: string }[];
+  events: HistoryEvent[];
   onChanged?: () => Promise<void> | void;
 }) {
   const isAdminOf = (ids: string[]) => actor?.memberships.some(m => m.active && m.role === "admin" && ids.includes(m.organizationId));
@@ -108,7 +128,8 @@ export function ProjectRequestsQuotes({ project, staff, actor, busy, workflow, e
   const canApprove = !staff && isAdminOf([project.companyId, ...(project.operatorApproval ? [project.operatorId] : [])]);
   const request = project.request;
   const reference = project.scopes.length ? "" : request?.quoteReference;
-  const history = events.filter(e => quoteEvents.includes(e.action));
+  // Many sheet rows have no description, and the project's own name is not one.
+  const summary = [request?.summary, project.summary].find(value => value && value.trim().toLowerCase() !== project.name.trim().toLowerCase());
 
   const approve = async (scope: DisplayProject["scopes"][number], document?: string) => {
     const agreed = await ask({
@@ -155,19 +176,15 @@ export function ProjectRequestsQuotes({ project, staff, actor, busy, workflow, e
 
     {staff && <QuoteFiles project={project} onChanged={onChanged} />}
 
-    <details className="portal-quote-background"><summary>Background: the request{project.sheetQuoteRows?.length ? ", quote details" : ""} and history</summary>
-      <h3 className="portal-quotes-title">The request</h3>
+    <QuoteHistory project={project} events={events} staff={staff} />
+    <details className="portal-quote-background"><summary>What was requested{project.sheetQuoteRows?.length ? " and quote details" : ""}</summary>
       <dl className="portal-request-summary">
-        <div tabIndex={0} data-source={smartsheetHint("request.summary")}><dt>Summary</dt><dd>{request?.summary || project.summary || "No request recorded yet."}</dd></div>
-        {request?.receivedAt && <div tabIndex={0} data-source={smartsheetHint("request.receivedAt")}><dt>Date received</dt><dd>{displayDate(request.receivedAt)}</dd></div>}
-        {reference && <div tabIndex={0} data-source={smartsheetHint("request.quoteReference")}><dt>Quote reference</dt><dd>{reference}</dd></div>}
+        <div tabIndex={0} data-source={smartsheetHint("request.summary")}><dt>What was requested</dt><dd>{summary || "No description has been entered."}</dd></div>
+        {reference && <div tabIndex={0} data-source={smartsheetHint("request.quoteReference")}><dt>Quote number</dt><dd>{reference}</dd></div>}
         {staff ? request?.quotedAmount !== undefined && <div tabIndex={0} data-source={smartsheetHint("request.quotedAmount")}><dt>Approved budget <small>Staff only</small></dt><dd>{amount(request.quotedAmount)}</dd></div>
           : (project.scopes.length > 0 || reference) && <div><dt>Quoted amount</dt><dd>Available upon request</dd></div>}
       </dl>
       <QuoteRows project={project} staff={staff} />
-      <h3 className="portal-quotes-title">History</h3>
-      {history.map(e => <div className="portal-row" key={e._id}><div><strong>{activityLabel(e.action)}{e.quote ? ` · Quote ${e.quote}` : ""}</strong>{e.note && <p>{e.note}</p>}<small>{e.email} · {new Date(e.at).toLocaleString()}{e.resolution ? ` · ${resolutionLabel(e.resolution)}` : ""}</small></div></div>)}
-      {!history.length && <p>No request or quote decisions recorded yet.</p>}
     </details>
   </section>;
 }

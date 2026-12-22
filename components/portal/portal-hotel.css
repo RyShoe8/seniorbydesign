@@ -291,3 +291,14 @@
   .portal-smartsheet:not(.portal-panel) td[data-label]::before { content: attr(data-label) ": "; color: var(--h-muted); }
   .portal-smartsheet:not(.portal-panel) td:empty { display: none; }
 }
+/* Quote and Approval history */
+.portal-workspace .portal-quote-history { margin: 34px 0; border-top: 1px solid var(--h-line, #e5ded2); padding-top: 26px; }
+.portal-workspace .portal-project-detail .portal-quote-history h3 { font-size: 26px; margin: 0 0 8px; }
+.portal-workspace .portal-quote-history ol { list-style: none; margin: 18px 0 0; padding: 0; }
+.portal-workspace .portal-quote-history li { display: grid; grid-template-columns: 190px 1fr auto; gap: 6px 22px; padding: 14px 0; border-top: 1px solid var(--h-line, #e5ded2); font-size: 16px; line-height: 1.5; }
+.portal-workspace .portal-quote-history li strong { font-weight: 600; overflow-wrap: anywhere; }
+.portal-workspace .portal-quote-history li p { margin: 4px 0 0; font-size: 16px !important; overflow-wrap: anywhere; }
+.portal-workspace .portal-quote-history li small { display: block; margin-top: 2px; }
+.portal-workspace .portal-history-date { color: var(--h-muted); }
+.portal-workspace .portal-history-with { font-weight: 600; white-space: nowrap; }
+@media (max-width: 760px) { .portal-workspace .portal-quote-history li { grid-template-columns: 1fr; } }

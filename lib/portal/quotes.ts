@@ -48,3 +48,46 @@ export function quotesStatus(project: Parameters<typeof quoteReady>[0] & Pick<Pr
   if (!all.length) return "";
   return ["Changes requested", "Waiting on client", "Waiting for your approval", "Not sent", "In preparation"].find((status) => all.includes(status)) || "Approved";
 }
+
+export interface HistoryEvent { _id: string; action: string; at: string; email?: string; note?: string; quote?: string; sheetStatus?: string }
+export interface HistoryStep {
+  id: string; title: string; note?: string; by?: string; sheet?: boolean;
+  /** Missing when the portal has no record of when this happened. Never a guess. */
+  at?: string;
+  /** Who had to act next. Missing for entries that didn't hand anything over. */
+  with?: "sbd" | "client";
+}
+const SENT = ["send-quote", "add-quote", "bind-quote"];
+/** The request and each quote's handoffs between SBD and the client, oldest first. */
+export function quoteHistory(project: Parameters<typeof quoteReady>[0] & Pick<Project, "scopes" | "request">, events: HistoryEvent[], staff: boolean): HistoryStep[] {
+  const steps: (HistoryStep & { order: string })[] = [];
+  const add = (step: HistoryStep, order = step.at || "") => steps.push({ ...step, order });
+  const client = staff ? "The client" : "You", toClient = staff ? "the client" : "you";
+  const oldest = [...events].sort((a, b) => a.at.localeCompare(b.at));
+  const submitted = oldest.find((event) => event.action === "submit-request");
+  const received = project.request?.receivedAt || submitted?.at;
+  if (project.request) add({ id: "received", title: "SBD received the request", at: received, with: "sbd" });
+  const sent = new Set<string>();
+  for (const event of oldest) {
+    const quote = event.quote || "", base = { id: event._id, at: event.at, by: event.email };
+    if (SENT.includes(event.action)) {
+      add({ ...base, title: `SBD sent ${sent.has(quote) || event.action === "bind-quote" ? "a revised " : ""}quote ${quote} to ${toClient}`, with: "client" });
+      sent.add(quote);
+    } else if (event.action === "reopen") add({ ...base, title: `SBD asked ${toClient} to review quote ${quote} again`, note: event.note, with: "client" });
+    else if (event.action === "request-changes") add({ ...base, title: `${client} asked for changes to quote ${quote}`, note: event.note, with: "sbd" });
+    else if (event.action === "approve") add({ ...base, title: `${client} approved quote ${quote}`, with: "sbd" });
+    else if (event.sheetStatus) add({ id: event._id, at: event.at, title: `Smartsheet status changed to \u201c${event.sheetStatus}\u201d`, sheet: true });
+  }
+  // Quotes sent or approved before the portal kept a history.
+  for (const scope of project.scopes) {
+    const own = oldest.filter((event) => event.quote === scope.quote);
+    const decided = scope.approval === "Approved" || scope.changesRequested;
+    if (!sent.has(scope.quote) && (decided || quoteReady(project, scope)))
+      add({ id: `sent-${scope.quote}`, title: `SBD sent quote ${scope.quote} to ${toClient}`, with: "client" }, own[0]?.at || "9");
+    if (scope.approval === "Approved" && !own.some((event) => event.action === "approve"))
+      add({ id: `approved-${scope.quote}`, title: `${client} approved quote ${scope.quote}`, with: "sbd" }, "9");
+  }
+  // An undated entry goes just before the dated one it led to.
+  return steps.sort((a, b) => a.order.localeCompare(b.order) || Number(Boolean(a.at)) - Number(Boolean(b.at)))
+    .map(({ order, ...step }) => step);
+}
