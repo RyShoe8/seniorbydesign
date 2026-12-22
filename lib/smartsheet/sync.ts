@@ -4,14 +4,15 @@ import { PortalError } from "../portal/policy";
 import { accountOrigin } from "../portal/origins";
 import type { Organization, Project, SheetQuoteRow } from "../portal/types";
 import { announceProject, baselineProjects } from "../portal/client-updates";
+import { portalCoverage, type CoverageProject } from "../portal/coverage";
 import {
   createSheetWebhook, enableWebhook, findSheetIdByPermalink, getSheet,
   smartsheetConfigured, updateRowCells,
 } from "./client";
 import { sheetWritesEnabled } from "./writes";
 import {
-  cellValue, columnReport, FIELD_MAP, findColumn, isSyncTicked, ownerName, quoteRow, reconcile, rowDetails, rowPlace, stageFromStatus, statusKnown, SYNC_COLUMN,
-  type CellWrite, type MapContext,
+  cellValue, columnReport, FIELD_MAP, findColumn, isSyncTicked, ownerName, quoteRow, quoteRowIssues, reconcile, rowDetails, rowPlace, stageFromStatus, statusKnown, SYNC_COLUMN,
+  type CellWrite, type Difference, type MapContext,
 } from "./mapping";
 
 const SHEET_TOKEN = process.env.SMARTSHEET_SHEET_TOKEN || "wGcgj4qCC28cqc5RMJRvGw2gm6Rjq3X8w76vWQP1";
@@ -25,7 +26,21 @@ interface SyncState {
   lastError?: string;
   issues?: { rowId: number; project: string; messages: string[] }[];
 }
-export interface PlannedChange { project: string; rowId: number | null; action: "create" | "update" | "link" | "unlink" | "quote"; portal: string[]; sheetCells: number; issues: string[] }
+export interface PlannedChange {
+  project: string; rowId: number | null; rowNumber?: number;
+  action: "create" | "update" | "link" | "unlink" | "quote";
+  portal: string[]; sheetCells: number; issues: string[];
+  /** Portal and sheet disagree here, and the sync leaves both alone. */
+  differences: Difference[];
+  /** Linked or attached before this run, with nothing to copy either way. */
+  current: boolean;
+  /** The saved row number or link is out of date; a sync refreshes it. */
+  moved: boolean;
+  /** Linked, but Portal Visible is unticked, so clients cannot see the project. */
+  hidden: boolean;
+}
+/** A ticked row that could not join the portal, and the columns it needs. */
+export interface SkippedRow { rowId: number; rowNumber?: number; project: string; missing: string[] }
 
 async function stateCollection() {
   const { db } = await collections();
@@ -115,6 +130,7 @@ export async function syncSheet({ dryRun = false }: { dryRun?: boolean } = {}) {
   const quoteColumn = findColumn(sheet.columns, ["Quote No"]);
   const statusColumn = findColumn(sheet.columns, ["Status"]);
   const plan: PlannedChange[] = [];
+  const skipped: SkippedRow[] = [];
   const updates: { id: number; cells: CellWrite[] }[] = [];
   const confirmations: (() => Promise<unknown>)[] = [];
   const quoteRows = new Map<string, SheetQuoteRow[]>();
@@ -123,7 +139,15 @@ export async function syncSheet({ dryRun = false }: { dryRun?: boolean } = {}) {
     const ticked = isSyncTicked(cellValue(row, syncColumn));
     const linked = byRow.get(row.id) ?? null;
     // Rows wait until someone ticks Portal Visible. Section headings and totals have no owner, so they never join.
-    if (!linked && (!ticked || !cellValue(row, ownerColumn) || !cellValue(row, nameColumn))) continue;
+    if (!linked && !ticked) continue;
+    if (!linked && (!cellValue(row, ownerColumn) || !cellValue(row, nameColumn))) {
+      skipped.push({
+        rowId: row.id, rowNumber: row.rowNumber, project: String(cellValue(row, nameColumn) ?? ""),
+        missing: [...(cellValue(row, ownerColumn) ? [] : ["Owner Group"]), ...(cellValue(row, nameColumn) ? [] : ["Community Name"])],
+      });
+      continue;
+    }
+    const status = String(cellValue(row, statusColumn) ?? "");
     let existing = linked;
     if (!existing) {
       // Several jobs can share a community, so link only an unambiguous match.
@@ -136,22 +160,36 @@ export async function syncSheet({ dryRun = false }: { dryRun?: boolean } = {}) {
       const holder = !existing && quote ? projects.find((p) => p.scopes.some((scope) => key(scope.quote) === quote)) : null;
       if (holder) {
         const rows = quoteRows.get(holder._id) || [];
-        rows.push(quoteRow(row, sheet.columns, quote));
+        const next = quoteRow(row, sheet.columns, quote);
+        rows.push(next);
         quoteRows.set(holder._id, rows);
-        plan.push({ project: String(cellValue(row, nameColumn)), rowId: row.id, action: "quote", portal: [`Quote ${quote} on ${holder.name}`], sheetCells: 0, issues: [] });
+        const issues = quoteRowIssues(row, sheet.columns);
+        if (!statusKnown(status)) issues.push(`Status "${status}" is shown as written, but the portal does not know what it means yet`);
+        const saved = holder.sheetQuoteRows?.find((candidate) => candidate.rowId === row.id);
+        plan.push({
+          project: String(cellValue(row, nameColumn)), rowId: row.id, rowNumber: row.rowNumber, action: "quote", portal: [`Quote ${quote} on ${holder.name}`], sheetCells: 0, issues, differences: [],
+          current: Boolean(saved) && JSON.stringify({ ...saved, rowNumber: 0, rowUrl: "" }) === JSON.stringify({ ...saved, ...next, rowNumber: 0, rowUrl: "" }),
+          hidden: false,
+          moved: Boolean(saved) && (saved!.rowNumber !== next.rowNumber || saved!.rowUrl !== next.rowUrl),
+        });
         continue;
       }
     }
     const firstTime = !linked;
     const merged = reconcile({ project: existing ?? blankProject(), snapshot: existing?.smartsheet?.snapshot, row, columns: sheet.columns, ctx, ingest: firstTime });
-    const status = String(cellValue(row, statusColumn) ?? "");
-    if (!statusKnown(status)) merged.issues.push(`Status "${status}" is displayed in the portal. Its progress-bar stage needs mapping`);
+    if (!statusKnown(status)) merged.issues.push(`Status "${status}" is shown as written, but the portal does not know what it means yet, so progress and payment stay as they were`);
     const label = merged.project.name || `Row ${row.id}`;
-    plan.push({ project: label, rowId: row.id, action: !existing ? "create" : firstTime ? "link" : "update", portal: merged.changed, sheetCells: merged.cells.length, issues: merged.issues });
+    const place = rowPlace(row);
+    plan.push({
+      project: label, rowId: row.id, rowNumber: row.rowNumber, action: !existing ? "create" : firstTime ? "link" : "update", portal: merged.changed, sheetCells: merged.cells.length, issues: merged.issues, differences: merged.differences,
+      current: !firstTime && !merged.changed.length && !merged.cells.length,
+      hidden: !ticked,
+      moved: Boolean(linked) && (linked!.smartsheet!.rowNumber !== place.rowNumber || linked!.smartsheet!.rowUrl !== place.rowUrl),
+    });
     if (dryRun) continue;
     if (!existing && (!merged.project.name || !merged.project.companyId || !merged.project.operatorId)) continue;
     const details = rowDetails(row, sheet.columns);
-    const link = { rowId: row.id, ...rowPlace(row), snapshot: merged.snapshot, details, syncedAt: new Date() };
+    const link = { rowId: row.id, ...place, snapshot: merged.snapshot, details, syncedAt: new Date() };
     merged.project.smartsheet = link;
     try {
       if (merged.changed.length || firstTime) {
@@ -172,10 +210,10 @@ export async function syncSheet({ dryRun = false }: { dryRun?: boolean } = {}) {
   const present = new Set(sheet.rows.map((row) => row.id));
   for (const project of projects) {
     if (!project.smartsheet || present.has(project.smartsheet.rowId)) continue;
-    plan.push({ project: project.name, rowId: project.smartsheet.rowId, action: "unlink", portal: [], sheetCells: 0, issues: [] });
+    plan.push({ project: project.name, rowId: project.smartsheet.rowId, action: "unlink", portal: [], sheetCells: 0, issues: [], differences: [], current: false, moved: false, hidden: false });
     if (!dryRun) await c.projects.updateOne({ _id: project._id }, { $unset: { smartsheet: "" } });
   }
-  const result = { plan, writesEnabled };
+  const result = { plan, skipped, missingColumns: columnReport(sheet.columns).fields.filter((field) => !field.column).map((field) => field.label), applied: !dryRun, writesEnabled };
   if (dryRun) return result;
   await baselineProjects(projects);
   // Rebuilt each time, so an unticked or removed row drops off. Not a project edit, so the version stays put.
@@ -226,16 +264,23 @@ export async function pushProjectSafely(projectId: string) {
 
 export async function sheetStatus() {
   const state = await readState();
-  const base = { configured: smartsheetConfigured(), writesEnabled: await sheetWritesEnabled(), webhookActive: Boolean(state.webhookId), lastSyncAt: state.lastSyncAt ?? null, lastError: state.lastError || "", issues: state.issues || [] };
+  const c = await collections();
+  // Only what the figures need: documents and sheet details can be large.
+  const projects = await c.projects.find({}).project<CoverageProject>({
+    name: 1, archived: 1, "smartsheet.rowId": 1, "smartsheet.snapshot.archived": 1, "sheetQuoteRows.rowId": 1, filesFolder: 1, filesSync: 1, "documents.sourceItemId": 1,
+  }).toArray();
+  const base = { coverage: portalCoverage(projects), configured: smartsheetConfigured(), writesEnabled: await sheetWritesEnabled(), webhookActive: Boolean(state.webhookId), lastSyncAt: state.lastSyncAt ?? null, lastError: state.lastError || "", issues: state.issues || [] };
   if (!base.configured) return { ...base, sheet: null, report: null };
   const sheet = await getSheet(await resolveSheetId());
-  const c = await collections();
   const syncColumn = findColumn(sheet.columns, SYNC_COLUMN);
+  const ticked = new Set(sheet.rows.filter((row) => isSyncTicked(cellValue(row, syncColumn))).map((row) => row.id));
+  const linked = new Set(projects.flatMap((project) => [...(project.smartsheet ? [project.smartsheet.rowId] : []), ...(project.sheetQuoteRows || []).map((row) => row.rowId)]));
   return {
     ...base,
-    sheet: { name: sheet.name, rows: sheet.rows.filter((row) => isSyncTicked(cellValue(row, syncColumn))).length },
-    linked: (await c.projects.find({ $or: [{ smartsheet: { $exists: true } }, { sheetQuoteRows: { $exists: true } }] }).project({ smartsheet: 1, sheetQuoteRows: 1 }).toArray())
-      .reduce((total, project) => total + (project.smartsheet ? 1 : 0) + (project.sheetQuoteRows?.length || 0), 0),
+    sheet: { name: sheet.name, rows: ticked.size },
+    linked: [...ticked].filter((id) => linked.has(id)).length,
+    // Still linked and kept up to date, but hidden from clients because the tick was removed.
+    unticked: sheet.rows.filter((row) => linked.has(row.id) && !ticked.has(row.id)).length,
     report: columnReport(sheet.columns),
     statusChoices: [...new Set([
       ...(findColumn(sheet.columns, ["Status"])?.options || []),

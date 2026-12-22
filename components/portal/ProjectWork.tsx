@@ -197,7 +197,10 @@ export function QuickFind({ projects, name }: { projects: DisplayProject[]; name
     : [];
   const go = (project: DisplayProject) => {
     setQuery(""); setOpen(false); input.current?.blur();
-    router.push(`/portal/projects/${encodeURIComponent(project._id)}?from=projects`);
+    // Opened from the Organizations page, a project leads back to it.
+    const account = new URLSearchParams(window.location.search).get("account");
+    const from = window.location.pathname === "/portal/organizations" ? `organizations${account ? `&account=${encodeURIComponent(account)}` : ""}` : "projects";
+    router.push(`/portal/projects/${encodeURIComponent(project._id)}?from=${from}`);
   };
   return (
     <div className="portal-find" role="search">

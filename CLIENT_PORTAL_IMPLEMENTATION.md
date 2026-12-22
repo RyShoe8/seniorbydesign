@@ -19,7 +19,7 @@ Settings:
 How it behaves:
 
 - A row joins the portal when `Portal Visible` is ticked on the "Active Projects" sheet: its fields are ingested and the project is created or linked. Section headings and totals rows have no Owner Group, so they never join. Several jobs can share a community, so an existing project is linked only on a single exact name-and-owner match.
-- The cell stays ticked. Unticking it later hides the project from clients without deleting it, and ticking it again brings it back.
+- The cell stays ticked. Unticking it later hides the project from everyone in the portal, staff included, without deleting it: `showsInPortal` in `lib/portal/policy.ts`. Projects with no row of their own and no ticked quote row are hidden the same way while Smartsheet is connected. Only the Smartsheet page still names them. Ticking it again brings it back.
 - After that, changes reach the other side field by field. Live updates need "Turn on live updates" on the Smartsheet page.
 - An Owner Group new to the portal gets a company and an operator of the same name, with the code prefix removed.
 - A ticked row whose `Quote No` is already on a portal project attaches to that project under "Quote details" instead of becoming a new project. These rows are read-only: they change nothing on the project and nothing on the sheet. Clients see only the row's name, phase and install date. The rows are rebuilt on every sync, so unticking or removing one drops it.
@@ -51,6 +51,10 @@ Every other column appears read-only for staff under "All Smartsheet details" on
 `Status` is from-sheet because it drives automations on the sheet, which a portal edit must not set off.
 
 The stage shown on a linked project is the sheet's `Status` exactly as written there, for staff and clients alike, and cannot be edited in the portal. The Status table in `lib/smartsheet/mapping.ts` is only used behind the scenes, to place the project on the six-step progress bar and to word the "next step" prompts.
+
+The results table is headed "Preview" or "Update finished", so the two cannot be confused. Rows with nothing to copy are folded away as "up to date". It also lists what a sync leaves alone: ticked rows with no Owner Group or Community Name, portal fields whose column is not on the sheet, sheet-controlled fields changed in the portal, blank cells where the portal keeps its own value, and linked rows that are no longer ticked.
+
+"Data coverage" at the top of the page counts projects that are not archived. Linked to Smartsheet means a row of its own or at least one attached quote row. SharePoint files syncing means a folder is known and the last automatic check, within a day, had no problem; an empty folder counts. The rules are in `lib/portal/coverage.ts`.
 
 A `Status` value the portal has not been told about leaves the project's stage as it is and is listed under rows needing attention on the Smartsheet page, so it can be added to the Status table in `lib/smartsheet/mapping.ts`.
 

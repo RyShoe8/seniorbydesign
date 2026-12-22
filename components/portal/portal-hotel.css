@@ -253,3 +253,41 @@
 @media (max-width: 760px) { .portal-workspace .portal-quote-files label.portal-quote-upload.portal-quote-upload { width: 100%; box-sizing: border-box; } }
 .portal-workspace .portal-quote-background { border-top: 1px solid var(--h-line, #e5ded2); padding-top: 22px; }
 .portal-workspace .portal-quote-background > summary { cursor: pointer; font-weight: 600; }
+
+/* Smartsheet page: separate panels, figures with a note under them, and help folded away */
+.portal-smartsheet:not(.portal-panel) { display: grid; gap: 28px; }
+.portal-smartsheet:not(.portal-panel) > * { margin: 0; min-width: 0; }
+.portal-smartsheet:not(.portal-panel) h2 { margin-top: 0; font-size: 30px; }
+.portal-workspace .portal-smartsheet:not(.portal-panel) h3 { font: 600 20px/1.3 var(--font-body), sans-serif; color: var(--h-ink); margin: 30px 0 8px; }
+.portal-workspace .portal-smartsheet:not(.portal-panel) .portal-project-stats { margin: 22px 0; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.portal-smartsheet .portal-project-stats dd small { display: block; font-family: var(--font-body), sans-serif; margin-top: 6px; font-weight: 400; line-height: 1.45; }
+.portal-workspace .portal-coverage .portal-project-stats dd { font: 500 40px/1.1 var(--font-heading), Georgia, serif; }
+.portal-smartsheet:not(.portal-panel) .portal-actions { margin: 20px 0 14px; }
+.portal-smartsheet:not(.portal-panel) :is(p, li) { line-height: 1.65; }
+.portal-smartsheet:not(.portal-panel) .portal-panel :is(p, ol, ul) { max-width: 78ch; }
+.portal-smartsheet:not(.portal-panel) table { width: 100%; border-collapse: collapse; }
+.portal-workspace .portal-smartsheet:not(.portal-panel) th { padding: 10px 16px 10px 0; text-align: left; background: none; color: var(--h-gold-ink); font-size: 14px; border-bottom: 1px solid var(--h-gold); }
+.portal-workspace .portal-smartsheet:not(.portal-panel) td { padding: 14px 16px 14px 0; font-size: 15px; line-height: 1.5; vertical-align: top; white-space: normal; border-bottom: 1px solid var(--h-line); }
+.portal-smartsheet:not(.portal-panel) td small { display: block; }
+.portal-smartsheet:not(.portal-panel) .portal-panel ul, .portal-smartsheet:not(.portal-panel) .portal-panel ol { padding-left: 22px; margin: 10px 0 18px; }
+.portal-smartsheet:not(.portal-panel) td:first-child { min-width: 130px; }
+.portal-app .portal-smartsheet details.portal-sync-help { margin: 0; padding: 0; border-top: 1px solid var(--h-line); }
+.portal-app .portal-smartsheet .portal-sync-help > summary { margin: 0; padding: 14px 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; cursor: pointer; list-style: none; font-size: 16px; font-weight: 600; color: var(--h-ink); }
+.portal-sync-help > summary::-webkit-details-marker { display: none; }
+.portal-sync-help > summary::after { content: "+"; font: 400 26px/1 var(--font-heading), Georgia, serif; color: var(--h-gold-ink); }
+.portal-sync-help[open] > summary::after { content: "\2013"; }
+.portal-app .portal-smartsheet details.portal-sync-help[open] { padding-bottom: 22px; }
+.portal-smartsheet .portal-project-stats .portal-source-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 0; margin: 0; padding: 0; font-size: 20px !important; font-weight: 600; color: var(--h-ink) !important; }
+.portal-smartsheet:not(.portal-panel) > .portal-panel > .portal-source-toggle { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--h-line); padding-top: 20px; margin: 0; }
+@media (max-width: 760px) {
+  .portal-workspace .portal-smartsheet:not(.portal-panel) .portal-project-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 20px; }
+  .portal-smartsheet:not(.portal-panel) .portal-actions { display: grid; }
+  /* Tables become one block per row, each value under its column's name. */
+  .portal-smartsheet:not(.portal-panel) :is(table, tbody, tr, td) { display: block; }
+  .portal-smartsheet:not(.portal-panel) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .portal-smartsheet:not(.portal-panel) tr { border-bottom: 1px solid var(--h-line); padding: 14px 0; }
+  .portal-workspace .portal-smartsheet:not(.portal-panel) td { border: 0; padding: 3px 0; }
+  .portal-workspace .portal-smartsheet:not(.portal-panel) td:first-child { font-weight: 600; }
+  .portal-smartsheet:not(.portal-panel) td[data-label]::before { content: attr(data-label) ": "; color: var(--h-muted); }
+  .portal-smartsheet:not(.portal-panel) td:empty { display: none; }
+}

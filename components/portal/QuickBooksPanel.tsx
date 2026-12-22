@@ -16,6 +16,8 @@ const problems: Record<string, string> = {
   failed: "QuickBooks could not be connected. Please try again.",
 };
 
+/** Shown in place of the name of a project that is not ticked on the sheet. */
+const UNTICKED = "Not shown in the portal";
 type Act = (data: Record<string, unknown>, done: string) => void;
 function Matcher({ invoice, projects, busy, act }: { invoice: ShownInvoice; projects: Status["projects"]; busy: boolean; act: Act }) {
   const [projectId, setProjectId] = useState(invoice.projectId || (invoice.candidates.length === 1 ? invoice.candidates[0] : ""));
@@ -46,7 +48,7 @@ function InvoiceTable({ invoices, projects, busy, act, showMatch = false }: { in
       <td>{invoiceStateLabel[invoice.state]}{invoice.due && invoice.balance > 0 && <small>Due {day(invoice.due)}</small>}</td>
       <td>{money(invoice.total)}{invoice.balance > 0 && invoice.balance < invoice.total && <small>{money(invoice.balance)} owed</small>}</td>
       <td>{showMatch
-        ? <>{projects.find(project => project._id === invoice.projectId)?.name}{invoice.matchedBy && <small>{how[invoice.matchedBy]}</small>}<details><summary>Change</summary><Matcher key={invoice.projectId} invoice={invoice} projects={projects} busy={busy} act={act} /></details></>
+        ? <>{projects.find(project => project._id === invoice.projectId)?.name || UNTICKED}{invoice.matchedBy && <small>{how[invoice.matchedBy]}</small>}<details><summary>Change</summary><Matcher key={invoice.projectId} invoice={invoice} projects={projects} busy={busy} act={act} /></details></>
         : <Matcher invoice={invoice} projects={projects} busy={busy} act={act} />}</td>
     </tr>)}</tbody>
   </table></div>;
@@ -80,7 +82,7 @@ export function QuickBooksView({ status, admin, busy, act, connect }: { status: 
       <p>QuickBooks only knows an invoice went out when it was emailed from QuickBooks. If you sent one another way, mark it here.</p>
       <div className="portal-tracker-scroll"><table>
         <thead><tr><th scope="col">Invoice</th><th scope="col">Project</th><th scope="col">Amount</th><th scope="col">Sent another way?</th></tr></thead>
-        <tbody>{status.unsent.map(invoice => <tr key={invoice.id}><td><strong>{invoice.number}</strong><small>{day(invoice.date)}</small></td><td>{names.get(invoice.projectId || "")}</td><td>{money(invoice.total)}</td>
+        <tbody>{status.unsent.map(invoice => <tr key={invoice.id}><td><strong>{invoice.number}</strong><small>{day(invoice.date)}</small></td><td>{names.get(invoice.projectId || "") || UNTICKED}</td><td>{money(invoice.total)}</td>
           <td><button disabled={busy} onClick={() => act({ action: "mark-sent", invoiceId: invoice.id }, `Invoice ${invoice.number} is marked as sent.`)}>Mark as sent</button></td></tr>)}</tbody>
       </table></div>
     </>}

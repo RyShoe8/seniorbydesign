@@ -1,36 +1,30 @@
 export default function SharePointMapping() {
-  return <section aria-label="SharePoint mapping">
-    <p><strong>The linked SharePoint folder determines which project gets the files.</strong> A file’s name helps decide whether it appears under Presentations, Quotes, Contracts or Documents within that project.</p>
-    <h3>1. Link the right folder to the project</h3>
+  return <section aria-label="SharePoint files">
+    <p>Each project has its own SharePoint folder. Files saved in that folder, or in its subfolders, appear on that project in the portal.</p>
+    <h3>Choose the project’s folder</h3>
+    <p>The portal looks for a folder that matches the project and client names. If it can’t find one clear match, or you don’t want to wait up to six hours for it to find a new folder, set it yourself:</p>
     <ol>
-      <li>In SharePoint, find this project’s folder inside <strong>SBD Files → Shared Documents → Comm - Remodels</strong>. Copy the folder’s link.</li>
-      <li>In the portal, open the project, choose <strong>Edit project details</strong>, paste the link into <strong>SharePoint folder</strong>, and save.</li>
-      <li>Keep that project’s files inside the linked folder or its subfolders. Link the individual project folder, not a parent folder containing several projects.</li>
+      <li>In SharePoint, open <strong>SBD Files, Shared Documents, Comm - Remodels</strong> and copy the link to the project’s folder.</li>
+      <li>In the portal, open the project and choose <strong>Edit project details</strong>.</li>
+      <li>Paste the link into <strong>SharePoint folder</strong> and save.</li>
     </ol>
-    <p>For example: if Southland is linked to its own SharePoint folder, files found there belong to Southland in the portal. Putting “Southland” in a filename somewhere else does not send it to Southland.</p>
-    <p>If you leave the folder blank, the portal tries to find one using the project and client names. If it cannot find one clear match, you must link the folder yourself. You can also supply the folder through Smartsheet’s Portal Files Folder column, if that column is present.</p>
-    <p>To check the link, open the project’s <strong>Presentation</strong> section, expand <strong>SharePoint folder &amp; import options</strong>, and select <strong>Open project folder</strong>. Hover over a published file to see its exact source path when “Show where each field comes from” is on.</p>
-    <p>Source library: <code>https://seniorbydesign.sharepoint.com/sites/SBDFiles/Shared Documents/Comm - Remodels</code></p>
-    <h3>2. Add the files you want clients to see</h3>
-    <p>You can use the subfolder names below to organize files inside the project folder. They are suggestions, not required names. The portal checks the filename and folders. Quotes, contracts and financial files start hidden even when filed with presentations.</p>
-    <div className="portal-tracker-scroll"><table><thead><tr><th>File type / suggested subfolder</th><th>Where clients see it</th><th>What SBD needs to do</th></tr></thead><tbody>
-      <tr><td>Presentations</td><td>Presentation</td><td>Save the finished file in the linked project folder. Use “Presentation” in its name, or use a PowerPoint file. The portal adds it automatically. Recognized FF&amp;E presentations also work.</td></tr>
-      <tr><td>Quotes</td><td>Quote &amp; approval, once sent</td><td>Save the quote in the linked project folder, with “Quote” or “Proposal” in its name or folder, or upload it on the project’s Quote &amp; approval page. It is listed there for staff only. Choose Send to client when it is ready. Clients cannot see it before then.</td></tr>
-      <tr><td>Contracts</td><td>Documents, labeled Contracts</td><td>In Documents, select Show to clients when the contract is ready to share.</td></tr>
-      <tr><td>Invoices</td><td>Documents</td><td>Recognized invoices sync as hidden documents. Use Show to clients to share an invoice.</td></tr>
-      <tr><td>Share External</td><td>Documents</td><td>Use this subfolder only for files ready for clients. Ordinary documents placed here appear automatically. Quotes, contracts and financial files start hidden.</td></tr>
+    <p>Use the folder for that one project, not a folder that holds several. Two active projects can’t share a folder. If the sheet has a Portal Files Folder column, you can put the link there instead.</p>
+    <h3>Where each kind of file goes</h3>
+    <p>The portal sorts files by their names and subfolders. The subfolder names below are suggestions.</p>
+    <div className="portal-tracker-scroll"><table><thead><tr><th scope="col">Kind of file</th><th scope="col">Where clients see it</th><th scope="col">What to do</th></tr></thead><tbody>
+      <tr><td>Presentations</td><td data-label="Clients see it in">Presentation</td><td>Save a PowerPoint file, or put “Presentation” in the name. Clients see it automatically.</td></tr>
+      <tr><td>Quotes</td><td data-label="Clients see it in">Quote &amp; approval, once sent</td><td>Put “Quote” or “Proposal” in the file or folder name, or upload it on the project’s Quote &amp; approval page. Choose <strong>Send to client</strong> there when it is ready.</td></tr>
+      <tr><td>Contracts</td><td data-label="Clients see it in">Documents, once shown</td><td>Choose <strong>Show to clients</strong> in Documents when it is ready.</td></tr>
+      <tr><td>Invoices</td><td data-label="Clients see it in">Documents, once shown</td><td>Choose <strong>Show to clients</strong> in Documents when it is ready.</td></tr>
+      <tr><td>Share External</td><td data-label="Clients see it in">Documents</td><td>Use this subfolder only for files clients may see. Ordinary documents here appear automatically. Quotes, contracts and financial files still start hidden.</td></tr>
     </tbody></table></div>
-    <p>Floor plans, drawings and specifications can also appear automatically under Documents. Drafts, budgets, internal files, vendor files and archived material are skipped or hidden from clients. Keep private files out of Share External.</p>
-    <p><strong>Adding a file manually?</strong> Open the correct portal project first. Choose a file inside the linked folder for the project you have open.</p>
-    <h3>3. Update a PDF without losing earlier copies</h3>
-    <p><strong>Easiest option:</strong> replace the existing PDF in SharePoint, keeping the same filename and folder. For files that sync automatically, the next check saves the changed PDF as the new portal version and keeps the earlier portal copy. Saving the same contents again does not add a duplicate.</p>
-    <p>If you prefer separate PDFs, keep the descriptive name the same and increase the revision number: <code>Southland MC Presentation REV 1.pdf</code>, then <code>Southland MC Presentation REV 2.pdf</code>. The portal ignores revision labels and dates when grouping names. Keep room and document names consistent so separate documents stay separate.</p>
-    <p>To send a revised quote, save or upload the new file and choose Send to client on the Quote &amp; approval page, using the same quote number. To replace a shared contract or other file that started hidden, use Add file, and under <strong>This file is</strong> select <strong>New version of</strong> the earlier document.</p>
-    <p>The portal keeps copies it has imported. It does not copy all older versions from SharePoint’s own version history.</p>
-    <h3>Before and after photos</h3>
-    <p>Photos are never shared automatically. Open the project’s <strong>Photos</strong> section, add a space, and choose its before and after photos from the linked folder or upload them. Clients see the space once it is saved with both.</p>
-    <h3>When will changes appear?</h3>
-    <p>The portal checks every 30 minutes and after Smartsheet sends an update. Files are copied in batches, so a backlog or connection problem can take longer. Use <strong>Check for updates</strong> in the project’s Presentation or Documents section to check now. Use Hide from clients or Show to clients to change visibility for all versions of a file.</p>
-    <p>If you rely on automatic folder matching, a new project folder can take up to six hours to be discovered. Paste its exact link into Edit project details to avoid that wait. The folder must match the project and cannot be shared with another active project.</p>
+    <p>Floor plans, drawings and specifications can also appear in Documents automatically. Drafts, budgets, internal files, vendor files and archives are skipped or kept hidden.</p>
+    <p>Photos are never shared automatically. Open the project’s <strong>Photos</strong> section, add a space, and choose its before and after photos.</p>
+    <h3>Update a file</h3>
+    <p>Replace the file in SharePoint and keep the same name and folder. The portal saves it as the new version and keeps its earlier copy.</p>
+    <p>You can also save a separate file with a higher revision number, such as <code>Southland MC Presentation REV 2.pdf</code>. Keep the rest of the name the same.</p>
+    <p>For a revised quote, choose <strong>Send to client</strong> again with the same quote number. To replace a contract or other file that started hidden, use <strong>Add file</strong> and choose <strong>New version of</strong> under <strong>This file is</strong>.</p>
+    <h3>When files appear</h3>
+    <p>The portal checks automatically, and again after the sheet changes. A large folder can take several checks. To check one project now, choose <strong>Check for updates</strong> in its Presentation or Documents section.</p>
   </section>;
 }

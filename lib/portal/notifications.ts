@@ -4,7 +4,7 @@ import { sendTransactionalEmail } from "../brevo";
 import { collections } from "./db";
 import { CONTACT, renderNotice, type Notice } from "./email";
 import { accountOrigin } from "./origins";
-import { actionMembership, emailKey, staffRole } from "./policy";
+import { actionMembership, emailKey, staffRole, showsInPortal } from "./policy";
 import { quoteReady } from "./requests";
 import type { Actor, Project, WorkflowEvent } from "./types";
 
@@ -50,7 +50,7 @@ export async function teamRecipients(): Promise<string[]> {
 export interface ClientContact { id: string; email: string; canApprove: boolean }
 /** Verified, active client accounts that can open this project. */
 export async function projectClients(project: Project): Promise<ClientContact[]> {
-  if (project.archived) return [];
+  if (project.archived || !showsInPortal(project)) return [];
   const c = await collections();
   const ids = [project.companyId, project.operatorId];
   const active = new Set((await c.organizations.find({ _id: { $in: ids }, active: true }).toArray()).map((o) => o._id));

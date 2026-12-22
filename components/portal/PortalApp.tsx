@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ProjectRequestsQuotes, RequestPipeline } from "./RequestsQuotes";
 import { ProjectEditor } from "./ProjectEditor";
-import OrganizationDirectory from "./OrganizationDirectory";
+import OrganizationDirectory, { organizationsHref } from "./OrganizationDirectory";
 import SmartsheetPanel from "./SmartsheetPanel";
 import QuickBooksPanel from "./QuickBooksPanel";
 import ProjectFiles from "./ProjectFiles";
@@ -112,7 +112,7 @@ export default function PortalApp({
     const query = new URLSearchParams(window.location.search);
     setOrg(organizationQuery);
     const origin = query.get("from") || "projects";
-    setDetailOrigin(["overview", "projects", "remodels", "requests", "approvals", "orders"].includes(origin) ? origin : "projects");
+    setDetailOrigin(["overview", "projects", "remodels", "requests", "approvals", "orders", "organizations", "documents"].includes(origin) ? origin : "projects");
   }, [pathname, organizationQuery]);
   const [history, setHistory] = useState<
     {
@@ -150,11 +150,13 @@ export default function PortalApp({
   >([]);
   const refreshing = useRef(false);
   const hasDraft = useRef(false);
+  const loaded = useRef<ViewProject[]>([]);
   const staff = actor?.role === "admin" || actor?.role === "team";
   const load = useCallback(async () => {
     hasDraft.current = false;
     const [p, o] = await Promise.all([api("projects"), api("organizations")]);
     setProjects(p.projects);
+    loaded.current = p.projects;
     setActor(p.actor);
     setOrganizations([
       ...new Map<string, Organization>(
@@ -327,9 +329,14 @@ export default function PortalApp({
   const staffNotes = [...new Set([project?.request?.internalNotes, project?.request?.notes].filter((note): note is string => Boolean(note)))];
   async function projectSaved(id: string) {
     await load();
+    if (!loaded.current.some((saved) => saved._id === id)) {
+      setMessage("Saved. The project will show in the portal once Portal Visible is ticked on its Smartsheet row, with the same community name and owner.");
+      return;
+    }
     setDetailSection("overview");
     const origin = selected ? detailOrigin : ["projects", "remodels", "requests", "approvals", "orders"].includes(tab) ? tab : "projects";
-    router.push(`/portal/projects/${encodeURIComponent(id)}?from=${origin}`);
+    const account = selected && origin === "organizations" ? searchParams.get("account") : "";
+    router.push(`/portal/projects/${encodeURIComponent(id)}?from=${origin}${account ? `&account=${encodeURIComponent(account)}` : ""}`);
   }
   const navigation = [
     ["overview", "Overview"],
@@ -393,7 +400,7 @@ export default function PortalApp({
               {tab === "create"
                 ? "Create a project, a client company or an operator."
                 : tab === "smartsheet"
-                  ? "Keep project details in step between this portal and Smartsheet."
+                  ? "Project details come from Smartsheet and files come from SharePoint. Check here that both are up to date."
                 : tab === "quickbooks"
                   ? "Payment statuses update by themselves as invoices are sent and paid."
                 : "Manage projects and choose who can see them."}
@@ -416,7 +423,7 @@ export default function PortalApp({
         </nav>
       )}
       {staff && tab === "create" && <p className="portal-muted">Have an export file? <Link href="/portal/create/project/import">Import projects</Link> or <Link href="/portal/create/company/import">a company</Link> from it.</p>}
-      {staff && tab === "create" && createKind === "project" && createMethod === "scratch" && <section className="portal-panel"><h2>New Remodel / Project Request</h2><p>Add the community, request details, workflow, and contact information.</p><ProjectEditor organizations={organizations} onSaved={projectSaved} buttonLabel="Create project" /></section>}
+      {staff && tab === "create" && createKind === "project" && createMethod === "scratch" && <section className="portal-panel"><h2>New Remodel / Project Request</h2><p>Add the community, request details, workflow, and contact information. The project shows in the portal once Portal Visible is ticked on its Smartsheet row.</p><ProjectEditor organizations={organizations} onSaved={projectSaved} buttonLabel="Create project" /></section>}
       {staff && tab === "create" && createKind === "company" && createMethod === "import" && (
         <section className="portal-panel">
           <h2>Import a company</h2>
@@ -491,8 +498,8 @@ export default function PortalApp({
       {!loading && selected && !project && <div className="portal-panel"><h2>Project unavailable</h2><p>This project could not be found or you do not have access.</p><button onClick={() => navigate("projects")}>Back to projects</button></div>}
       {project && tab === "projects" && (
         <div className="portal-project-detail" data-source-project={project._id}>
-          <button className="portal-text-button portal-back" onClick={() => navigate(detailOrigin)}>
-            ← All projects
+          <button className="portal-text-button portal-back" onClick={() => detailOrigin === "organizations" ? router.push(organizationsHref(searchParams.get("account") || "", "Projects")) : navigate(detailOrigin)}>
+            ← {detailOrigin === "projects" ? "All projects" : navigation.find(([key]) => key === detailOrigin)?.[1] || "Back"}
           </button>
           <div className="portal-work-heading portal-detail-title">
             <div>
