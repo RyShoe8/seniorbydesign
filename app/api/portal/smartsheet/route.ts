@@ -1,6 +1,7 @@
 import { body, failure, json, requirePortalActor } from "@/lib/portal/server";
 import { PortalError } from "@/lib/portal/policy";
 import { connectWebhook, sheetStatus, syncSheet } from "@/lib/smartsheet/sync";
+import { setSheetWrites } from "@/lib/smartsheet/writes";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
@@ -19,6 +20,11 @@ export async function POST(request: Request) {
     if (data.action === "preview") return json(await syncSheet({ dryRun: true }));
     if (actor.role !== "admin") throw new PortalError("Administrator required", 403);
     if (data.action === "sync") return json(await syncSheet());
+    if (data.action === "set-writes") {
+      if (typeof data.enabled !== "boolean") throw new PortalError("Choose on or off");
+      await setSheetWrites(data.enabled);
+      return json({ success: true });
+    }
     if (data.action === "connect-webhook") {
       await connectWebhook();
       return json({ success: true });

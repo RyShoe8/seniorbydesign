@@ -6,8 +6,9 @@ import type { Organization, Project, SheetQuoteRow } from "../portal/types";
 import { announceProject, baselineProjects } from "../portal/client-updates";
 import {
   createSheetWebhook, enableWebhook, findSheetIdByPermalink, getSheet,
-  sheetWritesEnabled, smartsheetConfigured, updateRowCells,
+  smartsheetConfigured, updateRowCells,
 } from "./client";
+import { sheetWritesEnabled } from "./writes";
 import {
   cellValue, columnReport, FIELD_MAP, findColumn, isSyncTicked, ownerName, quoteRow, reconcile, rowDetails, rowPlace, stageFromStatus, statusKnown, SYNC_COLUMN,
   type CellWrite, type MapContext,
@@ -105,7 +106,8 @@ export async function syncSheet({ dryRun = false }: { dryRun?: boolean } = {}) {
   const c = await collections();
   const projects = await c.projects.find({}).toArray();
   const { ctx, pending } = mapContext(await c.organizations.find({}).toArray());
-  const writes = !dryRun && sheetWritesEnabled();
+  const writesEnabled = await sheetWritesEnabled();
+  const writes = !dryRun && writesEnabled;
   const byRow = new Map(projects.filter((p) => p.smartsheet).map((p) => [p.smartsheet!.rowId, p]));
   const syncColumn = findColumn(sheet.columns, SYNC_COLUMN);
   const nameColumn = findColumn(sheet.columns, ["Community Name"]);
@@ -173,7 +175,7 @@ export async function syncSheet({ dryRun = false }: { dryRun?: boolean } = {}) {
     plan.push({ project: project.name, rowId: project.smartsheet.rowId, action: "unlink", portal: [], sheetCells: 0, issues: [] });
     if (!dryRun) await c.projects.updateOne({ _id: project._id }, { $unset: { smartsheet: "" } });
   }
-  const result = { plan, writesEnabled: sheetWritesEnabled() };
+  const result = { plan, writesEnabled };
   if (dryRun) return result;
   await baselineProjects(projects);
   // Rebuilt each time, so an unticked or removed row drops off. Not a project edit, so the version stays put.
@@ -195,9 +197,10 @@ export async function syncSheet({ dryRun = false }: { dryRun?: boolean } = {}) {
 
 /** Sends one linked project's portal edits to its row. Never fails the portal request that triggered it. */
 export async function pushProjectSafely(projectId: string) {
-  if (!smartsheetConfigured() || !sheetWritesEnabled()) return;
+  if (!smartsheetConfigured()) return;
   const c = await collections();
   try {
+    if (!(await sheetWritesEnabled())) return;
     const project = await c.projects.findOne({ _id: projectId });
     if (!project?.smartsheet) return;
     const sheetId = await resolveSheetId();
@@ -223,7 +226,7 @@ export async function pushProjectSafely(projectId: string) {
 
 export async function sheetStatus() {
   const state = await readState();
-  const base = { configured: smartsheetConfigured(), writesEnabled: sheetWritesEnabled(), webhookActive: Boolean(state.webhookId), lastSyncAt: state.lastSyncAt ?? null, lastError: state.lastError || "", issues: state.issues || [] };
+  const base = { configured: smartsheetConfigured(), writesEnabled: await sheetWritesEnabled(), webhookActive: Boolean(state.webhookId), lastSyncAt: state.lastSyncAt ?? null, lastError: state.lastError || "", issues: state.issues || [] };
   if (!base.configured) return { ...base, sheet: null, report: null };
   const sheet = await getSheet(await resolveSheetId());
   const c = await collections();

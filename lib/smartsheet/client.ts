@@ -1,5 +1,6 @@
 import { PortalError } from "../portal/policy";
 import type { CellWrite, SheetColumn, SheetRow } from "./mapping";
+import { sheetWritesEnabled } from "./writes";
 
 const API = "https://api.smartsheet.com/2.0";
 
@@ -7,8 +8,6 @@ const API = "https://api.smartsheet.com/2.0";
 // rows, columns or sheets, and blank cell values are refused below.
 
 export const smartsheetConfigured = () => Boolean(process.env.SMARTSHEET_ACCESS_TOKEN);
-/** Writes to the sheet stay off until explicitly enabled; reads and portal updates still work. */
-export const sheetWritesEnabled = () => process.env.SMARTSHEET_WRITES_ENABLED === "true";
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = process.env.SMARTSHEET_ACCESS_TOKEN;
@@ -25,8 +24,9 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new PortalError(`Smartsheet: ${data.message || `request failed (${response.status})`}`, 502);
   return data as T;
 }
-function assertSheetWrite() {
-  if (!sheetWritesEnabled()) throw new PortalError("Writing to Smartsheet is turned off", 409);
+/** Read again right before each write, so switching off also stops a sync already under way. */
+async function assertSheetWrite() {
+  if (!(await sheetWritesEnabled())) throw new PortalError("Writing to Smartsheet is turned off", 409);
 }
 /** Refuses a blank before it can leave the portal, whatever the caller computed. */
 export function safeCells(cells: CellWrite[]) {
@@ -43,9 +43,9 @@ export async function findSheetIdByPermalink(token: string) {
   return list.data.find((sheet) => sheet.permalink?.includes(token))?.id ?? null;
 }
 export async function updateRowCells(sheetId: number, updates: { id: number; cells: CellWrite[] }[]) {
-  assertSheetWrite();
   const rows = updates.map((row) => ({ id: row.id, cells: safeCells(row.cells) })).filter((row) => row.cells.length);
   if (!rows.length) return;
+  await assertSheetWrite();
   const response = await call<{ resultCode: number; result?: { id: number }[] }>(`/sheets/${sheetId}/rows`, { method: "PUT", body: JSON.stringify(rows) });
   if (response.resultCode !== 0 || !rows.every(row => response.result?.some(saved => saved.id === row.id)))
     throw new PortalError("Smartsheet did not confirm every row. Check the sync preview before retrying.", 502);

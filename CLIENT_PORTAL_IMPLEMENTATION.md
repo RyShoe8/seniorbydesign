@@ -13,7 +13,7 @@ Staff manage it at `/portal/smartsheet`, which shows the column mapping, a previ
 Settings:
 
 - `SMARTSHEET_ACCESS_TOKEN`: connects the sheet. Without it, the sync is off and the portal works normally.
-- `SMARTSHEET_WRITES_ENABLED=true`: lets the portal write to the sheet. Until it is set, changes only flow from the sheet into the portal.
+- `SMARTSHEET_WRITES_ENABLED=true`: the starting position of the "Portal edits to sheet" switch on the Smartsheet sync page. Once an administrator uses the switch, the switch decides and this setting is ignored. While it is off, changes only flow from the sheet into the portal.
 - `SMARTSHEET_SHEET_ID` (optional): the numeric sheet id. By default the sheet is found from its link.
 
 How it behaves:
