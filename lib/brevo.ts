@@ -161,7 +161,8 @@ export async function sendTransactionalEmail(
   subject: string,
   htmlContent: string,
   textContent?: string,
-  attachments?: EmailAttachment[]
+  attachments?: EmailAttachment[],
+  replyTo?: string
 ): Promise<void> {
   try {
     const apiKey = getBrevoApiKey();
@@ -180,6 +181,10 @@ export async function sendTransactionalEmail(
       htmlContent: htmlContent,
     };
     
+    if (replyTo) {
+      requestBody.replyTo = { email: replyTo };
+    }
+    
     if (textContent) {
       requestBody.textContent = textContent;
     }
@@ -190,6 +195,7 @@ export async function sendTransactionalEmail(
     
     const response = await fetch('https://api.brevo.com/v3/smtp/email', {
       method: 'POST',
+      signal: AbortSignal.timeout(15000),
       headers: {
         'accept': 'application/json',
         'api-key': apiKey,

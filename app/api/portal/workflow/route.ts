@@ -2,6 +2,7 @@ import { checkedProjectFolder } from "@/lib/sharepoint/auto";
 import { requireInside } from "@/lib/sharepoint/boundary";
 import { sourcePath, sourceUrl } from "@/lib/sharepoint/files";
 import { announceProject } from "@/lib/portal/client-updates";
+import { clientEmailsOn, deliverSafely, projectClients, queueEmails, teamRecipients, workflowEmails } from "@/lib/portal/notifications";
 import { collections, transaction } from "@/lib/portal/db";
 import { body, failure, json, requirePortalActor } from "@/lib/portal/server";
 import {
@@ -67,6 +68,7 @@ export async function POST(request: Request) {
     if (!/^[a-f0-9-]{36}$/.test(eventId))
       throw new PortalError("Invalid request ID");
     const result = await transaction(async (session) => {
+      let report: WorkflowEvent | null = null;
       const prior = await c.events.findOne({ _id: eventId }, { session });
       if (prior) {
         if (
@@ -75,7 +77,7 @@ export async function POST(request: Request) {
           prior.action !== action
         )
           throw new PortalError("Request ID already used", 409);
-        return { success: true };
+        return { emails: [], staff: isStaff(actor) };
       }
       const project = await c.projects.findOne({ _id: id }, { session });
       if (!project || !canRead(actor, project))
@@ -299,7 +301,7 @@ export async function POST(request: Request) {
       } else if (action === "resolve-report") {
         if (!staff || !note)
           throw new PortalError("SBD staff and a response are required", 403);
-        const report = await c.events.findOne(
+        report = await c.events.findOne(
           {
             _id: String(data.requestId),
             projectId: id,
@@ -350,21 +352,19 @@ export async function POST(request: Request) {
         { session },
       );
       await c.events.insertOne(event, { session });
-      await c.db.collection("portalNotifications").insertOne(
-        {
-          eventId,
-          projectId: id,
-          action,
-          state: "pending",
-          createdAt: new Date(),
-        },
-        { session },
-      );
-      return { success: true };
+      // Queued with the change itself, so an action is never recorded without its emails.
+      const organization = membership && (await c.organizations.findOne({ _id: membership.organizationId }, { session }))?.name;
+      const emails = await queueEmails(workflowEmails({
+        project, event, actor, staff, organization, report: report || undefined,
+        clients: clientEmailsOn() ? await projectClients(project) : [], team: staff ? [] : await teamRecipients(),
+      }), session);
+      return { emails, staff };
     });
+    await deliverSafely(result.emails);
     await pushProjectSafely(id);
-    await announceProject(id);
-    return json(result);
+    // A client's own request is acknowledged above; it isn't an update from SBD.
+    await announceProject(id, { quiet: action === "submit-request" && !result.staff });
+    return json({ success: true });
   } catch (error) {
     return failure(error);
   }

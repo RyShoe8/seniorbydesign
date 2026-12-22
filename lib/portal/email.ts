@@ -14,7 +14,7 @@ const LINE = "#e7e0d3";
 const PAPER = "#f6f2ea";
 const SANS = "Helvetica, Arial, sans-serif";
 const SERIF = "Georgia, 'Times New Roman', serif";
-const CONTACT = "info@seniorbydesign.com";
+export const CONTACT = "info@seniorbydesign.com";
 
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -104,19 +104,17 @@ export function renderAccountEmail(email: AccountEmail, url: string, origin: str
   return renderEmail(content(email), url, origin);
 }
 
-/** Sent to a project's client contacts when its status, phase or client note changes. */
-export function renderProjectUpdateEmail(update: { project: string; lines: string[]; note?: string }, url: string, origin: string) {
+/** A project email: something changed, something needs a decision, or something was received. */
+export interface Notice { subject: string; heading: string; intro: string; listTitle?: string; list?: string[]; note?: string; button: string }
+export function renderNotice(notice: Notice, url: string, origin: string, audience: "team" | "client" = "client") {
   return renderEmail({
-    subject: `Update on ${update.project}`,
-    preview: update.lines[0] || "Senior By Design has added a note to your project.",
-    eyebrow: "SBD CLIENT PORTAL",
-    heading: `An update on ${update.project}`,
-    intro: "Senior By Design has updated your project. Here is what changed.",
-    ...(update.lines.length ? { listTitle: "What changed", list: update.lines } : {}),
-    ...(update.note ? { note: `A note from SBD: ${update.note}` } : {}),
-    button: "View your project",
+    ...notice,
+    preview: notice.intro,
+    eyebrow: audience === "team" ? "CLIENT PORTAL ACTIVITY" : "SBD CLIENT PORTAL",
     expiry: "",
-    ignore: "You are receiving this because you have access to this project in the SBD client portal.",
+    ignore: audience === "team"
+      ? "This goes to the SBD team when a client acts in the portal. Reply to this email to write to the client."
+      : "You are receiving this because you have access to this project in the SBD client portal.",
   }, url, origin);
 }
 

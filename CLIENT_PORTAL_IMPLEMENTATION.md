@@ -87,9 +87,28 @@ Each project has a Photos tab, where SBD staff add spaces (any area, such as a d
 
 It needs no new settings: it uses the SharePoint and `PORTAL_FILES_READ_WRITE_TOKEN` settings above. The rules are in `lib/portal/spaces.ts` and the conversion is in `lib/portal/photo-files.ts`. Test them with `node --test tests/portal.photos.test.cjs`.
 
-## Client update emails
+## Project emails
 
-A project's client contacts (active members of its company and operator) are emailed when its stage, its project phase or its client notes change, whether the change came from the sheet or was made in the portal. The first time a project is seen only its current state is recorded, so linking rows never sends a burst of email. Each send is logged in the `portalClientEmails` collection. Set `PORTAL_CLIENT_EMAILS=off` to stop these emails. See `lib/portal/client-updates.ts`.
+This section replaces the "Notification delivery" note near the end of this file. Emails are sent through Brevo with the existing `BREVO_API_KEY` and sender settings, as soon as something happens.
+
+| What happens | Who is emailed |
+| --- | --- |
+| A client submits a request, approves a quote, asks for quote changes, reports a payment, delivery or delivery issue, or requests an installation date | The SBD team. Replying writes to that client |
+| SBD publishes, revises or returns a quote for review | Clients who can approve it |
+| A quote is approved | Clients who can approve it, as a receipt |
+| A client submits a request | That client, as a receipt |
+| SBD answers a client's report or request | The client who sent it |
+| Status, project phase, payment, order, installation date or client notes change, in the portal or the sheet | Every client with access to the project. A payment marked Overdue is not emailed |
+| New files or completed before and after photos (not quotes) | Every client with access, in one email per project once nothing has been added for 30 minutes |
+
+Only verified, active accounts that can open the project are emailed, one email per person. The SBD team means every active staff account with the Portal box ticked under Staff access; if there are none, `BREVO_ADMIN_EMAIL` or info@seniorbydesign.com is used. SBD's own changes are not emailed to the team. The first time a project is seen its current state is only recorded, so linking or importing never sends a burst.
+
+Settings:
+
+- `PORTAL_CLIENT_EMAILS=off`: stops project emails to clients. Invitations and password resets still go out.
+- `CRON_SECRET`: already used by the file check. It also lets the schedule in `vercel.json` call `/api/portal/notifications` every 10 minutes, which retries failed emails (up to 5 tries) and sends the new files email.
+
+Every email is kept in the `portalNotifications` collection with its recipients and result. Signed-in staff can list failures at GET `/api/portal/notification-jobs` and retry one with POST and its `id`. Records from before sending was switched on have no `v` field and are never sent. The rules are in `lib/portal/notifications.ts` and `lib/portal/client-updates.ts`. Test them with `node --test tests/portal.notifications.local.cjs`.
 
 Staff notes (the sheet's `Notes`, every other sheet column including `Status Prep Notes`, and the "SBD notes" box in the portal) are never sent to client accounts.
 

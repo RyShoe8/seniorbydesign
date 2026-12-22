@@ -1,64 +1,25 @@
 import { timingSafeEqual } from "crypto";
-import { collections } from "@/lib/portal/db";
+import { announceSharedItems } from "@/lib/portal/client-updates";
+import { deliverEmails } from "@/lib/portal/notifications";
 import { json } from "@/lib/portal/server";
-import { sendTransactionalEmail } from "@/lib/brevo";
-import { accountOrigin } from "@/lib/portal/origins";
 export const dynamic = "force-dynamic";
-// Invoke from a scheduler with a dedicated bearer secret; never from the browser.
+export const maxDuration = 60;
+const matches = (supplied: string, expected = "") =>
+  Boolean(expected) &&
+  Buffer.byteLength(supplied) === Buffer.byteLength(expected) &&
+  timingSafeEqual(Buffer.from(supplied), Buffer.from(expected));
+// Called on a schedule (see vercel.json), never from the browser. Vercel sends CRON_SECRET as a bearer token.
+// Emails normally go out as soon as something happens; this retries any that failed and announces new files.
 export async function GET(request: Request) {
-  const expected = process.env.PORTAL_NOTIFICATION_SECRET;
-  const supplied =
-    request.headers.get("authorization")?.replace(/^Bearer /, "") || "";
-  if (
-    !expected ||
-    Buffer.byteLength(supplied) !== Buffer.byteLength(expected) ||
-    !timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))
-  )
+  const supplied = request.headers.get("authorization")?.replace(/^Bearer /, "") || "";
+  if (!matches(supplied, process.env.CRON_SECRET) && !matches(supplied, process.env.PORTAL_NOTIFICATION_SECRET))
     return json({ error: "Unauthorized" }, 401);
-  const recipients = (process.env.PORTAL_NOTIFICATION_EMAILS || "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  if (!recipients.length)
-    return json({ error: "Configure PORTAL_NOTIFICATION_EMAILS" }, 503);
-  const { db } = await collections();
-  let sent = 0;
-  // Claim first, then send. A crashed delivery stays in sending for staff reconciliation,
-  // rather than automatically sending a possibly duplicated commercial notification.
-  for (let i = 0; i < 20; i++) {
-    const job = await db
-      .collection("portalNotifications")
-      .findOneAndUpdate(
-        { state: "pending" },
-        { $set: { state: "sending", attemptedAt: new Date() } },
-        { returnDocument: "after" },
-      );
-    if (!job) break;
-    try {
-      const origin = accountOrigin("staff");
-      if (!origin) throw new Error("Missing origin");
-      const url = new URL("/admin/portal", origin).href;
-      await sendTransactionalEmail(
-        recipients.map((email) => ({ email })),
-        "SBD portal: project activity",
-        "<p>A project has new activity requiring review.</p><p>Sign in to Client Portal management to review the project activity timeline.</p>",
-        `A project has new activity. Sign in at ${url}\nProject ID: ${job.projectId}\nEvent: ${job.eventId}`,
-      );
-      await db
-        .collection("portalNotifications")
-        .updateOne(
-          { _id: job._id },
-          { $set: { state: "sent", sentAt: new Date() } },
-        );
-      sent++;
-    } catch {
-      await db
-        .collection("portalNotifications")
-        .updateOne(
-          { _id: job._id },
-          { $set: { state: "failed", failedAt: new Date() } },
-        );
-    }
+  try {
+    const start = Date.now();
+    await announceSharedItems(start + 20_000);
+    return json(await deliverEmails({ until: start + 40_000 }));
+  } catch (error) {
+    console.error("Portal email run failed", error);
+    return json({ error: "Email run failed" }, 500);
   }
-  return json({ sent });
 }
