@@ -12,6 +12,10 @@ const SIGN_IN_HINTS: Record<string, string> = {
   AADSTS7000229: "the app has no service principal in this tenant. IT needs to grant admin consent",
   AADSTS53003: "a Conditional Access policy is blocking the app",
 };
+/** A refused Microsoft request, with its status and how long Microsoft asked us to wait. */
+export class MicrosoftError extends PortalError {
+  constructor(message: string, public code: number, public retryAfter = 0) { super(message, 502); }
+}
 export const sharepointConfigured = () => Boolean(process.env.SHAREPOINT_TENANT_ID && process.env.SHAREPOINT_CLIENT_ID && process.env.SHAREPOINT_CLIENT_SECRET);
 /**
  * Server credentials reach the SBD Files site only. Everything here reads, except saveQuoteFile, which adds a
@@ -33,14 +37,14 @@ async function connection() {
     throw new PortalError(`Microsoft application sign-in failed (${[code, detail.error].filter(Boolean).join(", ") || response.status})${hint ? `: ${hint}` : ". Check the configured credentials."}`, 502);
   }
   const token = (await response.json()).access_token;
-  async function get<T>(route: string): Promise<T> {
+  async function get<T>(route: string, headers: Record<string, string> = {}): Promise<T> {
     const endpoint = new URL(route, "https://graph.microsoft.com/v1.0/");
     if (endpoint.origin !== "https://graph.microsoft.com" || !endpoint.pathname.startsWith("/v1.0/")) throw new PortalError("Unexpected Microsoft pagination link", 502);
-    const result = await fetch(endpoint, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: AbortSignal.timeout(15000) });
+    const result = await fetch(endpoint, { headers: { ...headers, Authorization: `Bearer ${token}` }, cache: "no-store", signal: AbortSignal.timeout(15000) });
     if (!result.ok) {
       const code = ((await result.json().catch(() => ({}))) as { error?: { code?: string } }).error?.code;
       const step = endpoint.pathname.includes("/sites/") && !endpoint.pathname.includes("/drive") ? "the SBD Files site" : "the folder";
-      throw new PortalError(`Microsoft could not read ${step} (${[result.status, code].filter(Boolean).join(", ")})${result.status === 403 ? ": the app has no read access to the SBD Files site yet" : result.status === 404 ? ": not found" : ""}.`, 502);
+      throw new MicrosoftError(`Microsoft could not read ${step} (${[result.status, code].filter(Boolean).join(", ")})${result.status === 403 ? ": the app has no read access to the SBD Files site yet" : result.status === 404 ? ": not found" : ""}.`, result.status, Number(result.headers.get("retry-after")) || 0);
     }
     return result.json();
   }
@@ -49,8 +53,48 @@ async function connection() {
   return { get, drive, token };
 }
 const SKIP_FOLDER = /(photo|video|note|meeting|archive|budget|for ai|walk|template|original|\bold\b|^~)/i;
+const SOURCE_FILE = /\.(pdf|pptx?|ppsx?|docx?|xlsx?|csv|txt)$/i;
 /** Office lock files, and the copies OneDrive makes when two computers edit at once ("...-LAPTOP-7CM8A8US.pdf"). */
 const SKIP_FILE = /^~\$|-(laptop|desktop)-[a-z0-9]{4,}\./i;
+
+/**
+ * What changed in the library since the last call, using Microsoft's change list: one small request when nothing did.
+ * Returns the folders holding new or changed files, the changed folders themselves, and the link to continue from.
+ * With no link it returns no changes, only the point to start from. `waiting` holds folders an earlier call had no room to look up.
+ */
+export async function changedFolders(link?: string, waiting: string[] = []) {
+  const { get, drive } = await connection();
+  const base = `drives/${encodeURIComponent(drive.id)}`;
+  type Item = { id: string; name?: string; file?: object; folder?: object; deleted?: object; parentReference?: { id?: string; path?: string } };
+  type Page = { value: Item[]; "@odata.nextLink"?: string; "@odata.deltaLink"?: string };
+  const ids = new Set(waiting);
+  let next = link || `${base}/root/delta?token=latest`;
+  for (let pages = 0; pages < 10; pages++) {
+    const page: Page = await get<Page>(next, { deltaExcludeParent: "true" });
+    for (const item of page.value) {
+      if (item.deleted) continue;
+      if (item.folder) ids.add(item.id);
+      else if (item.file && item.parentReference?.id && SOURCE_FILE.test(item.name || "") && !SKIP_FILE.test(item.name || "")) ids.add(item.parentReference.id);
+    }
+    next = page["@odata.nextLink"] || page["@odata.deltaLink"] || next;
+    if (!page["@odata.nextLink"]) break;
+  }
+  // The change list gives folder ids, not paths, so each folder is looked up once.
+  const paths: string[] = [], all = [...ids];
+  for (const id of all.slice(0, 40)) {
+    try {
+      const item = await get<Item>(`${base}/items/${encodeURIComponent(id)}?$select=id,name,parentReference`);
+      const parent = item.parentReference?.path?.split("root:")[1];
+      if (parent === undefined) continue;
+      let folder = parent;
+      try { folder = decodeURIComponent(parent); } catch { /* a plain "%" in a folder name */ }
+      paths.push(`/sites/SBDFiles/Shared Documents${folder}/${item.name}`);
+    } catch (problem) {
+      if (!(problem instanceof MicrosoftError && problem.code === 404)) throw problem;
+    }
+  }
+  return { paths, waiting: all.slice(40), link: next };
+}
 
 /** Every folder one and two levels into Comm - Remodels: client folders and the community folders inside them. */
 export async function listProjectFolders(): Promise<FolderEntry[]> {
@@ -103,7 +147,7 @@ export async function scanFolder(url: string) {
         const itemPath = `${folder.path}/${item.name}`;
         // Photos, notes, budgets and archives are working material, never client files: not even listed.
         if (item.folder) { if (!SKIP_FOLDER.test(item.name)) queue.push({ id: item.id, path: itemPath }); }
-        else if (item.file && /\.(pdf|pptx?|ppsx?|docx?|xlsx?|csv|txt)$/i.test(item.name) && !SKIP_FILE.test(item.name)) {
+        else if (item.file && SOURCE_FILE.test(item.name) && !SKIP_FILE.test(item.name)) {
           files.push({ name: item.name, url: sourceUrl(itemPath), eTag: item.eTag, size: item.size, modified: item.lastModifiedDateTime, ...classifyFile(item.name, itemPath) });
           if (files.length > 500) throw new PortalError("More than 500 documents found. Choose a smaller project folder.");
         }
