@@ -4,6 +4,7 @@ import { canRead, isStaff } from "@/lib/portal/policy";
 import { clientQuoteRow } from "@/lib/portal/requests";
 import { sourcePath } from "@/lib/sharepoint/files";
 import { visibleSpaces } from "@/lib/portal/spaces";
+import { sheetSource } from "@/lib/smartsheet/sources";
 import { visibleDocuments } from "@/lib/portal/visibility";
 export const dynamic = "force-dynamic";
 export async function GET() {
@@ -30,6 +31,7 @@ export async function GET() {
       .find({ _id: { $in: orgIds } })
       .project({ _id: 1, name: 1, type: 1 })
       .toArray();
+    const orgName = (id: string) => organizations.find((org) => org._id === id)?.name ?? null;
     return json({
       actor,
       // Sync bookkeeping is internal and can hold staff-only values such as quoted amounts.
@@ -38,6 +40,7 @@ export async function GET() {
         spaces: visibleSpaces(spaces, isStaff(actor)),
         ...(sheetQuoteRows ? { sheetQuoteRows: isStaff(actor) ? sheetQuoteRows : sheetQuoteRows.map(clientQuoteRow) } : {}),
         ...(isStaff(actor) && smartsheet?.details ? { smartsheetDetails: smartsheet.details } : {}),
+        ...(isStaff(actor) && smartsheet ? { sheetSource: sheetSource({ ...p, smartsheet, filesFolder }, orgName) } : {}),
         ...(isStaff(actor) && filesFolder ? { filesFolder } : {}),
         ...(isStaff(actor) && filesSync ? { filesSync } : {}),
         request: p.request ? (isStaff(actor) ? p.request : (({ quotedAmount, internalNotes, notes, ...request }) => request)(p.request)) : undefined,
