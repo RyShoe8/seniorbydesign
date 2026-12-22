@@ -6,7 +6,9 @@ import type { DisplayProject } from "./PortalWorkspace";
 import { useSourceHints } from "./useSourceHints";
 
 const ID = "portal-source-tooltip";
-const SHOW_DELAY = 250;
+/** Hovering waits, so hints stay out of the way until someone rests on a field. A tap is already deliberate. */
+const HOVER_DELAY = 2000;
+const TAP_DELAY = 250;
 /** Long enough to move from the field onto the link. */
 const HIDE_DELAY = 350;
 const INTERACTIVE = "a, button, input, select, textarea, summary";
@@ -25,20 +27,26 @@ export default function SourceTooltip({ projects }: { projects: DisplayProject[]
     let active: HTMLElement | null = null;
     let previous: string | null = null;
     let returning = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let hideTimer: ReturnType<typeof setTimeout> | undefined;
+    let showTimer: ReturnType<typeof setTimeout> | undefined;
+    let waiting: HTMLElement | null = null;
+    let pointer = { x: 0, y: 0 };
+    const stopWaiting = () => { clearTimeout(showTimer); waiting = null; };
     const tooltip = () => document.getElementById(ID);
     const inside = (node: EventTarget | null) => node instanceof Node && Boolean(tooltip()?.contains(node));
-    const hide = () => {
-      clearTimeout(timer);
+    const close = () => {
+      clearTimeout(hideTimer);
       if (active) {
         if (previous === null) active.removeAttribute("aria-describedby");
         else active.setAttribute("aria-describedby", previous);
       }
       active = null; setHint(null);
     };
+    const hide = () => { stopWaiting(); close(); };
     // Scrolling moves the field away from its hint, but must not cancel one that is about to show.
     const scrolled = () => { if (active) hide(); };
-    const hideSoon = () => { clearTimeout(timer); timer = setTimeout(hide, HIDE_DELAY); };
+    // Closes only the open hint; the next field may already be counting down.
+    const hideSoon = () => { clearTimeout(hideTimer); hideTimer = setTimeout(close, HIDE_DELAY); };
     const show = (target: HTMLElement, x: number, y: number) => {
       if (!target.isConnected) return;
       hide();
@@ -59,20 +67,25 @@ export default function SourceTooltip({ projects }: { projects: DisplayProject[]
       const target = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-source]") : null;
       return target?.dataset.source && target.closest(".portal-app") ? target : null;
     };
+    // A label and the input in it share one source; moving between them is not a new field.
+    const sameField = (a: HTMLElement | null, b: HTMLElement) => Boolean(a && a.dataset.source === b.dataset.source && (a.contains(b) || b.contains(a)));
+    const move = (event: PointerEvent) => { pointer = { x: event.clientX, y: event.clientY }; };
     const over = (event: PointerEvent) => {
-      if (inside(event.target)) { clearTimeout(timer); return; }
+      move(event);
+      if (inside(event.target)) { clearTimeout(hideTimer); stopWaiting(); return; }
       const target = field(event);
-      if (!target) return;
-      clearTimeout(timer);
-      // A label and the input in it share one source; moving between them is not a new field.
-      if (active && active.dataset.source === target.dataset.source && (active.contains(target) || target.contains(active))) return;
-      const { clientX, clientY } = event;
-      timer = setTimeout(() => show(target, clientX, clientY), SHOW_DELAY);
+      if (!target) { stopWaiting(); return; }
+      if (sameField(active, target)) { clearTimeout(hideTimer); stopWaiting(); return; }
+      if (sameField(waiting, target)) return;
+      stopWaiting();
+      waiting = target;
+      showTimer = setTimeout(() => show(target, pointer.x, pointer.y), event.pointerType === "touch" ? TAP_DELAY : HOVER_DELAY);
     };
     const out = (event: PointerEvent) => {
       // Lifting a finger also counts as leaving; a tapped hint stays until the next tap.
       if (event.pointerType === "touch") return;
-      if (active) hideSoon(); else clearTimeout(timer);
+      if (!event.relatedTarget) stopWaiting();
+      if (active) hideSoon();
     };
     const press = (event: PointerEvent) => {
       if (inside(event.target)) return;
@@ -80,7 +93,7 @@ export default function SourceTooltip({ projects }: { projects: DisplayProject[]
       hide();
     };
     const focus = (event: FocusEvent) => {
-      if (inside(event.target)) { clearTimeout(timer); return; }
+      if (inside(event.target)) { clearTimeout(hideTimer); return; }
       if (returning) return;
       const target = field(event);
       // Typing in a form should not be covered by hints, so inputs show theirs on hover only.
@@ -103,6 +116,7 @@ export default function SourceTooltip({ projects }: { projects: DisplayProject[]
       }
     };
     document.addEventListener("pointerover", over);
+    document.addEventListener("pointermove", move);
     document.addEventListener("pointerout", out);
     document.addEventListener("pointerdown", press);
     document.addEventListener("focusin", focus);
@@ -113,6 +127,7 @@ export default function SourceTooltip({ projects }: { projects: DisplayProject[]
     return () => {
       hide();
       document.removeEventListener("pointerover", over);
+      document.removeEventListener("pointermove", move);
       document.removeEventListener("pointerout", out);
       document.removeEventListener("pointerdown", press);
       document.removeEventListener("focusin", focus);
