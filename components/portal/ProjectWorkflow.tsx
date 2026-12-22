@@ -13,13 +13,13 @@ export function ProjectProgress({ project, staff = false, showStats = true, show
   const next = projectAction(project, staff);
   return <>
     {showStats && <div className={`portal-next-action owner-${next.owner}`}><div><WaitingBadge project={project} staff={staff} /><p>{next.label}</p></div>{next.owner !== "none" && <a className="portal-link" href={`#${next.section}`}>{next.cta} →</a>}</div>}
-    {showStats && <dl className="portal-project-stats">
+    {showStats && <dl className="portal-project-stats" data-source-project={project._id}>
       <div tabIndex={0} data-source={smartsheetHint("request.stage")}><dt>Stage</dt><dd>{projectPhase(project)}</dd></div>
       {project.request?.projectPhase && <div tabIndex={0} data-source={smartsheetHint("request.projectPhase")}><dt>Project phase</dt><dd>{project.request.projectPhase}</dd></div>}
       {approvalState(project) !== "Not requested" && <div tabIndex={0} data-source={smartsheetHint("approval")}><dt>Approval</dt><dd>{approvalState(project)}</dd></div>}
       <div tabIndex={0} data-source={smartsheetHint("payment")}><dt>Payment</dt><dd>{paymentStatusText(project)}</dd></div>
       <div tabIndex={0} data-source={smartsheetHint("order")}><dt>Order</dt><dd>{orderStatusText(project)}</dd></div>
-      <div tabIndex={0} data-source={smartsheetHint("install")}><dt>Estimated installation</dt><dd>{displayDate(projectInstall(project))}</dd></div>
+      <div tabIndex={0} data-source={smartsheetHint("projectInstall")}><dt>Estimated installation</dt><dd>{displayDate(projectInstall(project))}</dd></div>
     </dl>}
     {showTimeline && <section className="portal-workflow-panel" aria-labelledby="project-workflow-title">
       <h2 id="project-workflow-title">Workflow</h2>
@@ -34,11 +34,11 @@ export function ProjectOperations({ project, section, staff, canManage, busy, wo
   const payment = section === "payment";
   const [field, setField] = useState(payment ? "payment" : "order");
   const [action, setAction] = useState(payment ? "report-payment" : "report-delivery");
-  return <section className="portal-panel" id={section}>
+  return <section className="portal-panel" id={section} data-source-project={project._id}>
     <h2>{payment ? "Payment" : "Order & installation"}</h2>
     <dl className="portal-request-summary">
       <div tabIndex={0} data-source={smartsheetHint(payment ? "payment" : "order")}><dt>{payment ? "Payment status" : "Order status"}</dt><dd><StatusBadge value={payment ? paymentStatusText(project) : orderStatusText(project)} /></dd></div>
-      {!payment && <div tabIndex={0} data-source={smartsheetHint("install")}><dt>Estimated installation</dt><dd>{displayDate(projectInstall(project))}</dd></div>}
+      {!payment && <div tabIndex={0} data-source={smartsheetHint("projectInstall")}><dt>Estimated installation</dt><dd>{displayDate(projectInstall(project))}</dd></div>}
     </dl>
     {payment && staff && project.invoices && <div className="portal-invoice-list"><h3>QuickBooks invoices <small>Staff only</small></h3>
       <ul>{project.invoices.map(invoice => <li key={invoice.id}><strong>Invoice {invoice.number}</strong>: {invoiceStateLabel[invoice.state]}, {money(invoice.total)}{invoice.balance > 0 && invoice.balance < invoice.total ? ` (${money(invoice.balance)} owed)` : ""}</li>)}</ul>

@@ -35,7 +35,7 @@ export function safeCells(cells: CellWrite[]) {
 
 export interface Sheet { id: number; name: string; columns: SheetColumn[]; rows: SheetRow[] }
 export const getSheet = (id: number, rowIds?: number[]) =>
-  call<Sheet>(`/sheets/${id}${rowIds?.length ? `?rowIds=${rowIds.join(",")}` : ""}`);
+  call<Sheet>(`/sheets/${id}?include=rowPermalink${rowIds?.length ? `&rowIds=${rowIds.join(",")}` : ""}`);
 
 /** Finds the numeric sheet id from the permalink token in the sheet's URL. */
 export async function findSheetIdByPermalink(token: string) {

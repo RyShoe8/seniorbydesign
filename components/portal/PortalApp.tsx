@@ -1,5 +1,5 @@
 "use client";
-import { smartsheetHint } from "@/lib/smartsheet/field-hints";
+import { columnHint, smartsheetHint } from "@/lib/smartsheet/field-hints";
 import {
   PortalShell,
   PortalPortfolio,
@@ -460,7 +460,7 @@ export default function PortalApp({
           </button>
         </div>
       )}
-      {staff && <SourceTooltip />}
+      {staff && <SourceTooltip projects={projects} />}
       {loading && <p>Loading your workspace…</p>}
       {!loading && org && ["projects", "remodels", "requests", "approvals", "orders"].includes(tab) && <p className="portal-alert" role="status">Viewing {name(org)} · {scopedProjects.filter(p => !p.archived).length} projects <button className="secondary" onClick={() => changeOrganization("")}>View all organizations</button></p>}
       {!loading && !selected && ["requests", "orders", "projects", "remodels"].includes(tab) && <RequestPipeline key={tab} mode={tab as "requests" | "orders" | "projects" | "remodels"} projects={scopedProjects} organizations={organizations} organizationId={org} staff={staff} onSaved={projectSaved} onChanged={load} />}
@@ -490,14 +490,14 @@ export default function PortalApp({
         )}
       {!loading && selected && !project && <div className="portal-panel"><h2>Project unavailable</h2><p>This project could not be found or you do not have access.</p><button onClick={() => navigate("projects")}>Back to projects</button></div>}
       {project && tab === "projects" && (
-        <div className="portal-project-detail">
+        <div className="portal-project-detail" data-source-project={project._id}>
           <button className="portal-text-button portal-back" onClick={() => navigate(detailOrigin)}>
             ← All projects
           </button>
           <div className="portal-work-heading portal-detail-title">
             <div>
-              <h1>{project.name}</h1>
-              <p>{name(project.companyId)} · {project.location} · {project.request?.type || "Project"}</p>
+              <h1 data-source={smartsheetHint("name")}>{project.name}</h1>
+              <p><span data-source={smartsheetHint("company")}>{name(project.companyId)}</span> · <span data-source={smartsheetHint("location")}>{project.location}</span> · <span data-source={smartsheetHint("type")}>{project.request?.type || "Project"}</span></p>
             </div>
             {staff && <ProjectEditor project={project} organizations={organizations} onSaved={projectSaved} />}
           </div>
@@ -527,9 +527,9 @@ export default function PortalApp({
               <div tabIndex={0} data-source={smartsheetHint("operator")}><dt>Operator</dt><dd>{name(project.operatorId)}</dd></div>
               {project.request?.assignedTo && <div tabIndex={0} data-source={smartsheetHint("request.assignedTo")}><dt>SBD project manager</dt><dd>{project.request.assignedTo}</dd></div>}
             </dl>
-            {project.request?.clientNotes && <div className="portal-client-notes"><h3>Notes from SBD</h3><p>{project.request.clientNotes}</p></div>}
-            {staff && staffNotes.length > 0 && <div className="portal-internal-notes"><h3>SBD notes <small>Staff only</small></h3>{staffNotes.map(note => <p key={note}>{note}</p>)}</div>}
-            {staff && project.smartsheetDetails && <details className="portal-sheet-details"><summary>All Smartsheet details ({Object.keys(project.smartsheetDetails).length})</summary><dl>{Object.entries(project.smartsheetDetails).map(([title, value]) => <div key={title}><dt>{title}</dt><dd>{value}</dd></div>)}</dl></details>}
+            {project.request?.clientNotes && <div className="portal-client-notes"><h3>Notes from SBD</h3><p tabIndex={staff ? 0 : undefined} data-source={smartsheetHint("clientNotes")}>{project.request.clientNotes}</p></div>}
+            {staff && staffNotes.length > 0 && <div className="portal-internal-notes"><h3>SBD notes <small>Staff only</small></h3>{staffNotes.map(note => <p key={note} tabIndex={0} data-source={smartsheetHint(note === project.request?.internalNotes ? "request.internalNotes" : "notes")}>{note}</p>)}</div>}
+            {staff && project.smartsheetDetails && <details className="portal-sheet-details"><summary>All Smartsheet details ({Object.keys(project.smartsheetDetails).length})</summary><dl>{Object.entries(project.smartsheetDetails).map(([title, value]) => <div key={title} tabIndex={0} data-source={columnHint(title)}><dt>{title}</dt><dd>{value}</dd></div>)}</dl></details>}
             <ProjectProgress project={project} showStats={false} />
           </div>
           </div>
@@ -543,8 +543,8 @@ export default function PortalApp({
           {detailSection === "orders" && (["orders", "payment"] as const).map(section => <ProjectOperations key={`${project._id}-${section}`} project={project} section={section} staff={staff} canManage={!!(staff || canManage(project.companyId) || canManage(project.operatorId))} busy={busy} workflow={workflow} />)}
           {detailSection === "contacts" && <section className="portal-panel" id="contacts"><h2>People</h2>{canAccessAccountTeam && <ProjectPeople key={project._id} {...directory} project={project} />}
               <dl className="portal-request-summary">
-                {project.request?.contactName && <div><dt>Primary contact</dt><dd>{project.request.contactName}</dd></div>}
-                {project.request?.contactEmail && <div><dt>Contact email</dt><dd><a href={`mailto:${project.request.contactEmail}`}>{project.request.contactEmail}</a></dd></div>}
+                {project.request?.contactName && <div tabIndex={staff ? 0 : undefined} data-source={smartsheetHint("contactName")}><dt>Primary contact</dt><dd>{project.request.contactName}</dd></div>}
+                {project.request?.contactEmail && <div data-source={smartsheetHint("contactEmail")}><dt>Contact email</dt><dd><a href={`mailto:${project.request.contactEmail}`}>{project.request.contactEmail}</a></dd></div>}
                 <div><dt>Who can approve quotes</dt><dd>{project.operatorApproval ? "Company and operator administrators" : "Company administrators"}</dd></div>
               </dl>
               {staff && (

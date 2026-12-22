@@ -1,5 +1,5 @@
 "use client";
-import { smartsheetHint } from "@/lib/smartsheet/field-hints";
+import { columnHint, smartsheetHint } from "@/lib/smartsheet/field-hints";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -43,10 +43,10 @@ export function WorkQueue({ projects, staff, name, organizationId = "" }: {
   const row = (project: DisplayProject) => {
     const action = projectAction(project, staff);
     return (
-      <li key={project._id}>
+      <li key={project._id} data-source-project={project._id}>
         <Link href={projectHref(project, "overview", organizationId, action.section)} className="portal-queue-row">
           <span className="portal-row-main">
-            <strong>{project.name}</strong>
+            <strong data-source={smartsheetHint("name")}>{project.name}</strong>
             <span>{action.label}{staff ? ` · ${name(project.companyId)}` : ""}</span>
           </span>
           <span className="portal-queue-cta">{action.cta} →</span>
@@ -156,8 +156,8 @@ export function QuoteRows({ project, staff }: { project: DisplayProject; staff: 
     <section className="portal-quote-rows" aria-labelledby="quote-rows-title">
       <h3 id="quote-rows-title">Quote details</h3>
       {rows.map((row, index) => (
-        <article key={`${row.quote}-${index}`}>
-          <h4>{row.name} <small>Quote {row.quote}</small></h4>
+        <article key={`${row.quote}-${index}`} data-source-row={row.rowId}>
+          <h4><span data-source={smartsheetHint("name")}>{row.name}</span> <small data-source={smartsheetHint("request.quoteReference")}>Quote {row.quote}</small></h4>
           <dl>
             {row.projectPhase && <div tabIndex={0} data-source={smartsheetHint("request.projectPhase")}><dt>Phase</dt><dd>{row.projectPhase}</dd></div>}
             <div tabIndex={0} data-source={smartsheetHint("install")}><dt>Estimated installation</dt><dd>{displayDate(row.install || null)}</dd></div>
@@ -165,8 +165,8 @@ export function QuoteRows({ project, staff }: { project: DisplayProject; staff: 
             {staff && row.details?.["Assigned to"] && <div tabIndex={0} data-source={smartsheetHint("request.assignedTo")}><dt>SBD owner</dt><dd>{row.details["Assigned to"]}</dd></div>}
             {staff && row.details?.["Approved Budget"] && <div tabIndex={0} data-source={smartsheetHint("request.quotedAmount")}><dt>Approved budget</dt><dd>{row.details["Approved Budget"]}</dd></div>}
           </dl>
-          {staff && row.details?.Notes && <div className="portal-internal-notes"><h3>SBD notes <small>Staff only</small></h3><p>{row.details.Notes}</p></div>}
-          {staff && row.details && <details className="portal-sheet-details"><summary>All Smartsheet details ({Object.keys(row.details).length})</summary><dl>{Object.entries(row.details).map(([title, value]) => <div key={title}><dt>{title}</dt><dd>{value}</dd></div>)}</dl></details>}
+          {staff && row.details?.Notes && <div className="portal-internal-notes"><h3>SBD notes <small>Staff only</small></h3><p tabIndex={0} data-source={columnHint("Notes")}>{row.details.Notes}</p></div>}
+          {staff && row.details && <details className="portal-sheet-details"><summary>All Smartsheet details ({Object.keys(row.details).length})</summary><dl>{Object.entries(row.details).map(([title, value]) => <div key={title} tabIndex={0} data-source={columnHint(title)}><dt>{title}</dt><dd>{value}</dd></div>)}</dl></details>}
         </article>
       ))}
     </section>

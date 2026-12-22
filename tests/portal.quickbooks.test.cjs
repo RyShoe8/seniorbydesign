@@ -86,6 +86,14 @@ test("the sheet's Status does not override payment once QuickBooks decides it", 
   assert.equal(reconcile({ ...input, project: { ...base, quickbooks: { payment: "Partially paid", before: { payment: "Awaiting Confirmation" } } } }).project.paymentDetail, "Partially paid");
   assert.equal(reconcile({ ...input, project: base }).project.paymentDetail, "Paid");
 });
+test("the staff tooltip names QuickBooks as the payment's source", () => {
+  const { describeSource, smartsheetHint } = require("../lib/smartsheet/field-hints.ts");
+  const sheetSource = { rowNumber: 4, fields: { payment: { state: "sheet", columns: ["Status"] } } };
+  const title = (invoices) => describeSource(smartsheetHint("payment"), { scopes: [], sheetSource, invoices }).title;
+  assert.equal(title([{ state: "paid" }]), "QuickBooks");
+  assert.equal(title([{ state: "draft" }]), "Status, row 4");
+  assert.equal(title(undefined), "Status, row 4");
+});
 test("a client who has paid is not asked for the deposit again", () => {
   const waiting = { scopes: [], documents: [], request: { stage: "Awaiting Deposit" }, payment: "Awaiting Payment", order: "Awaiting Confirmation", install: null };
   assert.match(projectAction(waiting, false).label, /deposit is the next step/);

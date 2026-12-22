@@ -221,11 +221,57 @@ test("the stage people read is the sheet's Status, word for word", () => {
 
 
 test("browser tooltips match the actual Smartsheet sync mapping", () => {
-  const { FIELD_HINTS, smartsheetHint } = require("../lib/smartsheet/field-hints.ts");
+  const { FIELD_HINTS } = require("../lib/smartsheet/field-hints.ts");
   assert.deepEqual(FIELD_HINTS, Object.fromEntries(FIELD_MAP.map(field => [field.key, { columns: field.columns, pullOnly: !!field.pullOnly }])));
-  assert.match(smartsheetHint("location"), /City \+ State/);
-  assert.match(smartsheetHint("stage"), /Status.*portal edits do not write/);
-  assert.match(smartsheetHint("phase"), /Project Phase/);
-  assert.match(smartsheetHint("notes"), /Portal only/);
-  assert.match(smartsheetHint("archived"), /inverse of Portal Visible/);
+});
+
+const { describeSource, smartsheetHint, columnHint } = require("../lib/smartsheet/field-hints.ts");
+const { sheetSource } = require("../lib/smartsheet/sources.ts");
+const URL_45 = "https://app.smartsheet.com/sheets/abc?rowId=500";
+/** A project as staff receive it, linked to row 45. */
+const staffView = (values = {}, edit = () => {}) => {
+  const base = ingested().project;
+  const source = { ...sheetRow({ City: "Longmont", State: "CO", "Quote No": 616, "Approved Budget": 30000, ...values }), rowNumber: 45, permaLink: URL_45 };
+  const { project, snapshot } = reconcile({ project: { ...base, name: "", companyId: "", operatorId: "", location: "", summary: "", install: null, request: undefined }, row: source, columns, ctx, ingest: true });
+  edit(project);
+  project.smartsheet = { rowId: 500, ...require("../lib/smartsheet/mapping.ts").rowPlace(source), snapshot, details: rowDetails(source, columns), syncedAt: new Date() };
+  return { ...project, sheetSource: sheetSource(project, ctx.orgName) };
+};
+const hint = (key, project, row) => describeSource(smartsheetHint(key), project, row);
+
+test("tooltips name the exact cell and link to its row", () => {
+  const project = staffView();
+  for (const [key, title] of [["request.quoteReference", "Quote No, row 45"], ["request.quotedAmount", "Approved Budget, row 45"], ["name", "Community Name, row 45"], ["company", "Owner Group, row 45"], ["location", "City + State, row 45"], ["request.stage", "Status, row 45"], ["type", "Project Type, row 45"]]) {
+    assert.equal(hint(key, project).title, title, key);
+    assert.deepEqual(hint(key, project).links, [{ label: "Open row 45 in Smartsheet", url: URL_45 }], key);
+  }
+  assert.equal(describeSource(columnHint("Purchase Order"), project).title, "Purchase Order, row 45");
+});
+test("the request summary names the column it was copied from", () => {
+  assert.equal(hint("request.summary", staffView()).title, "Community Name, row 45");
+  assert.equal(hint("request.summary", staffView({ "Portal Summary": "Finish board" })).title, "Portal Summary, row 45");
+  assert.equal(hint("request.summary", staffView({}, p => { p.request.summary = "Typed"; })).title, "Set in the portal");
+});
+test("tooltips don't credit a cell for a value it did not supply", () => {
+  const changed = hint("request.quotedAmount", staffView({}, p => { p.request.quotedAmount = 5; }));
+  assert.equal(changed.title, "Set in the portal");
+  assert.match(changed.text, /different value in Approved Budget, row 45/);
+  assert.match(hint("request.receivedAt", staffView()).text, /Date Requested, row 45 is blank.*day the project was linked/);
+  assert.match(hint("payment", staffView()).text, /Status, row 45 in Smartsheet does not set this/);
+  assert.match(hint("install", staffView()).text, /cell is blank/);
+  assert.equal(hint("order", staffView()).title, "Set in the portal");
+  assert.match(hint("name", { scopes: [] }).text, /no Smartsheet row/);
+});
+test("values from a quote's row name that row, not the project's", () => {
+  const project = { scopes: [{ quote: "900" }, { quote: "901" }], install: null, sheetQuoteRows: [
+    { rowId: 6, rowNumber: 51, rowUrl: "https://app.smartsheet.com/6", quote: "900", install: "2027-02-01" },
+    { rowId: 7, rowNumber: 52, rowUrl: "https://app.smartsheet.com/7", quote: "901", install: "2027-01-15" }] };
+  assert.equal(hint("install", project, 6).title, "SBD install week, row 51");
+  assert.equal(hint("projectInstall", project).title, "SBD install week, row 52");
+  assert.equal(hint("quotes", project).title, "Quote No, rows 51, 52");
+  assert.equal(hint("quotes", project).links.length, 2);
+});
+test("clients never receive a row's number or link", () => {
+  const { clientQuoteRow } = require("../lib/portal/requests.ts");
+  assert.deepEqual(Object.keys(clientQuoteRow({ rowId: 1, rowNumber: 9, rowUrl: "https://x", quote: "1", name: "n", details: {} })).filter(key => /row|url/i.test(key)), []);
 });
