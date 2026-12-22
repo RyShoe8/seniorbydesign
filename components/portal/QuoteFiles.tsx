@@ -83,13 +83,8 @@ export default function QuoteFiles({ project, onChanged }: { project: DisplayPro
   </li>;
   return <section className="portal-quote-files" aria-labelledby="quote-files-title">
     <div className="portal-section-title">
-      <div><h3 id="quote-files-title">Quote files</h3><p>Found in this project&apos;s SharePoint folder or uploaded here. Clients can&apos;t see them until you send them.</p></div>
+      <div><h3 id="quote-files-title">Quote files</h3><p>Quotes arrive automatically with this project&apos;s other SharePoint files, or you can upload one. Clients can&apos;t see them until you send them.</p></div>
       <div className="portal-actions">
-        <button type="button" className="secondary" disabled={!!working} onClick={() => run("Checking…", async () => {
-          const result = await post("files", { action: "sync", projectId: project._id });
-          if (result.error) throw new Error(result.error);
-          return result.more ? "Checked. More files are still being brought in." : "Checked. This list is up to date.";
-        })}>Check SharePoint</button>
         <label className="portal-quote-upload" aria-disabled={!!working}>Upload quote<input type="file" accept=".pdf,.doc,.docx,.xls,.xlsx" disabled={!!working} onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void upload(file); }} /></label>
       </div>
     </div>
@@ -97,7 +92,7 @@ export default function QuoteFiles({ project, onChanged }: { project: DisplayPro
     {message && <p role="status" className="portal-alert">{message}</p>}
     {problem && <p role="alert" className="portal-alert">{problem}</p>}
     {project.filesSync?.error && !problem && <p className="portal-quote-notice">{project.filesSync.error}</p>}
-    {ready.length ? <ul className="portal-file-list">{ready.map(row)}</ul> : <div className="portal-files-empty"><strong>No quote files waiting to be sent</strong><p>Save the quote in the project&apos;s SharePoint folder with &quot;Quote&quot; in its name, or upload it here.</p></div>}
+    {ready.length ? <ul className="portal-file-list">{ready.map(row)}</ul> : <div className="portal-files-empty"><strong>No quote files waiting to be sent</strong><p>Save the quote in the project&apos;s SharePoint folder with &quot;Quote&quot; in its name and it will appear here in a minute or two, or upload it now.</p></div>}
     {removed.length > 0 && <details className="portal-file-history"><summary>Removed files ({removed.length})</summary><ul className="portal-file-list">{removed.map(row)}</ul></details>}
     {sending && <SendQuote key={sending.id} project={project} file={sending} onClose={() => setSending(null)} onSent={async text => { await onChanged(); setMessage(text); setProblem(""); }} />}
   </section>;

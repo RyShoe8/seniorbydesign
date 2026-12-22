@@ -30,7 +30,7 @@ export default function SharePointMapping() {
     <h3>Before and after photos</h3>
     <p>Photos are never shared automatically. Open the project’s <strong>Photos</strong> section, add a space, and choose its before and after photos from the linked folder or upload them. Clients see the space once it is saved with both.</p>
     <h3>When will changes appear?</h3>
-    <p>The portal checks every 30 minutes and after Smartsheet sends an update. Files are copied in batches, so a backlog or connection problem can take longer. Use <strong>Check for updates</strong> in the project’s Presentation or Documents section to check now. Use Hide from clients or Show to clients to change visibility for all versions of a file.</p>
+    <p>The portal checks for new and changed files every minute. Files are copied in batches, so a backlog or connection problem can take longer. Use <strong>Check for updates</strong> in the project’s Presentation or Documents section to check now. Use Hide from clients or Show to clients to change visibility for all versions of a file.</p>
     <p>If you rely on automatic folder matching, a new project folder can take up to six hours to be discovered. Paste its exact link into Edit project details to avoid that wait. The folder must match the project and cannot be shared with another active project.</p>
   </section>;
 }

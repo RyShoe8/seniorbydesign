@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "crypto";
 import { json } from "@/lib/portal/server";
-import { syncAllFiles } from "@/lib/sharepoint/auto";
+import { syncChangedFiles } from "@/lib/sharepoint/auto";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -16,8 +16,9 @@ export async function GET(request: Request) {
   )
     return json({ error: "Unauthorized" }, 401);
   try {
-    return json(await syncAllFiles({ files: 12, seconds: 45 }));
-  } catch {
+    return json(await syncChangedFiles({ files: 12, seconds: 40 }));
+  } catch (error) {
+    console.error("File sync failed", error);
     return json({ error: "File sync failed" }, 500);
   }
 }

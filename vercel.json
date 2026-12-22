@@ -9,7 +9,7 @@
   "crons": [
     {
       "path": "/api/portal/files/sync",
-      "schedule": "*/30 * * * *"
+      "schedule": "* * * * *"
     },
     {
       "path": "/api/portal/notifications",
