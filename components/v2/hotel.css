@@ -106,10 +106,6 @@
 .sbd-marketing .sbd-signature [class*="_sectionHeading__"]::after { background: var(--h-gold); }
 .sbd-marketing .sbd-signature p { font-family: var(--font-heading), Georgia, serif; font-size: clamp(20px, 2vw, 26px); line-height: 1.6; font-weight: 400; max-width: 900px; margin: 0 auto; text-align: center; }
 
-/* Testimonials read as quotations */
-.sbd-marketing [class*="_testimonialText__"] { font-family: var(--font-heading), Georgia, serif; font-style: italic; font-size: clamp(20px, 2vw, 25px); line-height: 1.55; color: var(--h-ink); }
-.sbd-marketing [class*="_testimonialName__"] { font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--h-gold-ink); }
-
 /* Tabs, FAQ and forms */
 .sbd-marketing :is([class*="_partnersTab__"], [class*="PartnersTabs_tab"]) { border-radius: 0; text-transform: uppercase; letter-spacing: 0.14em; font-size: 12px; min-height: 44px; }
 .sbd-marketing [class*="_faqQuestion__"] { font-family: var(--font-heading), Georgia, serif; font-size: clamp(19px, 1.8vw, 23px); font-weight: 500; color: var(--h-ink); min-height: 56px; }
