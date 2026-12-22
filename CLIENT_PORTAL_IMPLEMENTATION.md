@@ -85,9 +85,29 @@ Each project has a Photos tab, where SBD staff add spaces (any area, such as a d
 
 It needs no new settings: it uses the SharePoint and `PORTAL_FILES_READ_WRITE_TOKEN` settings above. The rules are in `lib/portal/spaces.ts` and the conversion is in `lib/portal/photo-files.ts`. Test them with `node --test tests/portal.photos.test.cjs`.
 
-## Client update emails
+## Project emails
 
-A project's client contacts (active members of its company and operator) are emailed when its stage, its project phase or its client notes change, whether the change came from the sheet or was made in the portal. The first time a project is seen only its current state is recorded, so linking rows never sends a burst of email. Each send is logged in the `portalClientEmails` collection. Set `PORTAL_CLIENT_EMAILS=off` to stop these emails. See `lib/portal/client-updates.ts`.
+Sent through Brevo with the existing `BREVO_API_KEY` and sender settings, as soon as something happens.
+
+| What happens | Who is emailed |
+| --- | --- |
+| A client submits a request, approves a quote, asks for quote changes, reports a payment, delivery or delivery issue, or requests an installation date | The SBD team. Replying writes to that client |
+| SBD publishes, revises or returns a quote for review | Clients who can approve it |
+| A quote is approved | Clients who can approve it, as a receipt |
+| A client submits a request | That client, as a receipt |
+| SBD answers a client's report or request | The client who sent it |
+| Status, project phase, payment, order, installation date or client notes change, in the portal or the sheet | Every client with access to the project. A payment marked Overdue is not emailed |
+| New files or completed before and after photos (not quotes) | Every client with access, in one email per project once nothing has been added for 30 minutes |
+
+Only verified, active accounts that can open the project are emailed, one email per person. SBD's own changes are not emailed to the team. The first time a project is seen its current state is only recorded, so linking or importing never sends a burst.
+
+Settings:
+
+- `PORTAL_NOTIFICATION_EMAILS`: the SBD team addresses, separated by commas. Without it, `BREVO_ADMIN_EMAIL` is used, then info@seniorbydesign.com.
+- `PORTAL_CLIENT_EMAILS=off`: stops project emails to clients. Invitations and password resets still go out.
+- `CRON_SECRET`: already used by the file check. It also lets the schedule in `vercel.json` call `/api/portal/notifications` every 10 minutes, which retries failed emails (up to 5 tries) and sends the new files email.
+
+Every email is kept in the `portalNotifications` collection with its recipients and result. Signed-in staff can list failures at GET `/api/portal/notification-jobs` and retry one with POST and its `id`. Records from before sending was switched on have no `v` field and are never sent. The rules are in `lib/portal/notifications.ts` and `lib/portal/client-updates.ts`. Test them with `node --test tests/portal.notifications.local.cjs`.
 
 Staff notes (the sheet's `Notes`, every other sheet column including `Status Prep Notes`, and the "SBD notes" box in the portal) are never sent to client accounts.
 
@@ -129,7 +149,7 @@ To repeat: install `mongodb-memory-server` in a temporary prefix (`sbd-portal-te
 
 Actual email delivery, Microsoft guest document access, and configured-domain callbacks still require the intended isolated preview environment. The sign-in screen was visually inspected and login/reset routes returned successful HTTP responses; authenticated layouts still need browser review with preview test users.
 
-Notification delivery: configure `PORTAL_NOTIFICATION_SECRET` and comma-separated `PORTAL_NOTIFICATION_EMAILS`, then schedule GET `/api/portal/notifications` with the bearer secret. Pending/failed jobs appear for staff and failed jobs can be retried after checking provider delivery logs. A crashed sending job requires staff/provider reconciliation to avoid duplicate email. No scheduler or actual email delivery has been configured during development.
+Notification delivery is described under Project emails above.
 
 Import history includes guarded rollback; unchanged reimports preserve project versions. Project details, operator assignment, and archive state can be edited. The upload review includes editable company name/slug, operator name, project name, and payment fields, without modifying the original file; source JSON remains available for less common corrections. Organization names can be edited by SBD staff. Quote approval requires SBD to attest a stable revision link, which must be validated with the actual SharePoint document process. Imported source `Approved` is not evidence of a portal user approval.
 

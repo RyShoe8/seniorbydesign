@@ -131,7 +131,7 @@ export interface Project {
   /** Result of the last automatic check of that folder. Staff only. */
   filesSync?: { at: string; added: number; more: boolean; error: string; pending: { name: string; url: string; category: string; reason: string }[] };
   /** What clients were last emailed about: see lib/portal/client-updates.ts. */
-  clientNotified?: { v?: number; stage: string; phase: string; note: string };
+  clientNotified?: { v?: number; stage: string; phase: string; note: string; payment?: string; order?: string; install?: string };
   /** Sheet rows for this project's quotes. Read-only reference, rebuilt on every sync. */
   sheetQuoteRows?: SheetQuoteRow[];
 }

@@ -74,11 +74,17 @@ test("Requests & Quotes: SBD/client workflow, revision safety, isolation and pri
       const session = client.startSession();
       try { return await session.withTransaction(() => callback(session)); } finally { await session.endSession(); }
     } };
+    // Who is emailed what is covered in portal.notifications.local.cjs; here, only that a client action queues something.
+    const notifications = {
+      clientEmailsOn: () => true, projectClients: async () => [], teamRecipients: () => [], deliverSafely: async () => {},
+      workflowEmails: ({ event, staff }) => staff ? [] : [{ action: event.action }],
+      queueEmails: async (items, session) => { if (items.length) await db.collection("portalNotifications").insertMany(items, { session }); return []; },
+    };
     const loadRoute = file => {
       const filename = path.resolve(__dirname, "..", file);
       const routeModule = new Module(filename);
       const nativeRequire = Module.createRequire(filename);
-      routeModule.require = id => ({ "@/lib/sharepoint/boundary": require("../lib/sharepoint/boundary.ts"), "@/lib/sharepoint/auto": { checkedProjectFolder: async (_, url) => require("../lib/sharepoint/files.ts").sourcePath(url) }, "@/lib/sharepoint/files": require("../lib/sharepoint/files.ts"), "@/lib/portal/client-updates": { announceProject: async () => {} }, "@/lib/portal/db": database, "@/lib/portal/server": server, "@/lib/portal/policy": policy, "@/lib/portal/requests": requestHelpers, "@/lib/portal/project-fields": require("../lib/portal/project-fields.ts"), "@/lib/portal/visibility": require("../lib/portal/visibility.ts"), "@/lib/portal/spaces": require("../lib/portal/spaces.ts"), "@/lib/smartsheet/sync": { pushProjectSafely: async () => {} } }[id] || nativeRequire(id));
+      routeModule.require = id => ({ "@/lib/sharepoint/boundary": require("../lib/sharepoint/boundary.ts"), "@/lib/sharepoint/auto": { checkedProjectFolder: async (_, url) => require("../lib/sharepoint/files.ts").sourcePath(url) }, "@/lib/sharepoint/files": require("../lib/sharepoint/files.ts"), "@/lib/portal/client-updates": { announceProject: async () => {} }, "@/lib/portal/notifications": notifications, "@/lib/portal/db": database, "@/lib/portal/server": server, "@/lib/portal/policy": policy, "@/lib/portal/requests": requestHelpers, "@/lib/portal/project-fields": require("../lib/portal/project-fields.ts"), "@/lib/portal/visibility": require("../lib/portal/visibility.ts"), "@/lib/portal/spaces": require("../lib/portal/spaces.ts"), "@/lib/smartsheet/sync": { pushProjectSafely: async () => {} } }[id] || nativeRequire(id));
       routeModule._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, filename);
       return routeModule.exports;
     };
