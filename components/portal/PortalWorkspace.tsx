@@ -1,6 +1,6 @@
 "use client";
 import type { DisplaySpace } from "@/lib/portal/spaces";
-import { smartsheetHint } from "@/lib/smartsheet/field-hints";
+import { smartsheetHint, type SheetSource } from "@/lib/smartsheet/field-hints";
 import Link from "next/link";
 import { projectAction, projectInstall, orderStatusText, paymentStatusText } from "@/lib/portal/requests";
 import { ProjectSteps, QuickFind, WaitingBadge, WorkQueue } from "./ProjectWork";
@@ -13,8 +13,10 @@ export type DisplayProject = Omit<Project, "documents" | "spaces" | "smartsheet"
   documents: (Omit<Project["documents"][number], "url"> & { sourceLocation?: string })[];
   spaces?: DisplaySpace[];
   smartsheetDetails?: Record<string, string>;
+  /** Which Smartsheet cell each value came from. Staff only. */
+  sheetSource?: SheetSource;
   /** Clients receive these without `rowId` and `details`. */
-  sheetQuoteRows?: (Pick<SheetQuoteRow, "quote" | "name" | "install" | "projectPhase" | "status"> & Partial<Pick<SheetQuoteRow, "rowId" | "details">>)[];
+  sheetQuoteRows?: (Pick<SheetQuoteRow, "quote" | "name" | "install" | "projectPhase" | "status"> & Partial<Pick<SheetQuoteRow, "rowId" | "rowNumber" | "rowUrl" | "details">>)[];
 };
 export function PortalIcon({
   name,
@@ -404,14 +406,14 @@ export function PortalPortfolio({
           {scheduled.length ? (
             <div className="portal-upcoming-list">
               {scheduled.slice(0, 4).map(({ project: p, install }) => (
-                <button className="portal-install-row" key={p._id} onClick={() => open(p._id)}>
+                <button className="portal-install-row" data-source-project={p._id} key={p._id} onClick={() => open(p._id)}>
                   <span className="portal-date-tile">
                     <span>{new Date(install + "T12:00:00").toLocaleDateString("en-US", { month: "short" })}</span>
                     <strong>{install!.slice(8)}</strong>
                   </span>
                   <span className="portal-row-main">
                     <strong data-source={smartsheetHint("name")}>{p.name}</strong>
-                    <span>{p.location} · Estimated</span>
+                    <span><span data-source={smartsheetHint("location")}>{p.location}</span> · <span data-source={smartsheetHint("projectInstall")}>Estimated</span></span>
                   </span>
                 </button>
               ))}
@@ -465,19 +467,19 @@ export function PortalPortfolio({
           )}
           <div className="portal-project-grid">
             {filtered.slice(0, overview ? 6 : filtered.length).map((p, i) => (
-              <article className="portal-project-card" key={p._id}>
+              <article className="portal-project-card" data-source-project={p._id} key={p._id}>
                 <div className="portal-project-card-top">
-                  <p className="portal-property-owner">{name(p.companyId)}</p>
+                  <p className="portal-property-owner" data-source={smartsheetHint("company")}>{name(p.companyId)}</p>
                   {p.archived ? <StatusBadge value="Archived" /> : <WaitingBadge project={p} staff={staff} />}
                 </div>
                 <h3 data-source={smartsheetHint("name")}>{p.name}</h3>
-                <p className="portal-property-location">
+                <p className="portal-property-location" data-source={smartsheetHint("location")}>
                   <PortalIcon name="pin" size={14} />
                   {p.location}
                 </p>
                 <ProjectSteps project={p} />
                 <p className="portal-card-next-step">{projectAction(p, staff).label}</p>
-                {projectInstall(p) && <p className="portal-card-install" data-source={smartsheetHint("install")}>Estimated install: {displayDate(projectInstall(p))}</p>}
+                {projectInstall(p) && <p className="portal-card-install" data-source={smartsheetHint("projectInstall")}>Estimated install: {displayDate(projectInstall(p))}</p>}
                 <Link
                   className="portal-project-open"
                   href={`/portal/projects/${encodeURIComponent(p._id)}?from=overview${org ? `&organization=${encodeURIComponent(org)}` : ""}`}
@@ -509,15 +511,15 @@ export function PortalPortfolio({
             </thead>
             <tbody>
               {scopeProjects.map((p) => (
-                <tr key={p._id}>
+                <tr key={p._id} data-source-project={p._id}>
                   <td>
                     <strong data-source={smartsheetHint("name")}>{p.name}</strong>
                     <small data-source={smartsheetHint("location")}>{p.location}</small>
                   </td>
-                  <td>
+                  <td data-source={smartsheetHint("payment")}>
                     <StatusBadge value={paymentStatusText(p)} />
                   </td>
-                  <td>
+                  <td data-source={smartsheetHint("order")}>
                     <StatusBadge value={orderStatusText(p)} />
                   </td>
                   <td data-source={smartsheetHint("install")}>{displayDate(p.install)}</td>
@@ -549,7 +551,7 @@ export function PortalPortfolio({
           </label>
           {!libraries.length && <p className="portal-empty-copy">{search ? "No documents match your search." : "Documents will appear here as they are added to your projects."}</p>}
           {libraries.map(({ project: p, docs }) => (
-              <details className="portal-library-project" key={`${p._id}-${search ? "found" : "all"}`} open={Boolean(search) || libraries.length === 1}>
+              <details className="portal-library-project" data-source-project={p._id} key={`${p._id}-${search ? "found" : "all"}`} open={Boolean(search) || libraries.length === 1}>
                 <summary>
                   <span className="portal-row-main">
                     <strong data-source={smartsheetHint("name")}>{p.name}</strong>

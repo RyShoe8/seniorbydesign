@@ -141,13 +141,94 @@ const aliases: Record<string, string> = {
   contactName: "request.contactName", clientNotes: "request.clientNotes",
 };
 
-export function smartsheetHint(field = ""): string {
-  const key = aliases[field] || field;
+const PREFIX = "smartsheet:", COLUMN = "column:";
+/** Marks a field with where its value comes from. The staff tooltip turns it into words with describeSource. */
+export const smartsheetHint = (field = "") => PREFIX + (aliases[field] || field);
+/** Marks a value shown straight from one column of the project's row. */
+export const columnHint = (title: string) => COLUMN + title;
+
+/**
+ * How a field's portal value compares with its cell at the last sync.
+ * `empty` is blank on both sides; `blank` is filled only in the portal;
+ * `missing` means the sheet has no such column.
+ */
+export type SourceState = "sheet" | "changed" | "blank" | "empty" | "missing";
+export interface SheetSource {
+  rowNumber?: number;
+  rowUrl?: string;
+  fields: Record<string, { state: SourceState; columns: string[] }>;
+  /** Set when the request summary is a copy of another column, taken when the project was linked. */
+  summaryFrom?: string;
+}
+type Place = { rowId?: number; rowNumber?: number; rowUrl?: string };
+export interface SourceProject {
+  install?: string | null;
+  request?: { sheetStatus?: string; quoteReference?: string };
+  scopes: { quote: string }[];
+  sheetSource?: SheetSource;
+  sheetQuoteRows?: (Place & { quote: string; install?: string })[];
+}
+export interface SourceDescription { title: string; text: string; links: { label: string; url: string }[] }
+
+const cellName = (columns: string[], row: Place, joiner = " + ") => `${columns.join(joiner)}${row.rowNumber ? `, row ${row.rowNumber}` : ""}`;
+const rowLinks = (rows: Place[]) => rows.flatMap((row) => row.rowUrl ? [{ label: `Open ${row.rowNumber ? `row ${row.rowNumber}` : "this row"} in Smartsheet`, url: row.rowUrl }] : []);
+const fromCell = (columns: string[], row: Place, text = "Read from this Smartsheet cell."): SourceDescription => ({
+  title: cellName(columns, row),
+  text: row.rowNumber ? text : `${text} The row number appears after the next Smartsheet sync.`,
+  links: rowLinks([row]),
+});
+const inPortal = (text: string, rows: Place[] = []): SourceDescription => ({ title: "Set in the portal", text, links: rowLinks(rows) });
+
+/** Puts a field's source into words: the exact cell when it came from Smartsheet, or why it did not. */
+export function describeSource(source: string, project?: SourceProject, quoteRowId?: number): SourceDescription {
+  const quoteRows = project?.sheetQuoteRows || [];
+  const quoteRow = quoteRowId === undefined ? undefined : quoteRows.find((row) => row.rowId === quoteRowId);
+  const sheet = project?.sheetSource;
+  if (source.startsWith(COLUMN)) return fromCell([source.slice(COLUMN.length)], quoteRow || sheet || {});
+  if (!source.startsWith(PREFIX)) {
+    const [, title, text] = /^(SharePoint|Portal): ([\s\S]*)$/.exec(source) || [];
+    return { title: title === "Portal" ? "Set in the portal" : title || "Source", text: text || source, links: [] };
+  }
+  let key = source.slice(PREFIX.length);
+  if (quoteRow) return fromCell(FIELD_HINTS[key]?.columns || [key], quoteRow);
+  // The stage people read is the sheet's Status, word for word, whenever there is one.
+  if (key === "request.stage" && project?.request?.sheetStatus) key = "request.sheetStatus";
+  if (key === "projectInstall") {
+    key = "install";
+    // With no date of its own, a project shows the soonest one from its quote rows.
+    const soonest = project?.install ? undefined : quoteRows.filter((row) => row.install).sort((a, b) => a.install!.localeCompare(b.install!))[0];
+    if (soonest) return fromCell(FIELD_HINTS.install.columns, soonest, `Read from the row for quote ${soonest.quote}, the soonest date on this project.`);
+  }
+  if (key === "quotes") {
+    key = "request.quoteReference";
+    if (project?.scopes.length) {
+      const same = (a = "", b = "") => a.trim().toLowerCase() === b.trim().toLowerCase();
+      const own = sheet?.fields[key]?.state === "sheet" && project.scopes.some((scope) => same(scope.quote, project.request?.quoteReference)) ? [sheet] : [];
+      const rows: Place[] = [...own, ...quoteRows.filter((row) => project.scopes.some((scope) => same(scope.quote, row.quote)))];
+      if (!rows.length) return inPortal("These quotes were added in the portal.");
+      const numbers = rows.flatMap((row) => row.rowNumber ? [row.rowNumber] : []);
+      return { title: `Quote No${numbers.length ? `, row${numbers.length > 1 ? "s" : ""} ${numbers.join(", ")}` : ""}`, text: "Quotes are added in the portal and matched to these Smartsheet cells.", links: rowLinks(rows) };
+    }
+  }
   const mapping = FIELD_HINTS[key];
-  if (!mapping) return "Portal only — no Smartsheet column mapping.";
-  const columns = mapping.columns.join(key === "location" ? " + " : " or ");
-  const direction = mapping.pullOnly
-    ? "Read from Smartsheet; portal edits do not write to this column."
-    : "Reads from the linked sheet column. Portal-to-sheet updates require return syncing to be enabled.";
-  return `Smartsheet: ${columns}. ${direction}${key === "archived" ? " Archive is the inverse of Portal Visible." : ""}`;
+  if (!mapping) return inPortal(key === "operator" || key === "operatorId" ? "Smartsheet has no operator column. New projects start with the Owner Group as operator." : "This does not come from Smartsheet.");
+  const names = mapping.columns.join(key === "location" ? " + " : " or ");
+  if (!project) return inPortal(`Once a project is linked to Smartsheet, this can come from ${names}.`);
+  if (!sheet) return inPortal("This project has no Smartsheet row of its own.");
+  if (key === "request.summary" && sheet.summaryFrom) return fromCell([sheet.summaryFrom], sheet, "Copied from this Smartsheet cell when the project was linked. Later changes to the cell do not update it.");
+  const { state, columns } = sheet.fields[key] || { state: "missing" as const, columns: mapping.columns };
+  const cell = cellName(columns, sheet, key === "location" ? " + " : " or ");
+  switch (state) {
+    case "sheet": return fromCell(columns, sheet, key === "archived" ? "Read from this Smartsheet cell. Unticked there means archived here." : undefined);
+    case "empty": return fromCell(columns, sheet, "This Smartsheet cell is blank.");
+    case "changed": return inPortal(`Smartsheet has a different value in ${cell}.`, [sheet]);
+    case "blank":
+      if (key === "payment" || key === "request.stage") return inPortal(`${cell} in Smartsheet does not set this.`, [sheet]);
+      if (key === "request.receivedAt") return inPortal(`${cell} is blank in Smartsheet, so this is the day the project was linked, or a date typed here.`, [sheet]);
+      return inPortal(`${cell} is blank in Smartsheet.`, [sheet]);
+    default:
+      return inPortal(key === "request.summary"
+        ? "Typed here, or copied from an earlier Portal Summary or Community Name when the project was linked."
+        : `The sheet has no ${names} column.`, [sheet]);
+  }
 }

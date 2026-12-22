@@ -142,6 +142,9 @@ export interface Project {
 export interface SheetQuoteRow {
   status?: string;
   rowId: number;
+  /** The row's number on the sheet at the last sync, and a link that opens it. Staff only. */
+  rowNumber?: number;
+  rowUrl?: string;
   quote: string;
   name: string;
   install?: string;
@@ -152,6 +155,9 @@ export interface SheetQuoteRow {
 /** Links a project to its Smartsheet row. `snapshot` holds the last agreed value of each mapped field. */
 export interface SmartsheetLink {
   rowId: number;
+  /** The row's number on the sheet at the last sync, and a link that opens it. Staff only. */
+  rowNumber?: number;
+  rowUrl?: string;
   snapshot: Record<string, string | number | boolean | null>;
   /** Every cell on the row, for staff reference. */
   details?: Record<string, string>;

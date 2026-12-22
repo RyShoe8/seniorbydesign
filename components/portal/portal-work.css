@@ -240,7 +240,11 @@
   .portal-file-toolbar .portal-actions { width: 100%; flex-wrap: wrap; }
 }
 
-.portal-source-tooltip { position: fixed; z-index: 10000; width: 300px; max-width: calc(100vw - 24px); padding: 12px 14px; border: 1px solid #6f604d; border-radius: 8px; background: #30271e; color: #fff8ed; box-shadow: 0 8px 24px #0003; font: 13px/1.5 Arial, sans-serif; pointer-events: none; }
+.portal-source-tooltip { position: fixed; z-index: 10000; width: 300px; max-width: calc(100vw - 24px); padding: 12px 14px; border: 1px solid #6f604d; background: #30271e; color: #fff8ed; box-shadow: 0 8px 24px #0003; font: 14px/1.5 Arial, sans-serif; text-align: left; }
+.portal-source-tooltip.above { transform: translateY(-100%); }
+.portal-source-tooltip strong { display: block; font-size: 15px; font-weight: 700; }
+.portal-source-tooltip a { display: block; width: fit-content; padding-top: 8px; color: #f3d9a4; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.portal-source-tooltip a:focus-visible { outline: 2px solid #f3d9a4; outline-offset: 2px; }
 .portal-app [data-source]:focus-visible { outline: 2px solid #b5965f; outline-offset: 4px; }
 .portal-app[data-source-hints="on"] [data-source] { cursor: help; }
 .portal-source-toggle { display: flex; align-items: center; gap: 10px; font-weight: 600; }

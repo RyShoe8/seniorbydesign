@@ -9,7 +9,7 @@ import {
   sheetWritesEnabled, smartsheetConfigured, updateRowCells,
 } from "./client";
 import {
-  cellValue, columnReport, FIELD_MAP, findColumn, isSyncTicked, ownerName, quoteRow, reconcile, rowDetails, stageFromStatus, statusKnown, SYNC_COLUMN,
+  cellValue, columnReport, FIELD_MAP, findColumn, isSyncTicked, ownerName, quoteRow, reconcile, rowDetails, rowPlace, stageFromStatus, statusKnown, SYNC_COLUMN,
   type CellWrite, type MapContext,
 } from "./mapping";
 
@@ -149,14 +149,14 @@ export async function syncSheet({ dryRun = false }: { dryRun?: boolean } = {}) {
     if (dryRun) continue;
     if (!existing && (!merged.project.name || !merged.project.companyId || !merged.project.operatorId)) continue;
     const details = rowDetails(row, sheet.columns);
-    const link = { rowId: row.id, snapshot: merged.snapshot, details, syncedAt: new Date() };
+    const link = { rowId: row.id, ...rowPlace(row), snapshot: merged.snapshot, details, syncedAt: new Date() };
     merged.project.smartsheet = link;
     try {
       if (merged.changed.length || firstTime) {
         await storeProject(merged.project, existing, `Updated from Smartsheet: ${merged.changed.join(", ") || "linked to row"}`, [...pending.values()]);
         await announceProject(merged.project._id);
       }
-      else if (JSON.stringify([existing!.smartsheet?.snapshot, existing!.smartsheet?.details]) !== JSON.stringify([merged.snapshot, details]))
+      else if (JSON.stringify([existing!.smartsheet?.snapshot, existing!.smartsheet?.details, existing!.smartsheet?.rowNumber, existing!.smartsheet?.rowUrl]) !== JSON.stringify([merged.snapshot, details, link.rowNumber, link.rowUrl]))
         await c.projects.updateOne({ _id: existing!._id }, { $set: { smartsheet: link } });
     } catch (error) {
       plan[plan.length - 1].issues.push(error instanceof PortalError ? error.message : "Could not save this project");

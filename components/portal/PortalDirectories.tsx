@@ -4,6 +4,7 @@ import type { DisplayProject } from "./PortalWorkspace";
 import type { Organization } from "@/lib/portal/types";
 import { currentScopes, needsDecision, needsRevision, projectAction } from "@/lib/portal/requests";
 import { quotesStatus } from "@/lib/portal/quotes";
+import { smartsheetHint } from "@/lib/smartsheet/field-hints";
 import { StatusBadge } from "./PortalWorkspace";
 export function ApprovalQueue({ projects, organizations, staff = false, organizationId = "" }: { projects: DisplayProject[]; organizations: Organization[]; staff?: boolean; organizationId?: string }) {
   const name = (id: string) => organizations.find(o => o._id === id)?.name || "Company";
@@ -15,8 +16,8 @@ export function ApprovalQueue({ projects, organizations, staff = false, organiza
     const quotes = currentScopes(p).map(s => `${s.label} · Quote ${s.quote}`).join(", ");
     const action = projectAction(p, staff);
     const decision = waiting.includes(p) || revising.includes(p);
-    return <div className="portal-approval-queue-row" key={p._id}>
-      <div><strong>{p.name}</strong><p>{staff ? `${name(p.companyId)} · ` : ""}{quotes || "No quote sent yet"}</p>{decision && <p>{action.label}</p>}</div>
+    return <div className="portal-approval-queue-row" key={p._id} data-source-project={p._id}>
+      <div><strong data-source={smartsheetHint("name")}>{p.name}</strong><p>{staff && <><span data-source={smartsheetHint("company")}>{name(p.companyId)}</span> · </>}<span data-source={quotes ? smartsheetHint("quotes") : undefined}>{quotes || "No quote sent yet"}</span></p>{decision && <p>{action.label}</p>}</div>
       <StatusBadge value={quotesStatus(p, staff) || "No quote yet"} />
       <Link className={`portal-link ${decision && !staff ? "" : "secondary"}`} href={`/portal/projects/${encodeURIComponent(p._id)}?from=approvals${organizationId ? `&organization=${encodeURIComponent(organizationId)}` : ""}#approvals`}>{decision ? action.cta : "Open"} →<span className="portal-sr-only"> {p.name}</span></Link>
     </div>;
@@ -34,5 +35,5 @@ export function ApprovalQueue({ projects, organizations, staff = false, organiza
 }
 export function ClientContacts({ projects, organizations }: { projects: DisplayProject[]; organizations: Organization[] }) {
   const contacts = [...new Map(projects.filter(p => !p.archived && (p.request?.contactName || p.request?.contactEmail)).map(p => [`${p.companyId}/${p.request?.contactEmail || p.request?.contactName}`, p])).values()];
-  return <><div className="portal-work-heading"><div><h1>Client Contacts</h1><p>Key contacts organized by client and community.</p></div></div><div className="portal-contacts-grid">{contacts.map(p => <section className="portal-panel" key={`${p.companyId}/${p.request?.contactEmail || p.request?.contactName}`}><span className="portal-eyebrow">{organizations.find(o => o._id === p.companyId)?.name || "Company"}</span><h2>{p.request?.contactName || "Client contact"}</h2><p>{p.request?.contactEmail ? <a href={`mailto:${p.request.contactEmail}`}>{p.request.contactEmail}</a> : "Email not recorded"}</p><p>SBD owner: {p.request?.assignedTo || "Unassigned"}</p></section>)}</div>{!contacts.length && <section className="portal-panel"><p>No client contacts have been recorded. SBD can add them using Edit project details.</p></section>}</>;
+  return <><div className="portal-work-heading"><div><h1>Client Contacts</h1><p>Key contacts organized by client and community.</p></div></div><div className="portal-contacts-grid">{contacts.map(p => <section className="portal-panel" data-source-project={p._id} key={`${p.companyId}/${p.request?.contactEmail || p.request?.contactName}`}><span className="portal-eyebrow" data-source={smartsheetHint("company")}>{organizations.find(o => o._id === p.companyId)?.name || "Company"}</span><h2 data-source={smartsheetHint("contactName")}>{p.request?.contactName || "Client contact"}</h2><p data-source={smartsheetHint("contactEmail")}>{p.request?.contactEmail ? <a href={`mailto:${p.request.contactEmail}`}>{p.request.contactEmail}</a> : "Email not recorded"}</p><p data-source={smartsheetHint("assignedTo")}>SBD owner: {p.request?.assignedTo || "Unassigned"}</p></section>)}</div>{!contacts.length && <section className="portal-panel"><p>No client contacts have been recorded. SBD can add them using Edit project details.</p></section>}</>;
 }
