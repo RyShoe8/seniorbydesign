@@ -4,7 +4,7 @@ import { sendTransactionalEmail } from "../brevo";
 import { collections } from "./db";
 import { CONTACT, renderNotice, type Notice } from "./email";
 import { accountOrigin } from "./origins";
-import { actionMembership } from "./policy";
+import { actionMembership, emailKey, staffRole } from "./policy";
 import { quoteReady } from "./requests";
 import type { Actor, Project, WorkflowEvent } from "./types";
 
@@ -39,13 +39,12 @@ export const queueCollection = async () => (await collections()).db.collection<Q
 /** Set PORTAL_CLIENT_EMAILS=off to stop project emails to clients without a code change. */
 export const clientEmailsOn = () => (process.env.PORTAL_CLIENT_EMAILS || "").trim().toLowerCase() !== "off";
 
-/** Who at SBD hears about client activity: PORTAL_NOTIFICATION_EMAILS, separated by commas. */
-export function teamRecipients(env: Record<string, string | undefined> = process.env) {
-  const list = (value?: string) => [...new Set((value || "").split(",").map((email) => email.trim().toLowerCase()).filter(Boolean))];
-  const chosen = list(env.PORTAL_NOTIFICATION_EMAILS);
-  if (chosen.length) return chosen;
-  const admin = list(env.BREVO_ADMIN_EMAIL);
-  return admin.length ? admin : [CONTACT];
+/** Who at SBD hears about client activity: every active staff account with client portal access. */
+export async function teamRecipients(): Promise<string[]> {
+  const users = await (await getUsersCollection()).find({ disabled: { $ne: true }, portalAccess: true }).toArray();
+  const staff = users.filter((user) => staffRole(user)).map((user) => emailKey(user.email));
+  // With nobody granted access yet, the site's own inbox still hears about it.
+  return staff.length ? [...new Set(staff)] : [emailKey(process.env.BREVO_ADMIN_EMAIL || CONTACT)];
 }
 
 export interface ClientContact { id: string; email: string; canApprove: boolean }

@@ -356,7 +356,7 @@ export async function POST(request: Request) {
       const organization = membership && (await c.organizations.findOne({ _id: membership.organizationId }, { session }))?.name;
       const emails = await queueEmails(workflowEmails({
         project, event, actor, staff, organization, report: report || undefined,
-        clients: clientEmailsOn() ? await projectClients(project) : [], team: teamRecipients(),
+        clients: clientEmailsOn() ? await projectClients(project) : [], team: staff ? [] : await teamRecipients(),
       }), session);
       return { emails, staff };
     });

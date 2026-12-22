@@ -99,11 +99,10 @@ This section replaces the "Notification delivery" note near the end of this file
 | Status, project phase, payment, order, installation date or client notes change, in the portal or the sheet | Every client with access to the project. A payment marked Overdue is not emailed |
 | New files or completed before and after photos (not quotes) | Every client with access, in one email per project once nothing has been added for 30 minutes |
 
-Only verified, active accounts that can open the project are emailed, one email per person. SBD's own changes are not emailed to the team. The first time a project is seen its current state is only recorded, so linking or importing never sends a burst.
+Only verified, active accounts that can open the project are emailed, one email per person. The SBD team means every active staff account with the Portal box ticked under Staff access; if there are none, `BREVO_ADMIN_EMAIL` or info@seniorbydesign.com is used. SBD's own changes are not emailed to the team. The first time a project is seen its current state is only recorded, so linking or importing never sends a burst.
 
 Settings:
 
-- `PORTAL_NOTIFICATION_EMAILS`: the SBD team addresses, separated by commas. Without it, `BREVO_ADMIN_EMAIL` is used, then info@seniorbydesign.com.
 - `PORTAL_CLIENT_EMAILS=off`: stops project emails to clients. Invitations and password resets still go out.
 - `CRON_SECRET`: already used by the file check. It also lets the schedule in `vercel.json` call `/api/portal/notifications` every 10 minutes, which retries failed emails (up to 5 tries) and sends the new files email.
 

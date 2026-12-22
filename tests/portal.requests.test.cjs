@@ -76,7 +76,7 @@ test("Requests & Quotes: SBD/client workflow, revision safety, isolation and pri
     } };
     // Who is emailed what is covered in portal.notifications.local.cjs; here, only that a client action queues something.
     const notifications = {
-      clientEmailsOn: () => true, projectClients: async () => [], teamRecipients: () => [], deliverSafely: async () => {},
+      clientEmailsOn: () => true, projectClients: async () => [], teamRecipients: async () => [], deliverSafely: async () => {},
       workflowEmails: ({ event, staff }) => staff ? [] : [{ action: event.action }],
       queueEmails: async (items, session) => { if (items.length) await db.collection("portalNotifications").insertMany(items, { session }); return []; },
     };

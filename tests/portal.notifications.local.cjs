@@ -37,7 +37,6 @@ test("portal emails", async (t) => {
   Object.assign(process.env, {
     MONGODB_URI: mongo.getUri(), BREVO_API_KEY: "fake-key-for-tests", CRON_SECRET: "cron-test",
     SBD_ADMIN_ORIGIN: "https://seniorbydesign.com", SBD_PORTAL_ORIGIN: "https://clients.seniorbydesign.com",
-    PORTAL_NOTIFICATION_EMAILS: "one@sbd.test, two@sbd.test",
   });
   delete process.env.PORTAL_CLIENT_EMAILS;
   const { getUsersCollection } = require("../lib/db.ts");
@@ -53,6 +52,10 @@ test("portal emails", async (t) => {
   const users = await getUsersCollection(), c = await collections(), queue = c.db.collection("portalNotifications");
   const add = async (email, extra = {}) => (await users.insertOne({ email, role: "external", emailVerifiedAt: new Date(), sessionVersion: 0, ...extra })).insertedId.toString();
   const staff = await add("team@sbd.test", { role: "team", portalAccess: true });
+  await add("Two@sbd.test", { role: "admin", portalAccess: true });
+  await add("website-only@sbd.test", { role: "team" });
+  await add("left@sbd.test", { role: "team", portalAccess: true, disabled: true });
+  await add("odd-client@owner.test", { portalAccess: true });
   const boss = await add("boss@owner.test"), viewer = await add("viewer@owner.test"), operator = await add("op@operator.test");
   const scoped = await add("scoped@owner.test"), off = await add("off@owner.test", { disabled: true }), unverified = await add("new@owner.test", { emailVerifiedAt: null });
   await c.organizations.insertMany([{ _id: "org1", name: "Owner Co", type: "company", active: true }, { _id: "org2", name: "Operator Co", type: "operator", active: true }]);
@@ -87,7 +90,7 @@ test("portal emails", async (t) => {
     assert.equal(rest.length, 0);
     assert.equal(ack.to, "boss@owner.test");
     assert.match(ack.subject, /We received your request/);
-    assert.equal(team.to, "one@sbd.test,two@sbd.test");
+    assert.equal(team.to, "team@sbd.test,two@sbd.test");
     assert.equal(team.replyTo, "boss@owner.test");
     assert.match(team.text, /boss@owner\.test from Owner Co/);
     assert.match(team.text, /Refresh the lobby/);
@@ -110,7 +113,7 @@ test("portal emails", async (t) => {
     await act(staff, "operator-authority", { value: true, note: "Owner agreed" });
     assert.deepEqual(taken(), []);
     await act(boss, "request-changes", { quote: "747", note: "Different fabric" });
-    assert.deepEqual(taken().map((m) => m.to), ["one@sbd.test,two@sbd.test"]);
+    assert.deepEqual(taken().map((m) => m.to), ["team@sbd.test,two@sbd.test"]);
     await act(staff, "reopen", { quote: "747", note: "Ready again" });
     assert.deepEqual(taken().map((m) => m.to), ["boss@owner.test", "op@operator.test"]);
   });
@@ -118,9 +121,9 @@ test("portal emails", async (t) => {
   await t.test("an approval tells the team and leaves approvers a receipt", async () => {
     await act(boss, "approve", { quote: "747", revision: (await project()).scopes[0].revision });
     const sent = taken();
-    assert.deepEqual(sent.map((m) => m.to), ["boss@owner.test", "one@sbd.test,two@sbd.test", "op@operator.test"]);
+    assert.deepEqual(sent.map((m) => m.to), ["boss@owner.test", "op@operator.test", "team@sbd.test,two@sbd.test"]);
     assert.match(sent[0].text, /Document: Quote 747\.pdf/);
-    assert.match(sent[1].subject, /^Quote 747 approved/);
+    assert.match(sent[2].subject, /^Quote 747 approved/);
   });
 
   await t.test("an answer goes back to whoever asked", async () => {
@@ -195,12 +198,13 @@ test("portal emails", async (t) => {
     process.env.PORTAL_CLIENT_EMAILS = "off";
     await act(boss, "report-delivery", { note: "Sofas arrived" });
     await act(staff, "status", { field: "order", value: "Ordered", note: "Placed" });
-    assert.deepEqual(taken().map((m) => m.to), ["one@sbd.test,two@sbd.test"]);
+    assert.deepEqual(taken().map((m) => m.to), ["team@sbd.test,two@sbd.test"]);
     delete process.env.PORTAL_CLIENT_EMAILS;
   });
 
-  await t.test("without a team list, the site's admin inbox is used", () => {
-    assert.deepEqual(teamRecipients({}), ["info@seniorbydesign.com"]);
-    assert.deepEqual(teamRecipients({ BREVO_ADMIN_EMAIL: "admin@sbd.test" }), ["admin@sbd.test"]);
+  await t.test("with no staff on the portal, the site's own inbox is used", async () => {
+    await users.updateMany({ role: { $in: ["admin", "team"] } }, { $set: { portalAccess: false } });
+    delete process.env.BREVO_ADMIN_EMAIL;
+    assert.deepEqual(await teamRecipients(), ["info@seniorbydesign.com"]);
   });
 });
