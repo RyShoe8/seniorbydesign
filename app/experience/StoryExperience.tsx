@@ -91,10 +91,10 @@ export default function StoryExperience({ content, portfolioImages, existingTest
     return (
       <div className={`${s.story} ${s.empty}`}>
         <span className={s.eyebrow}>{DEFAULT_COVER_EYEBROW}</span>
-        <h1>The brochure has not been written yet.</h1>
-        <p>Open the brochure builder to add the first content.</p>
-        <Link href="/admin/design-guide" className={s.button}>
-          Open the brochure builder
+        <h1>{isDraft ? "Start your brochure" : "Explore our work"}</h1>
+        <p>{isDraft ? "Open the brochure builder to add content." : "The digital brochure is unavailable. You can still browse our senior living portfolio."}</p>
+        <Link href={isDraft ? "/admin/design-guide" : "/portfolio"} className={s.button}>
+          {isDraft ? "Open the brochure builder" : "View portfolio"}
         </Link>
       </div>
     );

@@ -21,6 +21,16 @@ export default function HeroCarousel({
   const [paused, setPaused] = useState(false);
   const [held, setHeld] = useState(false);
   const activeRef = useRef(0);
+  const [preload, setPreload] = useState<number | null>(null);
+
+  // Leave bandwidth to the first photo. Warm only the next transition.
+  useEffect(() => {
+    if (paused || held || slides.length < 2) return;
+    const timer = window.setTimeout(() => {
+      if (!document.hidden) setPreload((active + 1) % slides.length);
+    }, INTERVAL_MS / 2);
+    return () => window.clearTimeout(timer);
+  }, [active, paused, held, slides.length]);
 
   const goTo = (next: number) => {
     const current = activeRef.current;
@@ -66,14 +76,14 @@ export default function HeroCarousel({
             aria-label={`${index + 1} of ${slides.length}`}
             aria-hidden={index !== active}
           >
-            <SeoImage
+            {(index === active || index === leaving || index === preload) && <SeoImage
               src={slide.src}
               alt={slide.alt}
               fill
-              priority={index === 0}
+              priority={index === 0 && active === 0}
               sizes={sizes}
               style={slide.position ? { objectPosition: slide.position } : undefined}
-            />
+            />}
           </div>
         ))}
       </div>

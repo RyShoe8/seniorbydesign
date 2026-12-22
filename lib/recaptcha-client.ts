@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Client-only: obtain reCAPTCHA v3 token. Requires the script in root layout.
+ * Client-only: obtain reCAPTCHA v3 token. Requires the script in the public layout.
  */
 
 export type RecaptchaAction = 'contact' | 'newsletter';

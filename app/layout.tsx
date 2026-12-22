@@ -1,7 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import Script from 'next/script'
 import './globals.css'
-import Providers from '@/components/Providers'
 import ConditionalLayout from '@/components/ConditionalLayout'
 import Analytics from '@/components/Analytics'
 import SchemaMarkup from '@/components/SchemaMarkup'
@@ -48,7 +46,6 @@ export const metadata: Metadata = {
   },
 }
 
-const recaptchaSiteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY
 
 export default function RootLayout({
   children,
@@ -58,17 +55,9 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        {recaptchaSiteKey ? (
-          <Script
-            src={`https://www.google.com/recaptcha/api.js?render=${recaptchaSiteKey}`}
-            strategy="afterInteractive"
-          />
-        ) : null}
         <SchemaMarkup />
         <Analytics />
-        <Providers>
-          <ConditionalLayout>{children}</ConditionalLayout>
-        </Providers>
+        <ConditionalLayout>{children}</ConditionalLayout>
       </body>
     </html>
   )

@@ -2,18 +2,8 @@
 
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import styles from './page.module.css';
-
-// Dynamically import PDF.js only on client side
-let pdfjsLib: any = null;
-
-const loadPDFJS = async () => {
-  if (typeof window !== 'undefined' && !pdfjsLib) {
-    pdfjsLib = await import('pdfjs-dist');
-    pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
-  }
-  return pdfjsLib;
-};
 
 interface PageSize {
   width: number;
@@ -21,12 +11,9 @@ interface PageSize {
   scale: number;
 }
 
-// Type for PDF document (using any since pdfjs-dist types aren't available at compile time)
-type PDFDocument = any;
-
 export default function BrochureViewer() {
   const router = useRouter();
-  const [pdfDoc, setPdfDoc] = useState<PDFDocument | null>(null);
+  const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -103,32 +90,34 @@ export default function BrochureViewer() {
     }
   }, [pdfDoc, zoomLevel]);
 
-  // Load PDF
+  // Keep PDF.js and its worker off every other page.
   useEffect(() => {
-    const loadPDF = async () => {
+    let current = true;
+    let task: PDFDocumentLoadingTask | undefined;
+    async function loadPDF() {
       try {
-        setLoading(true);
-        setError(null);
-
-        // Load PDF.js library first
-        const pdfjs = await loadPDFJS();
-        if (!pdfjs) {
-          throw new Error('Failed to load PDF.js library');
-        }
-
-        const loadingTask = pdfjs.getDocument('/files/SBD Interactive Brochure.pdf');
-        const pdf = await loadingTask.promise;
+        const pdfjs = await import('pdfjs-dist');
+        if (!current) return;
+        pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
+        task = pdfjs.getDocument({ url: '/files/SBD Interactive Brochure.pdf' });
+        const pdf = await task.promise;
+        if (!current) return;
         setPdfDoc(pdf);
         setTotalPages(pdf.numPages);
       } catch (err) {
+        if (!current) return;
         console.error('Error loading PDF:', err);
         setError('Failed to load PDF. Please try again.');
       } finally {
-        setLoading(false);
+        if (current) setLoading(false);
       }
-    };
+    }
 
-    loadPDF();
+    void loadPDF();
+    return () => {
+      current = false;
+      void task?.destroy();
+    };
   }, []);
 
   // Recalculate page size when PDF loads, window resizes, or zoom changes
@@ -140,66 +129,42 @@ export default function BrochureViewer() {
     }
   }, [pdfDoc, calculatePageSize, zoomLevel]);
 
-  // Render page to canvas
-  const renderPage = useCallback(async (pageNum: number, canvas: HTMLCanvasElement) => {
-    if (!pdfDoc || !canvas || pageSize.scale === 0) return;
-
-    try {
-      const page = await pdfDoc.getPage(pageNum);
-      const viewport = page.getViewport({ scale: pageSize.scale });
-
-      // Set canvas dimensions for high DPI displays (Android native quality)
-      const dpr = window.devicePixelRatio || 2; // Default to 2x for better quality
-      const displayWidth = Math.floor(pageSize.width);
-      const displayHeight = Math.floor(pageSize.height);
-
-      canvas.width = displayWidth * dpr;
-      canvas.height = displayHeight * dpr;
-
-      // Set CSS size to match display size
-      canvas.style.width = `${displayWidth}px`;
-      canvas.style.height = `${displayHeight}px`;
-
-      const context = canvas.getContext('2d', { alpha: false }); // Disable alpha for better performance
-      if (!context) return;
-
-      // Scale context for high DPI displays
-      context.scale(dpr, dpr);
-
-      // Improve rendering quality
-      context.imageSmoothingEnabled = true;
-      context.imageSmoothingQuality = 'high';
-
-      const renderContext = {
-        canvasContext: context,
-        viewport: viewport,
-      };
-
-      await page.render(renderContext).promise;
-    } catch (err) {
-      console.error('Error rendering page:', err);
-    }
-  }, [pdfDoc, pageSize]);
-
-  // Render pages when current page or page size changes
+  // A swipe, zoom or resize can arrive before the previous page finishes.
+  // Cancel that render before PDF.js reuses the same canvas.
   useEffect(() => {
-    if (!pdfDoc || pageSize.width === 0) return;
+    if (!pdfDoc || !pageSize.width) return;
+    const pdf = pdfDoc;
+    const tasks: RenderTask[] = [];
+    let current = true;
 
-    if (isMobile) {
-      // Mobile: Render single page
-      if (leftCanvasRef.current) {
-        renderPage(currentPage, leftCanvasRef.current);
-      }
-    } else {
-      // Desktop: Render two pages side-by-side
-      if (leftCanvasRef.current) {
-        renderPage(currentPage, leftCanvasRef.current);
-      }
-      if (rightCanvasRef.current && currentPage < totalPages) {
-        renderPage(currentPage + 1, rightCanvasRef.current);
+    async function draw(pageNum: number, canvas: HTMLCanvasElement | null) {
+      if (!canvas) return;
+      try {
+        const page = await pdf.getPage(pageNum);
+        if (!current) return;
+        const viewport = page.getViewport({ scale: pageSize.scale });
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.floor(viewport.width * dpr);
+        canvas.height = Math.floor(viewport.height * dpr);
+        canvas.style.width = `${viewport.width}px`;
+        canvas.style.height = `${viewport.height}px`;
+        const task = page.render({ canvas, viewport, transform: [dpr, 0, 0, dpr, 0, 0] });
+        tasks.push(task);
+        await task.promise;
+      } catch (err) {
+        if (!current) return;
+        console.error('Error rendering page:', err);
+        setError('Failed to display this page. Please try again.');
       }
     }
-  }, [pdfDoc, currentPage, pageSize, isMobile, totalPages, renderPage]);
+
+    void draw(currentPage, leftCanvasRef.current);
+    if (!isMobile && currentPage < totalPages) void draw(currentPage + 1, rightCanvasRef.current);
+    return () => {
+      current = false;
+      tasks.forEach(task => task.cancel());
+    };
+  }, [pdfDoc, currentPage, pageSize, isMobile, totalPages]);
 
   // Navigation handlers
   const goToPage = useCallback((pageNum: number) => {
@@ -212,11 +177,9 @@ export default function BrochureViewer() {
     if (isMobile) {
       goToPage(currentPage + 1);
     } else {
-      // Desktop: Move forward by 2 pages (show next pair)
-      const nextStartPage = currentPage + 2;
-      goToPage(Math.min(nextStartPage, totalPages));
+      goToPage(currentPage + 2);
     }
-  }, [currentPage, totalPages, isMobile, goToPage]);
+  }, [currentPage, isMobile, goToPage]);
 
   const prevPage = useCallback(() => {
     if (isMobile) {
