@@ -1,56 +1,12 @@
-import { collections } from "@/lib/portal/db";
 import { failure, json, requirePortalActor } from "@/lib/portal/server";
-import { canRead, isStaff } from "@/lib/portal/policy";
-import { clientQuoteRow } from "@/lib/portal/requests";
-import { sourcePath } from "@/lib/sharepoint/files";
-import { visibleSpaces } from "@/lib/portal/spaces";
-import { visibleDocuments } from "@/lib/portal/visibility";
+import { readProjects } from "@/lib/portal/project-view";
+
 export const dynamic = "force-dynamic";
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const actor = await requirePortalActor(),
-      c = await collections(),
-      ids = actor.memberships.map((m) => m.organizationId);
-    const candidates = await c.projects
-      .find(
-        isStaff(actor)
-          ? {}
-          : {
-              archived: false,
-              $or: [{ companyId: { $in: ids } }, { operatorId: { $in: ids } }],
-            },
-      )
-      .sort({ name: 1 })
-      .toArray();
-    const projects = candidates.filter(project => canRead(actor, project));
-    const orgIds = [
-      ...new Set(projects.flatMap((p) => [p.companyId, p.operatorId])),
-    ];
-    const organizations = await c.organizations
-      .find({ _id: { $in: orgIds } })
-      .project({ _id: 1, name: 1, type: 1 })
-      .toArray();
-    return json({
-      actor,
-      // Sync bookkeeping is internal and can hold staff-only values such as quoted amounts.
-      projects: projects.map(({ spaces, smartsheet, sheetQuoteRows, clientNotified, filesFolder, filesFolderAuto, filesSync, ...p }) => ({
-        ...p,
-        spaces: visibleSpaces(spaces, isStaff(actor)),
-        ...(sheetQuoteRows ? { sheetQuoteRows: isStaff(actor) ? sheetQuoteRows : sheetQuoteRows.map(clientQuoteRow) } : {}),
-        ...(isStaff(actor) && smartsheet?.details ? { smartsheetDetails: smartsheet.details } : {}),
-        ...(isStaff(actor) && filesFolder ? { filesFolder } : {}),
-        ...(isStaff(actor) && filesSync ? { filesSync } : {}),
-        request: p.request ? (isStaff(actor) ? p.request : (({ quotedAmount, internalNotes, notes, ...request }) => request)(p.request)) : undefined,
-        // Where a file came from and where its bytes are kept stay on the server; files open through /api/portal/documents.
-        // Documents SBD has hidden are left out for clients entirely.
-        documents: visibleDocuments(p.documents, isStaff(actor)).map(({ url, storageId, contentHash, sourceKey, sourceItemId, ...d }) => {
-          let sourceLocation: string | undefined;
-          if (isStaff(actor)) { try { sourceLocation = sourcePath(url); } catch { /* Legacy portal file, not a SharePoint source. */ } }
-          return { ...d, ...(sourceLocation ? { sourceLocation } : {}) };
-        }),
-      })),
-      organizations,
-    });
+    const actor = await requirePortalActor();
+    const overview = request && new URL(request.url).searchParams.get("view") === "overview";
+    return json(await readProjects(actor, overview));
   } catch (error) {
     return failure(error);
   }

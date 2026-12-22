@@ -84,7 +84,7 @@ test("Requests & Quotes: SBD/client workflow, revision safety, isolation and pri
       const filename = path.resolve(__dirname, "..", file);
       const routeModule = new Module(filename);
       const nativeRequire = Module.createRequire(filename);
-      routeModule.require = id => ({ "@/lib/sharepoint/boundary": require("../lib/sharepoint/boundary.ts"), "@/lib/sharepoint/auto": { checkedProjectFolder: async (_, url) => require("../lib/sharepoint/files.ts").sourcePath(url) }, "@/lib/sharepoint/files": require("../lib/sharepoint/files.ts"), "@/lib/portal/client-updates": { announceProject: async () => {} }, "@/lib/portal/notifications": notifications, "@/lib/portal/db": database, "@/lib/portal/server": server, "@/lib/portal/policy": policy, "@/lib/portal/requests": requestHelpers, "@/lib/portal/project-fields": require("../lib/portal/project-fields.ts"), "@/lib/portal/visibility": require("../lib/portal/visibility.ts"), "@/lib/portal/spaces": require("../lib/portal/spaces.ts"), "@/lib/smartsheet/sync": { pushProjectSafely: async () => {} } }[id] || nativeRequire(id));
+      routeModule.require = id => id === "@/lib/portal/project-view" ? loadRoute("lib/portal/project-view.ts") : ({ "@/lib/portal/reports": require("../lib/portal/reports.ts"), "@/lib/sharepoint/boundary": require("../lib/sharepoint/boundary.ts"), "@/lib/sharepoint/auto": { checkedProjectFolder: async (_, url) => require("../lib/sharepoint/files.ts").sourcePath(url) }, "@/lib/sharepoint/files": require("../lib/sharepoint/files.ts"), "@/lib/portal/client-updates": { announceProject: async () => {} }, "@/lib/portal/notifications": notifications, "@/lib/portal/db": database, "@/lib/portal/server": server, "@/lib/portal/policy": policy, "@/lib/portal/requests": requestHelpers, "@/lib/portal/project-fields": require("../lib/portal/project-fields.ts"), "@/lib/portal/visibility": require("../lib/portal/visibility.ts"), "@/lib/portal/spaces": require("../lib/portal/spaces.ts"), "@/lib/smartsheet/sync": { pushProjectSafely: async () => {} } }[id] || nativeRequire(id));
       routeModule._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, filename);
       return routeModule.exports;
     };
@@ -166,6 +166,21 @@ test("Requests & Quotes: SBD/client workflow, revision safety, isolation and pri
     assert.ok(history.some(e => e.action === "request-changes" && e.note.includes("fabric")));
     assert.ok(history.every(e => !e.document && !e.before && !e.after));
     assert.ok(await db.collection("portalNotifications").countDocuments() > 0);
+    // A handoff must remain reachable even when sync/import activity fills the feed.
+    ok(await action(customer, "report-payment", { note: "Deposit sent" }));
+    const report = await collections.events.findOne({ action: "report-payment" });
+    await collections.events.insertMany(Array.from({ length: 101 }, (_, i) => ({
+      _id: randomUUID(), projectId, action: "import", at: new Date(+report.at + i + 1), note: "import",
+    })));
+    actor = staff;
+    const openReports = await (await projects.GET()).json();
+    assert.equal(openReports.projects[0].pendingReport, true);
+    const feed = await (await workflow.GET(new Request(`http://localhost/api/portal/workflow?project=${projectId}`))).json();
+    assert.ok(feed.some(event => event._id === report._id));
+    const priorPayment = (await current()).payment;
+    ok(await action(staff, "resolve-report", { requestId: report._id, resolution: "accepted", note: "Checking receipt" }));
+    assert.equal((await current()).payment, priorPayment);
+    assert.equal((await (await projects.GET()).json()).projects[0].pendingReport, undefined);
     await collections.projects.updateOne({ _id: projectId }, { $set: { archived: true } });
     assert.equal((await action(customer, "request-changes", { quote: "747", note: "Archived" })).status, 404);
     // The same atomic endpoint backs the SBD prototype's New/Edit dialog.
@@ -203,6 +218,13 @@ test("Requests & Quotes: SBD/client workflow, revision safety, isolation and pri
     const visible = customerProjects.projects.find(p => p._id === created._id);
     assert.equal(visible.request.quotedAmount, undefined);
     assert.equal(visible.request.contactName, "Client contact");
+    const summary = await (await projects.GET(new Request("http://localhost/api/portal/projects?view=overview"))).json();
+    const card = summary.projects.find(p => p._id === created._id);
+    assert.equal(card.name, created.name);
+    assert.equal(card.request.contactName, undefined);
+    assert.equal(card.request.notes, undefined);
+    assert.equal(card.request.stage, "Quote Sent");
+    assert.equal(card.request.quoteReference, "DRAFT-748", "overview quick search includes unpublished quote references");
 
   } finally { await client.close(); await mongo.stop(); }
 });

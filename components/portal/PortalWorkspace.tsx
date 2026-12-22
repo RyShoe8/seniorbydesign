@@ -12,6 +12,9 @@ import type { Project, Organization, SheetQuoteRow } from "@/lib/portal/types";
 export type DisplayProject = Omit<Project, "documents" | "spaces" | "smartsheet" | "sheetQuoteRows"> & {
   documents: (Omit<Project["documents"][number], "url"> & { sourceLocation?: string })[];
   spaces?: DisplaySpace[];
+  canApprove?: boolean;
+  canReport?: boolean;
+  pendingReport?: boolean;
   smartsheetDetails?: Record<string, string>;
   /** Clients receive these without `rowId` and `details`. */
   sheetQuoteRows?: (Pick<SheetQuoteRow, "quote" | "name" | "install" | "projectPhase" | "status"> & Partial<Pick<SheetQuoteRow, "rowId" | "details">>)[];
@@ -204,6 +207,7 @@ export function PortalShell({
         <nav aria-label="Portal navigation">
           {navigation.map(([key, label]) => (
             <Link
+              prefetch={false}
               href={`/portal/${key}`}
               key={key}
               className={`portal-nav-item ${tab === key ? "active" : ""}`}
@@ -323,9 +327,16 @@ export function PortalPortfolio({
         (staff && view === "projects" && filter === "archived")) &&
       (!org || [p.companyId, p.operatorId].includes(org)),
   );
+  // Start on the same calendar day as the server, then use the viewer's day.
+  // Installation dates are stored as YYYY-MM-DD without a time zone.
+  const [useLocalDay, setUseLocalDay] = useState(false);
+  useEffect(() => { setUseLocalDay(true); }, []);
+  const now = new Date();
+  const offset = useLocalDay ? now.getTimezoneOffset() * 60_000 : 0;
+  const today = new Date(now.getTime() - offset).toISOString().slice(0, 10);
   const scheduled = scopeProjects
     .map((p) => ({ project: p, install: projectInstall(p) }))
-    .filter(({ install }) => install && install >= new Date().toLocaleDateString("en-CA"))
+    .filter(({ install }) => install && install >= today)
     .sort((a, b) => a.install!.localeCompare(b.install!));
   const filtered = scopeProjects.filter(
     (p) =>
@@ -371,7 +382,6 @@ export function PortalPortfolio({
     <>
       {overview && !staff ? <header className="portal-welcome">
         <div className="portal-welcome-copy"><span className="portal-eyebrow">YOUR CLIENT PORTAL</span><h1>Welcome, <em>{welcomeName}</em></h1><p>{description}</p></div>
-        <div className="portal-welcome-photo"><Image src="/images/senior-living-newsletter-hero-design-sbd.jpg" alt="" fill priority sizes="(max-width: 760px) 100vw, 640px" /></div>
       </header> : <div className="portal-page-heading">
         <div>
           <span className="portal-eyebrow">

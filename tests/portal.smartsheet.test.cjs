@@ -139,8 +139,8 @@ test("the Smartsheet client can only update existing cells: no deletes, no new r
   const writers = source.match(/`\/sheets\/\$\{sheetId\}\/rows`, \{ method: "(\w+)"/g);
   assert.deepEqual(writers, ['`/sheets/${sheetId}/rows`, { method: "PUT"']);
 });
-test("internal notes and sheet status never reach client accounts", () => {
-  const route = fs.readFileSync(path.join(__dirname, "../app/api/portal/projects/route.ts"), "utf8");
+test("internal notes and raw sheet details never reach client accounts", () => {
+  const route = fs.readFileSync(path.join(__dirname, "../lib/portal/project-view.ts"), "utf8");
   assert.match(route, /quotedAmount, internalNotes, notes, \.\.\.request/);
   assert.match(route, /isStaff\(actor\) && smartsheet\?\.details/);
   assert.match(route, /isStaff\(actor\) \? sheetQuoteRows : sheetQuoteRows\.map\(clientQuoteRow\)/);

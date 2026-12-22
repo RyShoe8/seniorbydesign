@@ -3,21 +3,14 @@ import { smartsheetHint } from "@/lib/smartsheet/field-hints";
 import {
   PortalShell,
   PortalPortfolio,
-  type DisplayProject,
 } from "./PortalWorkspace";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ProjectRequestsQuotes, RequestPipeline } from "./RequestsQuotes";
 import { ProjectEditor } from "./ProjectEditor";
-import OrganizationDirectory from "./OrganizationDirectory";
-import SmartsheetPanel from "./SmartsheetPanel";
-import ProjectFiles from "./ProjectFiles";
-import PhotoSpaces from "./PhotoSpaces";
-import { ProjectPeople } from "./OrganizationDirectory";
 import SourceTooltip from "./SourceTooltip";
 import { activityLabel, resolutionLabel } from "./activity";
 import { ask } from "./Ask";
-import FileIngest from "./FileIngest";
 import { projectSections, sectionFromHash } from "./sections";
 import Link from "next/link";
 
@@ -25,12 +18,9 @@ import { ApprovalQueue } from "./PortalDirectories";
 import { ProjectProgress, ProjectOperations, ReportReply } from "./ProjectWorkflow";
 import { needsDecision, needsRevision, projectAction } from "@/lib/portal/requests";
 import { signOut } from "next-auth/react";
-import type {
-  Actor,
-  Organization,
-  Membership,
-  Project,
-} from "@/lib/portal/types";
+import dynamic from "next/dynamic";
+import { operationalReports } from "@/lib/portal/reports";
+import { api, usePortalData, type PortalData } from "./usePortalData";
 import "./portal.css";
 import "./portal-work.css";
 import "./organization-access.css";
@@ -38,39 +28,18 @@ import "@/components/brand/workspace-theme.css";
 import "./portal-hotel.css";
 
 
-type ViewProject = DisplayProject;
-type Preview = {
-  id: string;
-  changes: {
-    name: string;
-    action: string;
-    company: string;
-    operator: string;
-  }[];
-  warnings: string[];
-  newOrganizations: string[];
-  documents: number;
-};
-async function api(path: string, data?: unknown) {
-  const res = await fetch(
-    `/api/portal/${path}`,
-    data
-      ? {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(data),
-        }
-      : { cache: "no-store" },
-  );
-  const value = await res.json();
-  if (!res.ok) throw new Error(value.error || "Request failed");
-  return value;
-}
-export default function PortalApp({
-  management = false,
-}: {
-  management?: boolean;
-}) {
+const pending = () => <p role="status">Loading…</p>;
+const SmartsheetPanel = dynamic(() => import("./SmartsheetPanel"), { loading: pending });
+const OrganizationDirectory = dynamic(() => import("./OrganizationDirectory"), { loading: pending });
+const ProjectPeople = dynamic(() => import("./OrganizationDirectory").then(m => m.ProjectPeople), { loading: pending });
+const ProjectFiles = dynamic(() => import("./ProjectFiles"), { loading: pending });
+const FileIngest = dynamic(() => import("./FileIngest"), { loading: pending });
+const PhotoSpaces = dynamic(() => import("./PhotoSpaces"), { loading: pending });
+
+const ProjectImport = dynamic(() => import("./ProjectImport"), { loading: pending });
+const origins = ["overview", "projects", "remodels", "requests", "approvals", "orders"];
+
+export default function PortalApp({ initial }: { initial?: PortalData }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -78,18 +47,14 @@ export default function PortalApp({
   const route = pathname.split("/").slice(2).map(decodeURIComponent);
   const createKind = route[1] || "project";
   const createMethod = route[2] || "";
-  const [projects, setProjects] = useState<ViewProject[]>([]),
-    [organizations, setOrganizations] = useState<Organization[]>([]),
-    [actor, setActor] = useState<Actor | null>(null),
-    [members, setMembers] = useState<Membership[]>([]);
-  const [tab, setTab] = useState(route[0] || "overview"),
-    [selected, setSelected] = useState(route[0] === "projects" ? route[1] || "" : ""),
-    [search, setSearch] = useState(""),
-    [org, setOrg] = useState(""),
+  const tab = route[0] || "overview";
+  const selected = tab === "projects" ? route[1] || "" : "";
+  const from = searchParams.get("from") || "projects";
+  const detailOrigin = origins.includes(from) ? from : "projects";
+  const [search, setSearch] = useState(""),
+    [org, setOrg] = useState(organizationQuery),
     [message, setMessage] = useState(""),
-    [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false);
-  const [detailOrigin, setDetailOrigin] = useState("projects");
   const [detailSection, setDetailSection] = useState<string>("overview");
   const [detailTarget, setDetailTarget] = useState("");
   useEffect(() => {
@@ -104,29 +69,12 @@ export default function PortalApp({
     return () => { window.removeEventListener("hashchange", readSection); window.removeEventListener("popstate", readSection); };
   }, [selected]);
   const importing = tab === "create" && createMethod === "import" && createKind !== "company";
+  const [source, setSource] = useState("");
   useEffect(() => {
-    const parts = pathname.split("/").slice(2).map(decodeURIComponent);
-    setTab(parts[0] === "imports" ? "create" : parts[0] || "overview");
-    setSelected(parts[0] === "projects" ? parts[1] || "" : "");
-    const query = new URLSearchParams(window.location.search);
     setOrg(organizationQuery);
-    const origin = query.get("from") || "projects";
-    setDetailOrigin(["overview", "projects", "remodels", "requests", "approvals", "orders"].includes(origin) ? origin : "projects");
-  }, [pathname, organizationQuery]);
-  const [history, setHistory] = useState<
-    {
-      _id: string;
-      createdAt: string;
-      rolledBack?: boolean;
-      changes: { name: string }[];
-    }[]
-  >([]);
-  const [preview, setPreview] = useState<Preview | null>(null),
-    [source, setSource] = useState("");
-  useEffect(() => {
     setSource("");
-    setPreview(null);
   }, [pathname, organizationQuery]);
+  const [historyRetry, setHistoryRetry] = useState(0);
   const [events, setEvents] = useState<
     {
       _id: string;
@@ -137,81 +85,28 @@ export default function PortalApp({
       resolution?: string;
     }[]
   >([]);
-  const [invitations, setInvitations] = useState<
-    {
-      email: string;
-      organizationId: string;
-      role: string;
-      projectIds?: string[];
-      delivery: string;
-      expiresAt: string;
-    }[]
-  >([]);
-  const refreshing = useRef(false);
-  const hasDraft = useRef(false);
+  const showDirectory = tab === "organizations" || (!!selected && detailSection === "contacts");
+  const { projects, actor, organizations, directory: accounts, members, invitations, loading, load } =
+    usePortalData(pathname, busy, showDirectory, setMessage, initial);
   const staff = actor?.role === "admin" || actor?.role === "team";
-  const load = useCallback(async () => {
-    hasDraft.current = false;
-    const [p, o] = await Promise.all([api("projects"), api("organizations")]);
-    setProjects(p.projects);
-    setActor(p.actor);
-    setOrganizations([
-      ...new Map<string, Organization>(
-        [...p.organizations, ...o.organizations].map(
-          (organization: Organization) => [organization._id, organization],
-        ),
-      ).values(),
-    ]);
-    setMembers(o.members);
-    setInvitations(o.invitations);
-  }, []);
+  const project = projects.find(p => p._id === selected);
+  const historyId = detailSection === "quotes" || detailSection === "contacts" ? project?._id : undefined;
+  const historyVersion = historyId ? project?.version : undefined;
   useEffect(() => {
-    load()
-      .catch((e) => setMessage(e.message))
-      .finally(() => setLoading(false));
-  }, [load]);
-  useEffect(() => {
-    const refresh = async () => {
-      // Keep edits intact: forms use project versions as keys.
-      if (document.visibilityState !== "visible" || busy || refreshing.current || hasDraft.current ||
-          document.querySelector("dialog[open]") ||
-          document.activeElement?.closest("input, textarea, select, [contenteditable=true]")) return;
-      refreshing.current = true;
-      try {
-        const data = await api("projects");
-        setProjects(current => JSON.stringify(current) === JSON.stringify(data.projects) ? current : data.projects);
-      } catch { /* Keep the last good view; the next refresh retries. */ }
-      finally { refreshing.current = false; }
-    };
-    const markDraft = (event: Event) => {
-      if ((event.target as HTMLElement)?.closest("form:not([data-ask])")) hasDraft.current = true;
-    };
-    const onFocus = () => { void refresh(); };
-    document.addEventListener("input", markDraft);
-    document.addEventListener("change", markDraft);
-    const timer = window.setInterval(onFocus, 30000);
-    window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", onFocus);
-    return () => { document.removeEventListener("input", markDraft); document.removeEventListener("change", markDraft); window.clearInterval(timer); window.removeEventListener("focus", onFocus); document.removeEventListener("visibilitychange", onFocus); };
-  }, [busy]);
-  useEffect(() => { hasDraft.current = false; }, [pathname]);
-  useEffect(() => {
-    if (importing && staff)
-      api("imports")
-        .then(setHistory)
-        .catch((e) => setMessage(e.message));
-  }, [importing, staff, projects]);
-  useEffect(() => {
-    if (selected)
-      api(`workflow?project=${encodeURIComponent(selected)}`)
-        .then(setEvents)
-        .catch((e) => setMessage(e.message));
-  }, [selected, projects]);
-  async function run(fn: () => Promise<unknown>) {
+    if (!historyId) return;
+    let current = true;
+    setEvents([]);
+    api(`workflow?project=${encodeURIComponent(historyId)}`)
+      .then(data => { if (current) setEvents(data); })
+      .catch(error => { if (current) setMessage(error.message); });
+    return () => { current = false; };
+  }, [historyId, historyVersion, historyRetry]);
+  async function run(fn?: () => Promise<unknown>) {
     setBusy(true);
     setMessage("");
     try {
-      await fn();
+      if (fn) await fn();
+      else setHistoryRetry(value => value + 1);
       await load();
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Please try again.");
@@ -219,82 +114,11 @@ export default function PortalApp({
       setBusy(false);
     }
   }
-  let importRows: {
-    index: number;
-    companyIndex?: number;
-    name: string;
-    payment: string;
-    company: string;
-    companyId: string;
-    operator: string;
-  }[] = [];
-  try {
-    const raw = JSON.parse(source);
-    if (Array.isArray(raw))
-      importRows = raw.map((r, index) => ({
-        index,
-        name: r.name || "",
-        payment: r.payment || "",
-        company: r.companyName || "",
-        companyId: r.companyId || "",
-        operator: typeof r.operator === "string" ? r.operator : "",
-      }));
-    else if (Array.isArray(raw.companies))
-      importRows = raw.companies.flatMap(
-        (
-          c: {
-            companyname: string;
-            companyid: string;
-            projects: {
-              name: string;
-              payment: string;
-              operator: { operatorname: string };
-            }[];
-          },
-          companyIndex: number,
-        ) =>
-          c.projects.map((r, index) => ({
-            index,
-            companyIndex,
-            name: r.name || "",
-            payment: r.payment || "",
-            company: c.companyname || "",
-            companyId: c.companyid || "",
-            operator: r.operator?.operatorname || "",
-          })),
-      );
-  } catch {}
-  function correctImport(
-    row: (typeof importRows)[number],
-    field: string,
-    value: string,
-  ) {
-    try {
-      const raw = JSON.parse(source);
-      if (Array.isArray(raw)) {
-        if (field === "company" || field === "companyId") {
-          for (const r of raw)
-            if (r.companyId === row.companyId)
-              r[field === "company" ? "companyName" : "companyId"] = value;
-        } else raw[row.index][field] = value;
-      } else {
-        const c = raw.companies[row.companyIndex!];
-        if (field === "company") c.companyname = value;
-        else if (field === "companyId") c.companyid = value;
-        else if (field === "operator")
-          c.projects[row.index].operator.operatorname = value;
-        else c.projects[row.index][field] = value;
-      }
-      setSource(JSON.stringify(raw, null, 2));
-      setPreview(null);
-    } catch {
-      setMessage("The file contents are not valid. Undo the last edit and try again.");
-    }
-  }
-  const project = projects.find((p) => p._id === selected);
   const shown = project?._id;
   useEffect(() => {
-    if (shown && detailTarget) document.getElementById(detailTarget)?.scrollIntoView({ block: "start" });
+    if (!shown || !detailTarget || detailTarget === "payment") return;
+    const target = document.getElementById(detailTarget);
+    if (target) target.scrollIntoView({ block: "start" });
   }, [shown, detailSection, detailTarget]);
   const name = (id: string) =>
     organizations.find((o) => o._id === id)?.name || id.split(":")[1];
@@ -305,7 +129,7 @@ export default function PortalApp({
     );
   const manageable = organizations.filter((o) => canManage(o._id));
   const canAccessAccountTeam = staff || manageable.length > 0;
-  const directory = {organizations:manageable,members,invitations,projects,staff,actorId:actor?.id||"",reload:load,send:(data:unknown)=>api("organizations",data)};
+  const directory = {organizations:accounts?.filter(o => canManage(o._id)) || [],members,invitations,projects,staff,actorId:actor?.id||"",reload:load,send:(data:unknown)=>api("organizations",data)};
   useEffect(() => {
     if (!loading && tab === "organizations" && !canAccessAccountTeam) {
       router.replace("/portal/overview");
@@ -369,7 +193,7 @@ export default function PortalApp({
       organization={
         staff
           ? "Senior By Design"
-          : manageable[0]?.name || organizations[0]?.name || "Your workspace"
+          : organizations.find(o => actor?.memberships.some(m => m.organizationId === o._id))?.name || "Your workspace"
       }
       navigation={navigation}
       navigate={navigate}
@@ -379,7 +203,7 @@ export default function PortalApp({
       name={name}
       badges={{
         overview: projects.filter((p) => !p.archived && projectAction(p, staff).owner === (staff ? "sbd" : "client")).length,
-        approvals: projects.filter((p) => !p.archived && (staff ? needsRevision(p) : needsDecision(p))).length,
+        approvals: projects.filter((p) => !p.archived && (staff ? needsRevision(p) : p.canApprove && needsDecision(p))).length,
       }}
     >
       {((staff && ["create", "smartsheet"].includes(tab)) || (tab === "organizations" && canAccessAccountTeam)) && (
@@ -450,7 +274,7 @@ export default function PortalApp({
       {message && (
         <div className="portal-alert portal-status-message" role="status">
           <span>{message}</span>
-          <button className="secondary" onClick={() => run(load)}>
+          <button className="secondary" onClick={() => run()}>
             Retry
           </button>
         </div>
@@ -487,7 +311,7 @@ export default function PortalApp({
       {project && tab === "projects" && (
         <div className="portal-project-detail">
           <button className="portal-text-button portal-back" onClick={() => navigate(detailOrigin)}>
-            ← All projects
+            ← {navigation.find(([key]) => key === detailOrigin)?.[1] || "All projects"}
           </button>
           <div className="portal-work-heading portal-detail-title">
             <div>
@@ -503,17 +327,17 @@ export default function PortalApp({
             }}>
             {projectSections.map(([key, label]) => (
               <option key={key} value={key}>
-                {label}{key === "quotes" && (staff ? needsRevision(project) : needsDecision(project)) ? " (action needed)" : ""}
+                {label}{key === "quotes" && (staff ? needsRevision(project) : project.canApprove && needsDecision(project)) ? " (action needed)" : ""}
               </option>
             ))}
           </select>
-          <div className="portal-detail-summary" data-overview={detailSection === "overview"}>
+          {detailSection === "overview" && <div className="portal-detail-summary">
             <ProjectProgress project={project} staff={staff} showTimeline={false} />
-          </div>
+          </div>}
           <nav className="portal-detail-nav portal-project-tabs" aria-label="Project sections">
-            {projectSections.map(([key, label]) => <a key={key} href={`#${key}`} aria-current={detailSection === key ? "page" : undefined} className={detailSection === key ? "active" : ""} onClick={e => { e.preventDefault(); setDetailSection(key); setDetailTarget(""); window.history.pushState(null, "", `#${key}`); }}>{label}{key === "quotes" && (staff ? needsRevision(project) : needsDecision(project)) && <span className="portal-tab-dot"><span className="portal-sr-only"> (action needed)</span></span>}{key === "documents" && project.documents.some(d => !d.historical) && <span className="portal-tab-count">{project.documents.filter(d => !d.historical).length}</span>}</a>)}
+            {projectSections.map(([key, label]) => <a key={key} href={`#${key}`} aria-current={detailSection === key ? "page" : undefined} className={detailSection === key ? "active" : ""} onClick={e => { e.preventDefault(); setDetailSection(key); setDetailTarget(""); window.history.pushState(null, "", `#${key}`); }}>{label}{key === "quotes" && (staff ? needsRevision(project) : project.canApprove && needsDecision(project)) && <span className="portal-tab-dot"><span className="portal-sr-only"> (action needed)</span></span>}{key === "documents" && project.documents.some(d => !d.historical) && <span className="portal-tab-count">{project.documents.filter(d => !d.historical).length}</span>}</a>)}
           </nav>
-          <div hidden={detailSection !== "overview"}>
+          {detailSection === "overview" && (
           <div className="portal-panel portal-project-context">
             <h2 className="portal-sr-only">Overview</h2>
             <dl className="portal-project-facts">
@@ -527,7 +351,10 @@ export default function PortalApp({
             {staff && project.smartsheetDetails && <details className="portal-sheet-details"><summary>All Smartsheet details ({Object.keys(project.smartsheetDetails).length})</summary><dl>{Object.entries(project.smartsheetDetails).map(([title, value]) => <div key={title}><dt>{title}</dt><dd>{value}</dd></div>)}</dl></details>}
             <ProjectProgress project={project} showStats={false} />
           </div>
-          </div>
+          )}
+          {detailSection === "quotes" && project.request?.sheetStatus && (
+            <p className="portal-muted">Smartsheet status · {project.request.sheetStatus}. Quote decisions are recorded separately below.</p>
+          )}
           {detailSection === "quotes" && <ProjectRequestsQuotes project={project} staff={staff} actor={actor} busy={busy} workflow={workflow} events={events} />}
           {detailSection === "documents" && <>
             <ProjectFiles project={project} presentation admin={actor?.role === "admin"} staff={staff} onChanged={load} tools={false} />
@@ -535,8 +362,14 @@ export default function PortalApp({
             {actor?.role === "admin" && <section className="portal-panel"><FileIngest key={project._id} project={project} onChanged={load} /></section>}
           </>}
           {detailSection === "photos" && <PhotoSpaces key={project._id} project={project} staff={staff} onChanged={load} />}
-          {detailSection === "orders" && (["orders", "payment"] as const).map(section => <ProjectOperations key={`${project._id}-${section}`} project={project} section={section} staff={staff} canManage={!!(staff || canManage(project.companyId) || canManage(project.operatorId))} busy={busy} workflow={workflow} />)}
-          {detailSection === "contacts" && <section className="portal-panel" id="contacts"><h2>People</h2>{canAccessAccountTeam && <ProjectPeople key={project._id} {...directory} project={project} />}
+          {detailSection === "orders" && project.pendingReport && (
+            <p className="portal-alert" role="status">
+              {staff ? "A client update needs a reply." : "SBD is reviewing your update."}{" "}
+              <a href="#activity">View history</a>
+            </p>
+          )}
+          {detailSection === "orders" && (detailTarget === "payment" ? ["payment", "orders"] as const : ["orders", "payment"] as const).map(section => <ProjectOperations key={`${project._id}-${section}`} project={project} section={section} staff={staff} canManage={!!(staff || project.canReport)} busy={busy} workflow={workflow} />)}
+          {detailSection === "contacts" && <section className="portal-panel" id="contacts"><h2>People</h2>{canAccessAccountTeam && accounts && <ProjectPeople key={project._id} {...directory} project={project} />}
               <dl className="portal-request-summary">
                 {project.request?.contactName && <div><dt>Primary contact</dt><dd>{project.request.contactName}</dd></div>}
                 {project.request?.contactEmail && <div><dt>Contact email</dt><dd><a href={`mailto:${project.request.contactEmail}`}>{project.request.contactEmail}</a></dd></div>}
@@ -567,10 +400,13 @@ export default function PortalApp({
                 </button>
               )}
           </section>}
-          <section className="portal-panel" id="activity" hidden={detailSection !== "contacts"}>
+          {detailSection === "contacts" && <section className="portal-panel" id="activity">
             <h2>History</h2>
             {!events.length && <p className="portal-empty-copy">Updates to this project will appear here.</p>}
-            {events.map((e) => (
+            {events.slice().sort((a, b) => {
+              const pending = (event: typeof a) => Number(!event.resolution && operationalReports.includes(event.action));
+              return pending(b) - pending(a);
+            }).map((e) => (
               <div className="portal-row" key={e._id}>
                 <div>
                   <strong>{activityLabel(e.action)}</strong>
@@ -582,222 +418,15 @@ export default function PortalApp({
                 </div>
                 {staff &&
                   !e.resolution &&
-                  [
-                    "report-payment",
-                    "report-delivery",
-                    "delivery-issue",
-                    "request-install",
-                    "request-changes",
-                  ].includes(e.action) && (
+                  [...operationalReports, "request-changes"].includes(e.action) && (
                     <ReportReply busy={busy} send={(resolution, note) => workflow("resolve-report", { requestId: e._id, resolution, note })} />
                   )}
               </div>
             ))}
-          </section>
+          </section>}
         </div>
       )}
-      {importing && staff && (
-        <section className="portal-panel">
-          <p>
-            Choose the project export file and review the changes before importing.
-            Existing approvals and earlier versions are kept.
-          </p>
-          <label>
-            Export file
-            <input
-              type="file"
-              accept=".json,application/json"
-              onChange={async (e) => {
-                const file = e.target.files?.[0];
-                setPreview(null);
-                if (!file) return;
-                if (file.size > 1_500_000) {
-                  setMessage("Choose a file smaller than 1.5 MB");
-                  return;
-                }
-                setSource(await file.text());
-              }}
-            />
-          </label>
-          <details>
-            <summary>Review and correct details</summary>
-            <p>
-              Changes here update this upload only. They do not modify the
-              original file.
-            </p>
-            {importRows.map((r, i) => (
-              <div className="portal-panel" key={i}>
-                <label>
-                  Project name
-                  <input
-                    value={r.name}
-                    onChange={(e) => correctImport(r, "name", e.target.value)}
-                  />
-                </label>
-                <label>
-                  Company name
-                  <input
-                    value={r.company}
-                    onChange={(e) =>
-                      correctImport(r, "company", e.target.value)
-                    }
-                  />
-                </label>
-                <label>
-                  Company ID
-                  <input
-                    value={r.companyId}
-                    onChange={(e) =>
-                      correctImport(r, "companyId", e.target.value)
-                    }
-                  />
-                </label>
-                <label>
-                  Operator name
-                  <input
-                    value={r.operator}
-                    onChange={(e) =>
-                      correctImport(r, "operator", e.target.value)
-                    }
-                  />
-                </label>
-                <label>
-                  Payment
-                  <select
-                    value={r.payment}
-                    onChange={(e) =>
-                      correctImport(r, "payment", e.target.value)
-                    }
-                  >
-                    <option value={r.payment}>{r.payment}</option>
-                    {["Awaiting Confirmation", "Awaiting Payment", "Paid"]
-                      .filter((v) => v !== r.payment)
-                      .map((v) => (
-                        <option key={v}>{v}</option>
-                      ))}
-                  </select>
-                </label>
-              </div>
-            ))}
-          </details>
-          <details>
-            <summary>Edit the file contents</summary>
-            <textarea
-              aria-label="File contents"
-              rows={12}
-              value={source}
-              onChange={(e) => {
-                setSource(e.target.value);
-                setPreview(null);
-              }}
-            />
-          </details>
-          <button
-            disabled={busy || !source}
-            onClick={() =>
-              run(async () => {
-                const value = await api("imports", {
-                  action: "preview",
-                  data: JSON.parse(source),
-                });
-                setPreview(value);
-              })
-            }
-          >
-            Preview import
-          </button>
-          {preview && (
-            <>
-              <h2>Review changes</h2>
-              {preview.warnings.map((w, i) => (
-                <p className="portal-alert" key={i}>
-                  {w}
-                </p>
-              ))}
-              <p>
-                {preview.documents} documents · New organizations:{" "}
-                {preview.newOrganizations.join(", ") || "None"}
-              </p>
-              <div className="portal-scroll">
-                <table className="portal-table">
-                  <thead>
-                    <tr>
-                      <th>Project</th>
-                      <th>Company</th>
-                      <th>Operator</th>
-                      <th>Change</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {preview.changes.map((c, i) => (
-                      <tr key={i}>
-                        <td>{c.name}</td>
-                        <td>{c.company}</td>
-                        <td>{c.operator}</td>
-                        <td>{c.action}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <p>
-                Importing makes these projects available to their assigned
-                organizations.
-              </p>
-              <button
-                disabled={busy}
-                onClick={() =>
-                  run(async () => {
-                    await api("imports", {
-                      action: "commit",
-                      id: preview.id,
-                    });
-                    setPreview(null);
-                    setMessage("Import finished.");
-                  })
-                }
-              >
-                Confirm and import
-              </button>
-            </>
-          )}
-        </section>
-      )}
-      {importing && staff && (
-        <section className="portal-panel">
-          <h2>Import history</h2>
-          {history.map((h) => (
-            <div className="portal-row" key={h._id}>
-              <div>
-                {new Date(h.createdAt).toLocaleString()}
-                <p>{h.changes.map((c) => c.name).join(", ")}</p>
-              </div>
-              {h.rolledBack ? (
-                <span>Undone</span>
-              ) : (
-                <button
-                  className="secondary"
-                  disabled={busy}
-                  onClick={async () => {
-                    if (
-                      await ask({
-                        title: "Undo this import?",
-                        detail: "Project data goes back to how it was before this import, and projects it added are archived. This is not possible if any project has changed since.",
-                        confirm: "Undo import",
-                      })
-                    )
-                      run(() =>
-                        api("imports", { action: "rollback", id: h._id }),
-                      );
-                  }}
-                >
-                  Undo import
-                </button>
-              )}
-            </div>
-          ))}
-        </section>
-      )}
+      {importing && staff && <ProjectImport busy={busy} run={run} setMessage={setMessage} />}
       {tab === "create" && staff && createKind === "company" && createMethod === "scratch" && (
           <section className="portal-panel">
             <h2>Create an organization</h2>
@@ -828,7 +457,7 @@ export default function PortalApp({
             </form>
           </section>
       )}
-      {!loading && tab === "organizations" && canAccessAccountTeam && <OrganizationDirectory {...directory} />}
+      {!loading && tab === "organizations" && canAccessAccountTeam && accounts && <OrganizationDirectory {...directory} />}
     </PortalShell>
   );
 }

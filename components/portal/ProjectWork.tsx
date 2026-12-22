@@ -28,6 +28,7 @@ export function ProjectSteps({ project, showLabel = true }: { project: DisplayPr
 
 export function WaitingBadge({ project, staff }: { project: DisplayProject; staff: boolean }) {
   const { owner } = projectAction(project, staff);
+  if (owner === "approver") return <span className="portal-waiting">With administrator</span>;
   if (owner === "none") return <span className="portal-waiting none">Complete</span>;
   const text = owner === "sbd" ? (staff ? "Your team" : "With SBD") : staff ? "With client" : "Needs you";
   return <span className={`portal-waiting ${owner}`}>{text}</span>;
@@ -37,11 +38,11 @@ export function WaitingBadge({ project, staff }: { project: DisplayProject; staf
 export function WorkQueue({ projects, staff, name, organizationId = "" }: {
   projects: DisplayProject[]; staff: boolean; name: (id: string) => string; organizationId?: string;
 }) {
-  const open = projects.filter((project) => !project.archived);
-  const yours = open.filter((project) => projectAction(project, staff).owner === (staff ? "sbd" : "client"));
-  const theirs = open.filter((project) => projectAction(project, staff).owner === (staff ? "client" : "sbd"));
-  const row = (project: DisplayProject) => {
-    const action = projectAction(project, staff);
+  const open = projects.filter(p => !p.archived).map(project => ({ project, action: projectAction(project, staff) }));
+  const yours = open.filter(({ action }) => action.owner === (staff ? "sbd" : "client"));
+  const theirs = open.filter(({ action }) => action.owner === (staff ? "client" : "sbd"));
+  const approvers = open.filter(({ action }) => action.owner === "approver");
+  const row = ({ project, action }: (typeof open)[number]) => {
     return (
       <li key={project._id}>
         <Link href={projectHref(project, "overview", organizationId, action.section)} className="portal-queue-row">
@@ -64,6 +65,10 @@ export function WorkQueue({ projects, staff, name, organizationId = "" }: {
         <h2 id="queue-theirs">{staff ? "Waiting on clients" : "SBD is working on"} <span className="portal-count">{theirs.length}</span></h2>
         {theirs.length ? <ul>{theirs.map(row)}</ul> : <p className="portal-empty-copy">{staff ? "No client decisions are outstanding." : "Nothing in progress right now."}</p>}
       </section>
+      {approvers.length > 0 && <section className="portal-section-card portal-queue">
+        <h2>With an administrator <span className="portal-count">{approvers.length}</span></h2>
+        <ul>{approvers.map(row)}</ul>
+      </section>}
     </div>
   );
 }

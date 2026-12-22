@@ -102,6 +102,14 @@ class Browser {
     await db.collection("users").insertOne({ _id: staffId, email: "staff@example.test", password: hash, role: "team", sessionVersion: 0, createdAt: new Date(), updatedAt: new Date() });
     const teammate = new Browser();
     await teammate.login("staff@example.test", password);
+    const website = await teammate.request("/api/admin/dashboard");
+    assert.equal(website.status, 200);
+    assert.equal(website.value.portalWork, null);
+    assert.equal((await customer.request("/api/admin/dashboard")).status, 403);
+    const dashboard = await admin.request("/api/admin/dashboard");
+    assert.deepEqual(dashboard.value.portalWork, { yours: 0, clients: 0 });
+    assert.deepEqual(dashboard.value.stats, { portfolio: 0, services: 0, teamMembers: 0, projects: 0, blogPosts: 0 });
+    console.log("PASS dashboard totals respect staff and portal access");
     assert.equal((await teammate.request("/api/portal/projects")).status, 403);
     assert.equal((await admin.request("/api/admin/users", { id: staffId.toString(), portalAccess: true }, false, "PUT")).status, 200);
     await teammate.login("staff@example.test", password);
@@ -200,6 +208,8 @@ class Browser {
     let c = await customer.request("/api/portal/projects");
     assert.equal(c.value.projects.length, 1);
     let p = c.value.projects[0];
+    assert.equal(p.canApprove, true);
+    assert.equal((await operator.request("/api/portal/projects")).value.projects[0].canApprove, false);
     assert.equal(
       (await other.request("/api/portal/projects")).status,
       403,
@@ -274,6 +284,8 @@ class Browser {
     assert.equal(result.status, 200);
     p = (await customer.request("/api/portal/projects")).value.projects[0];
     assert.equal(p.payment, "Awaiting Confirmation");
+    assert.equal(p.pendingReport, true);
+    assert.equal((await admin.request("/api/admin/dashboard")).value.portalWork.yours, 1);
     result = await action(customer, "status", {
       field: "payment",
       value: "Paid",

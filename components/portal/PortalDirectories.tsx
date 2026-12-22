@@ -7,13 +7,19 @@ import { StatusBadge } from "./PortalWorkspace";
 export function ApprovalQueue({ projects, organizations, staff = false, organizationId = "" }: { projects: DisplayProject[]; organizations: Organization[]; staff?: boolean; organizationId?: string }) {
   const name = (id: string) => organizations.find(o => o._id === id)?.name || "Company";
   const open = projects.filter(p => !p.archived);
-  const waiting = open.filter(p => needsDecision(p) && !needsRevision(p));
-  const revising = open.filter(needsRevision);
-  const rest = open.filter(p => !waiting.includes(p) && !revising.includes(p));
+  const waiting: DisplayProject[] = [], revising: DisplayProject[] = [];
+  const delegated: DisplayProject[] = [], rest: DisplayProject[] = [];
+  for (const project of open) {
+    if (needsDecision(project) && (!staff || !needsRevision(project))) {
+      if (staff || project.canApprove !== false) waiting.push(project);
+      else delegated.push(project);
+    } else if (needsRevision(project)) revising.push(project);
+    else rest.push(project);
+  }
   const row = (p: DisplayProject) => {
     const quotes = currentScopes(p).map(s => `${s.label} · Quote ${s.quote}`).join(", ");
     const action = projectAction(p, staff);
-    const decision = waiting.includes(p) || revising.includes(p);
+    const decision = needsDecision(p) || needsRevision(p);
     return <div className="portal-approval-queue-row" key={p._id}>
       <div><strong>{p.name}</strong><p>{staff ? `${name(p.companyId)} · ` : ""}{quotes || "No quote published yet"}</p>{decision && <p>{action.label}</p>}</div>
       <StatusBadge value={approvalState(p)} />
@@ -21,11 +27,15 @@ export function ApprovalQueue({ projects, organizations, staff = false, organiza
     </div>;
   };
   return <>
-    <div className="portal-work-heading"><div><h1>Approvals</h1><p>{staff ? "Quotes with clients, and quotes you owe a revision on." : "Quotes waiting for your decision."}</p></div></div>
+    <div className="portal-work-heading"><div><h1>Approvals</h1><p>{staff ? "Quotes with clients, and quotes you owe a revision on." : "Track approvals and requested revisions."}</p></div></div>
     <section className="portal-panel portal-queue primary">
       <h2>{staff ? "Waiting on clients" : "Waiting for your decision"} <span className="portal-count">{waiting.length}</span></h2>
       {waiting.length ? waiting.map(row) : <p className="portal-empty-copy">{staff ? "No quotes are with clients right now." : "Nothing needs your decision. You're all caught up."}</p>}
     </section>
+    {delegated.length > 0 && <section className="portal-panel portal-queue">
+      <h2>With an administrator <span className="portal-count">{delegated.length}</span></h2>
+      {delegated.map(row)}
+    </section>}
     {revising.length > 0 && <section className="portal-panel portal-queue"><h2>{staff ? "Revisions to send" : "SBD is revising"} <span className="portal-count">{revising.length}</span></h2>{revising.map(row)}</section>}
     {rest.length > 0 && <details className="portal-panel portal-approval-rest"><summary>All other projects ({rest.length})</summary>{rest.map(row)}</details>}
     {!open.length && <p>No projects available.</p>}

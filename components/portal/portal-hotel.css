@@ -131,15 +131,16 @@
 .portal-workflow-timeline li { background: none !important; border: 0; border-top: 2px solid var(--h-line); padding: 12px 0; flex: 1 1 120px; }
 .portal-workflow-timeline .is-done { border-top-color: var(--h-olive); } .portal-workflow-timeline .is-current { border-top-color: var(--h-gold); }
 
-/* Welcome: laid out like the public site's hero, copy on stone beside a bright SBD room */
-.portal-welcome { display: grid; grid-template-columns: 1fr 1.15fr; min-height: 340px; margin-bottom: 44px; background: var(--h-stone); }
-.portal-welcome-copy { align-self: center; padding: 40px 44px; }
-.portal-welcome-photo { position: relative; min-height: 220px; }
-.portal-welcome-photo img { object-fit: cover; object-position: 50% 62%; }
+/* Keep the first decision visible on short screens. */
+.portal-welcome { margin-bottom: 24px; }
+.portal-welcome-copy { overflow-wrap: anywhere; }
+.portal-workspace .portal-project-detail :is(#activity, .portal-quote-card) { scroll-margin-top: 150px; }
+.portal-workspace .portal-project-detail .portal-back { min-height: 44px; }
+.portal-workspace .portal-project-detail summary { min-height: 44px; padding-block: 10px; }
 .portal-welcome .portal-eyebrow { display: flex; align-items: center; gap: 14px; }
 .portal-welcome .portal-eyebrow::before { content: ""; width: 32px; height: 1px; background: var(--h-gold); }
-.portal-workspace .portal-welcome h1 { margin: 18px 0 14px; } .portal-welcome h1 em { display: block; font-weight: 300; color: var(--h-gold-ink); }
-.portal-workspace .portal-welcome p { margin: 0; font-size: 16px; line-height: 1.7; color: var(--h-body); max-width: 340px; }
+.portal-workspace .portal-welcome h1 { margin: 10px 0 8px; } .portal-welcome h1 em { font-weight: 300; color: var(--h-gold-ink); }
+.portal-workspace .portal-welcome p { margin: 0; font-size: 16px; line-height: 1.7; color: var(--h-body); }
 
 /* Sign in */
 .portal-app:has(.portal-login:not(.portal-account-settings)) { padding: 0; display: grid; grid-template-columns: 1.15fr 1fr; background: var(--h-ivory); }
@@ -195,7 +196,7 @@
   .portal-app:has(.portal-login:not(.portal-account-settings)) { grid-template-columns: 1fr; grid-template-rows: 30vh 1fr; }
   .portal-workspace .portal-content { padding-top: 24px; }
   .portal-queue-grid { gap: 26px; }
-  .portal-welcome { grid-template-columns: 1fr; margin-bottom: 28px; } .portal-welcome-photo { order: -1; min-height: 190px; } .portal-welcome-copy { padding: 26px 22px; }
+  .portal-welcome { margin-bottom: 20px; }
   .portal-workspace .portal-panel { padding: 22px 18px; }
   .portal-workspace .portal-simple-tracker tr { border: 0; border-top: 1px solid var(--h-gold); padding: 18px 0; background: none; border-radius: 0; }
   .portal-workspace .portal-pipeline button { min-height: 60px; }

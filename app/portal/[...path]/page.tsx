@@ -19,5 +19,5 @@ export default async function Page({ params: routeParams }: { params: Promise<{ 
   if (section === "create") {
     if (params.path.length > 3 || (kind && !["project", "company"].includes(kind)) || (method && !["scratch", "import"].includes(method))) notFound();
   } else if (params.path.length > (section === "projects" ? 2 : 1)) notFound();
-  return <PortalPage />;
+  return <PortalPage params={routeParams} />;
 }

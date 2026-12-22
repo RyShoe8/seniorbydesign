@@ -5,18 +5,23 @@ export const requestTypes = ["Remodel", "Model", "New Development", "Finish Boar
 /** The sheet's Project Phase dropdown, word for word. */
 export const projectPhases = ["1. Site Visit & Planning", "2. Concept Design", "3. Schematic Design", "4. Design Dev", "5. Contract Doc", "6. In Pricing", "7. Const Admin", "8. Procurement", "9. Project Closeout", "10. Completed"] as const;
 export const presentationStages = ["Not started", "Draft", "In preparation", "Draft in review", "In review", "Presented", "Approved"] as const;
-export function quoteReady(project: { documents: { id: string; category: string; historical: boolean }[] }, scope: Project["scopes"][number]) {
-  return Boolean(scope.revisionConfirmed && scope.documentId && project.documents.some(d => d.id === scope.documentId && d.category === "Quotes" && !d.historical));
+export function quoteReady(project: { documents: { id: string; category: string; historical: boolean; hidden?: boolean }[] }, scope: Project["scopes"][number]) {
+  return Boolean(scope.revisionConfirmed && scope.documentId && project.documents.some(d => d.id === scope.documentId && d.category === "Quotes" && !d.historical && !d.hidden));
 }
-export function requestStage(project: Pick<Project, "scopes" | "request"> & { documents: { id: string; category: string; historical: boolean }[] }) {
-  const scopes = project.request?.quoteReferences ? project.scopes.filter(s => project.request!.quoteReferences!.includes(s.quote)) : project.scopes;
+export function requestStage(project: Pick<Project, "scopes" | "request"> & { documents: { id: string; category: string; historical: boolean; hidden?: boolean }[] }) {
+  const scopes = currentScopes(project);
   if (scopes.some(s => s.changesRequested)) return "Changes Requested";
   if (scopes.length && scopes.every(s => s.approval === "Approved")) return "Approved";
   if (scopes.some(s => s.approval !== "Approved" && quoteReady(project, s))) return "Awaiting Approval";
   return project.request?.stage || (scopes.length ? "Quote in Progress" : "New Request");
 }
 
-export type WorkflowProject = Pick<Project, "scopes" | "request" | "payment" | "order" | "install"> & { documents: { id: string; category: string; historical: boolean }[] };
+export type WorkflowProject = Pick<Project, "scopes" | "request" | "payment" | "order" | "install"> & {
+  documents: { id: string; category: string; historical: boolean; hidden?: boolean }[];
+  canApprove?: boolean;
+  pendingReport?: boolean;
+  paymentDetail?: string;
+};
 export function currentScopes(project: Pick<Project, "scopes" | "request">) {
   const references = project.request?.quoteReferences;
   return references ? project.scopes.filter(scope => references.includes(scope.quote)) : project.scopes;
@@ -67,38 +72,40 @@ export function normalizedOrder(value: string): Project["order"] {
   return ["Received", "Installed"].includes(value) ? "Delivered" : ["POs placed", "Vendor acknowledgments", "In production", "In transit", "Partially received"].includes(value) ? "Ordered" : "Awaiting Confirmation";
 }
 
-// Display guidance explains stored statuses without inferring an unrecorded phase.
-export function nextProjectStep(project: WorkflowProject) {
-  const scopes = currentScopes(project);
-  if (scopes.some(s => s.changesRequested)) return { label: "SBD to revise the quote", section: "approvals" };
-  if (scopes.some(s => s.approval !== "Approved" && quoteReady(project, s))) return { label: "Account administrator to review the quote", section: "approvals" };
-  if (scopes.some(s => s.approval !== "Approved")) return { label: "SBD to confirm the quote document for review", section: "quotes" };
-  if (!project.request?.stage) return { label: "SBD to confirm the project stage", section: "overview" };
-  const phase = project.request.stage;
-  if (["New Request", "Scoping", "Quote in Progress"].includes(phase)) return { label: "SBD to prepare the scope and quote", section: "quotes" };
-  if (["Quote Sent", "Awaiting Approval"].includes(phase)) return { label: "Review quote and approval details", section: "approvals" };
-  if (phase === "Presentation") return { label: "Review the design presentation", section: "presentation" };
-  if (phase === "Awaiting Deposit") return { label: "Review deposit and payment details", section: "payment" };
-  if (["Ordering", "Procurement", "Installation Planning"].includes(phase)) return { label: "Check order progress and installation timing", section: "orders" };
-  return { label: "Review project completion and activity", section: "activity" };
-}
-export type WaitingOn = "sbd" | "client" | "none";
-const CLIENT_PHASES = ["Quote Sent", "Presentation", "Awaiting Approval", "Awaiting Deposit"];
+export type WaitingOn = "sbd" | "client" | "approver" | "none";
+
 /** Who holds the next move, in the words each audience needs. */
 export function projectAction(project: WorkflowProject, staff: boolean): { owner: WaitingOn; label: string; cta: string; section: string } {
   const scopes = currentScopes(project);
   const phase = project.request?.stage;
   const says = (owner: WaitingOn, section: string, forStaff: string, forClient: string, cta: string) =>
     ({ owner, section, cta, label: staff ? forStaff : forClient });
-  if (scopes.some(s => s.changesRequested)) return says("sbd", "approvals", "Revise the quote: the client asked for changes", "SBD is revising the quote you commented on", staff ? "Revise quote" : "See quote");
-  if (scopes.some(s => s.approval !== "Approved" && quoteReady(project, s))) return says("client", "approvals", "Waiting for the client to approve the quote", "Please review and approve your quote", staff ? "See quote" : "Review quote");
+  const revision = scopes.some(scope => scope.changesRequested);
+  const decision = scopes.some(scope => awaitingDecision(project, scope));
+  // In a multi-quote project the two sides may have work at the same time.
+  if (revision && (staff || !decision)) return says("sbd", "approvals", "Revise the quote the client commented on", "SBD is revising the quote you commented on", staff ? "Revise quote" : "See quote");
+  if (decision) {
+    if (!staff && project.canApprove === false) return says("approver", "approvals", "", "An authorized administrator needs to approve this quote", "See quote");
+    return says("client", "approvals", "Waiting for the client to approve the quote", "Please review and approve your quote", staff ? "See quote" : "Review quote");
+  }
   if (scopes.some(s => s.approval !== "Approved")) return says("sbd", "quotes", "Confirm the quote document so the client can approve it", "SBD is finalizing your quote", staff ? "Confirm document" : "See quote");
+  if (project.pendingReport) return says("sbd", "activity", "Respond to the client update in History", "SBD is reviewing your update", staff ? "Respond" : "See update");
   if (!phase) return says("sbd", "overview", "Set the project's stage", "SBD is reviewing this project", "Open project");
   if (["Installed", "Closed"].includes(phase)) return says("none", "activity", "Complete. Nothing is needed", "Complete. Nothing is needed from you", "See history");
-  if (CLIENT_PHASES.includes(phase)) {
-    if (phase === "Awaiting Deposit") return says("client", "payment", "Waiting for the client's deposit", "Your deposit is the next step", "See payment");
-    if (phase === "Presentation") return says("client", "presentation", "Waiting for the client to review the presentation", "Please review your design presentation", staff ? "See presentation" : "Review presentation");
-    return says("client", "approvals", "Waiting for the client to review the quote", "Please review your quote", staff ? "See quote" : "Review quote");
+  // A sheet status is a label, never evidence of publication, approval or payment.
+  if (scopes.length && ["New Request", "Scoping", "Quote in Progress", "Quote Sent", "Awaiting Approval"].includes(phase))
+    return says("sbd", "approvals", "Quote approved. Confirm the next stage", "Quote approved. SBD will confirm the next step", "See quote");
+  if (phase === "Quote Sent" || phase === "Awaiting Approval") {
+    return says("sbd", "quotes", "Publish a quote for review", "SBD is preparing your quote", staff ? "Add quote" : "See request");
+  }
+  if (phase === "Awaiting Deposit") {
+    if (project.payment === "Paid" || project.paymentDetail === "Deposit received") return says("sbd", "payment", "Payment recorded. Confirm the next stage", "SBD has recorded your payment", "See payment");
+    return says("client", "payment", "Waiting for the client's deposit", "Your deposit is the next step", "See payment");
+  }
+  if (phase === "Presentation") {
+    if (!project.documents.some(doc => doc.category === "Presentations" && !doc.historical && !doc.hidden))
+      return says("sbd", "presentation", "Share the current presentation", "SBD is preparing your presentation", "See files");
+    return says("client", "presentation", "Waiting for the client to review the presentation", "Please review your design presentation", staff ? "See presentation" : "Review presentation");
   }
   if (["New Request", "Scoping", "Quote in Progress"].includes(phase)) return says("sbd", "quotes", "Prepare the scope and quote", "SBD is preparing your quote", staff ? "Work on quote" : "See request");
   return says("sbd", "orders", phase === "Installation Planning" ? "Schedule the installation" : "Keep orders moving and confirm the install date", phase === "Installation Planning" ? "SBD is planning your installation" : "SBD is ordering your furnishings", staff ? "Update order" : "See progress");
@@ -127,8 +134,11 @@ export function projectInstall(project: Pick<Project, "install"> & { sheetQuoteR
   return (project.sheetQuoteRows || []).map((row) => row.install).filter((date): date is string => Boolean(date)).sort()[0] || null;
 }
 /** A current quote is ready and waiting for the client's decision. */
+function awaitingDecision(project: WorkflowProject, scope: Project["scopes"][number]) {
+  return scope.approval !== "Approved" && !scope.changesRequested && quoteReady(project, scope);
+}
 export function needsDecision(project: WorkflowProject) {
-  return currentScopes(project).some((scope) => scope.approval !== "Approved" && !scope.changesRequested && quoteReady(project, scope));
+  return currentScopes(project).some(scope => awaitingDecision(project, scope));
 }
 /** The client asked for changes, so SBD owes a revised quote. */
 export function needsRevision(project: Pick<Project, "scopes" | "request">) {

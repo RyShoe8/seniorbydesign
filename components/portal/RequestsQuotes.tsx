@@ -59,9 +59,10 @@ export function RequestPipeline({ projects, organizations, staff, mode = "reques
   const name = (id: string) => organizations.find(o => o._id === id)?.name || "Company";
   const active = projects.filter(p => (!p.archived || (staff && mode === "projects" && showArchived)) && (mode !== "remodels" || p.request?.type === "Remodel"));
   // Work that needs this viewer sorts to the top, then what is waiting on others, then finished projects.
-  const urgency = (p: DisplayProject) => { const owner = projectAction(p, staff).owner; return owner === "none" ? 2 : owner === (staff ? "sbd" : "client") ? 0 : 1; };
+  const actions = new Map(active.map(p => [p, projectAction(p, staff)]));
+  const urgency = (p: DisplayProject) => { const owner = actions.get(p)!.owner; return owner === "none" ? 2 : owner === (staff ? "sbd" : "client") ? 0 : 1; };
   const filtered = active
-    .filter(p => (!type || p.request?.type === type) && (!company || p.companyId === company) && (!waiting || projectAction(p, staff).owner === waiting) && (!step || pipelineGroups[pipelineGroupIndex(p)]?.id === step) && `${p.name} ${p.location} ${name(p.companyId)} ${p.request?.summary || p.summary} ${p.request?.contactName || ""} ${p.request?.quoteReference || ""} ${p.scopes.map(s => s.quote).join(" ")}`.toLowerCase().includes(search.toLowerCase()))
+    .filter(p => (!type || p.request?.type === type) && (!company || p.companyId === company) && (!waiting || actions.get(p)!.owner === waiting) && (!step || pipelineGroups[pipelineGroupIndex(p)]?.id === step) && `${p.name} ${p.location} ${name(p.companyId)} ${p.request?.summary || p.summary} ${p.request?.contactName || ""} ${p.request?.quoteReference || ""} ${p.scopes.map(s => s.quote).join(" ")}`.toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => urgency(a) - urgency(b) || a.name.localeCompare(b.name));
   const filteredBy = search || company || step || waiting || (type && mode !== "remodels");
   const title = requests ? "Requests & Quotes" : orders ? "Orders & Installation" : mode === "remodels" ? "Remodel Portfolio" : "Projects";
@@ -71,13 +72,13 @@ export function RequestPipeline({ projects, organizations, staff, mode = "reques
     <div className="portal-work-heading"><h1>{title}</h1>{!orders && staff && <ProjectEditor organizations={organizations} onSaved={onSaved} />}</div>
     <PipelineFilter projects={active} value={step} onChange={setStep} />
     <section className="portal-panel portal-request-pipeline">
-      <div className="portal-request-filters"><label className="portal-filter-search">Search<input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Project, client or quote…" /></label>{clients.length > 1 && <label>Client<select value={company} onChange={e => setCompany(e.target.value)}><option value="">All clients</option>{clients.map(o => <option key={o._id} value={o._id}>{o.name}</option>)}</select></label>}<label>Waiting on<select value={waiting} onChange={e => setWaiting(e.target.value)}><option value="">Anyone</option><option value={staff ? "sbd" : "client"}>{staff ? "Your team" : "You"}</option><option value={staff ? "client" : "sbd"}>{staff ? "Client" : "SBD"}</option><option value="none">Complete</option></select></label><label>Type<select value={type} onChange={e => setType(e.target.value)}><option value="">All types</option>{requestTypes.map(value => <option key={value}>{value}</option>)}</select></label></div>
+      <div className="portal-request-filters"><label className="portal-filter-search">Search<input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Project, client or quote…" /></label>{clients.length > 1 && <label>Client<select value={company} onChange={e => setCompany(e.target.value)}><option value="">All clients</option>{clients.map(o => <option key={o._id} value={o._id}>{o.name}</option>)}</select></label>}<label>Waiting on<select value={waiting} onChange={e => setWaiting(e.target.value)}><option value="">Anyone</option><option value={staff ? "sbd" : "client"}>{staff ? "Your team" : "You"}</option><option value={staff ? "client" : "sbd"}>{staff ? "Client" : "SBD"}</option>{!staff && <option value="approver">Administrator</option>}<option value="none">Complete</option></select></label><label>Type<select value={type} onChange={e => setType(e.target.value)}><option value="">All types</option>{requestTypes.map(value => <option key={value}>{value}</option>)}</select></label></div>
       <div className="portal-tracker-meta"><p className="portal-tracker-count" role="status">{filtered.length} {filtered.length === 1 ? "project" : "projects"}{filteredBy ? " matching your filters" : ""}</p>{filteredBy && <button type="button" className="portal-text-button" onClick={clear}>Clear filters</button>}{staff && mode === "projects" && <label className="portal-archive-filter"><input type="checkbox" checked={showArchived} onChange={event => setShowArchived(event.target.checked)} /> Include archived</label>}</div>
       <div className="portal-tracker-scroll portal-simple-tracker">
         <table className="portal-tracker-table"><caption className="portal-sr-only">Projects, current stage, and next steps</caption>
           <thead><tr><th scope="col">Client / Community</th><th scope="col">Current stage</th><th scope="col">Quotes</th><th scope="col">Order / Installation</th><th scope="col">Next step</th></tr></thead>
           <tbody>{filtered.map(p => {
-            const next = projectAction(p, staff);
+            const next = actions.get(p)!;
             const href = `/portal/projects/${encodeURIComponent(p._id)}?from=${mode}${organizationId ? `&organization=${encodeURIComponent(organizationId)}` : ""}`;
             const references = currentScopes(p).map(s => s.quote).join(" · ") || p.request?.quoteReference;
             return <tr key={p._id}>
@@ -102,11 +103,13 @@ export function ProjectRequestsQuotes({ project, staff, actor, busy, workflow, e
 
 }) {
 
-  const canRequest = staff || actor?.memberships.some(m => m.active && m.role === "admin" && [project.companyId, project.operatorId].includes(m.organizationId));
+  const admins = actor?.memberships.filter(m => m.active && m.role === "admin" &&
+    (!m.projectIds || m.projectIds.includes(project._id)));
+  const canRequest = staff || (project.canReport ?? admins?.some(m => [project.companyId, project.operatorId].includes(m.organizationId)));
+  const canApprove = !staff && (project.canApprove ?? admins?.some(m => m.organizationId === project.companyId ||
+    (project.operatorApproval && m.organizationId === project.operatorId)));
 
-  const canApprove = !staff && actor?.memberships.some(m => m.active && m.role === "admin" && (m.organizationId === project.companyId || (project.operatorApproval && m.organizationId === project.operatorId)));
-
-  const documents = project.documents.filter(d => d.category === "Quotes" && !d.historical);
+  const documents = project.documents.filter(d => d.category === "Quotes" && !d.historical && !d.hidden);
 
   const request = project.request;
 
@@ -141,7 +144,7 @@ export function ProjectRequestsQuotes({ project, staff, actor, busy, workflow, e
         {!relevant && <p className="portal-muted">This quote belongs to an earlier scope. {staff ? "Publish it for the current request before asking for approval." : "SBD will send an updated quote if one is needed."}</p>}
         {document && <a data-source={staff && document.sourceLocation ? `SharePoint: ${document.sourceLocation}` : undefined} className="portal-quote-document" href={`/api/portal/documents?project=${encodeURIComponent(project._id)}&document=${encodeURIComponent(document.id)}`} target="_blank" rel="noopener noreferrer">View quote: {document.name}<span className="portal-sr-only"> (opens in a new tab)</span></a>}
 
-        {!ready && <p className="portal-quote-notice">{staff ? "Choose the final quote document below so the client can approve it." : "SBD is confirming the current quote document. Online approval will be available when it is ready."}</p>}
+        {relevant && !ready && scope.approval !== "Approved" && <p className="portal-quote-notice">{staff ? "Choose the final quote document below so the client can approve it." : "SBD is confirming the current quote document. Online approval will be available when it is ready."}</p>}
 
         {scope.changesRequested && <p className="portal-quote-notice">{staff ? "The client asked for changes. Publish a revised quote, or return this revision for review." : "You asked for changes. SBD will send a revised quote for your review."}</p>}
 
@@ -151,9 +154,9 @@ export function ProjectRequestsQuotes({ project, staff, actor, busy, workflow, e
 
         </div>}
 
-        {!staff && !canApprove && scope.approval !== "Approved" && <p className="portal-muted">An authorized company administrator{project.operatorApproval ? " or operator administrator" : ""} must approve this quote.</p>}
+        {relevant && !staff && !canApprove && scope.approval !== "Approved" && <p className="portal-muted">An authorized company administrator{project.operatorApproval ? " or operator administrator" : ""} must approve this quote.</p>}
 
-        {!staff && canRequest && !scope.changesRequested && <details><summary>Request changes to this quote</summary><form key={`changes-${project.version}`} className="portal-request-form" onSubmit={e => { const data = fields(e); void workflow("request-changes", { ...data, quote: scope.quote }); }}><label>Describe the changes<textarea name="note" rows={3} required maxLength={2000} /></label><button disabled={busy}>Send change request to SBD</button></form></details>}
+        {!staff && relevant && canRequest && !scope.changesRequested && <details><summary>Request changes to this quote</summary><form key={`changes-${project.version}`} className="portal-request-form" onSubmit={e => { const data = fields(e); void workflow("request-changes", { ...data, quote: scope.quote }); }}><label>Describe the changes<textarea name="note" rows={3} required maxLength={2000} /></label><button disabled={busy}>Send change request to SBD</button></form></details>}
 
         {staff && <details className="portal-request-editor"><summary>{ready ? "Publish a revised quote" : "Confirm quote document"}</summary><form key={`quote-${project.version}`} className="portal-request-form" onSubmit={e => { const data = fields(e); void workflow("bind-quote", { quote: scope.quote, documentId: data.documentId, note: data.note, confirmStableRevision: data.stable === "on" }); }}>
 

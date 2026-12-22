@@ -52,6 +52,8 @@ async function main() {
     await db
       .collection("portalWorkflowEvents")
       .createIndex({ projectId: 1, at: -1 });
+    await db.collection("portalWorkflowEvents")
+      .createIndex({ action: 1, resolution: 1, projectId: 1 });
     await db
       .collection("accountTokens")
       .createIndex({ expiresAt: 1 }, { expireAfterSeconds: 604800 });

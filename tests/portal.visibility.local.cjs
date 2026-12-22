@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const ts = require("typescript");
-const { MongoMemoryReplSet } = require(path.join(os.tmpdir(), "sbd-portal-test-tools", "node_modules", "mongodb-memory-server"));
+const { MongoMemoryReplSet } = require(path.join(process.env.SBD_TEST_MODULES || path.join(os.tmpdir(), "sbd-portal-test-tools", "node_modules"), "mongodb-memory-server"));
 
 const root = path.resolve(__dirname, "..");
 const Module = require("node:module");
@@ -55,6 +55,7 @@ test("hidden documents and staff notes", async (t) => {
       doc("b2", "Budget.pdf", "Documents", { sourceKey: "budget", revision: 2 }),
       doc("p1doc", "Presentation.pdf", "Presentations"),
     ],
+    smartsheet: { details: { Notes: "private" } }, sheetQuoteRows: [{ quote: "747", name: "Lounge", rowId: 42, details: { Notes: "private" } }],
     request: { summary: "Remodel", stage: "Ordering", notes: "staff typed note", internalNotes: "sheet Notes column", clientNotes: "for the client", quotedAmount: 138317 },
     payment: "Paid", order: "Ordered", install: null, version: 1, archived: false, operatorApproval: false, workflowTouched: false, updatedAt: new Date(),
   });
@@ -69,6 +70,10 @@ test("hidden documents and staff notes", async (t) => {
   await t.test("clients never receive staff notes or the quoted amount", async () => {
     const p = await clientView();
     assert.equal(p.request.notes, undefined);
+    assert.equal(p.canApprove, false);
+    assert.equal(p.smartsheetDetails, undefined);
+    assert.equal(p.sheetQuoteRows[0].details, undefined);
+    assert.equal(p.sheetQuoteRows[0].rowId, undefined);
     assert.equal(p.request.internalNotes, undefined);
     assert.equal(p.request.quotedAmount, undefined);
     assert.equal(p.request.clientNotes, "for the client");

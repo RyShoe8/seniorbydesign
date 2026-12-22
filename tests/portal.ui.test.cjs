@@ -247,3 +247,35 @@ test("the document library keeps projects closed until opened or searched", () =
   const found = render(PortalPortfolio, { ...props, search: "Community B" });
   assert.match(found, /<details[^>]* open/); assert.doesNotMatch(found, /Community A/);
 });
+
+test("members can follow a quote without being asked to approve it", () => {
+  const { WorkQueue } = require("../components/portal/ProjectWork.tsx");
+  const projects = [{ ...project, canApprove: false }];
+  for (const Component of [WorkQueue, ApprovalQueue]) {
+    const html = render(Component, { projects, organizations, staff: false, name: id => id });
+    assert.match(html, /With an administrator/);
+    assert.doesNotMatch(html, /Please review and approve|Review quote/);
+  }
+  const restricted = { ...actor, memberships: [{ ...actor.memberships[0], projectIds: ["other"] }] };
+  const html = render(ProjectRequestsQuotes, { project, staff: false, actor: restricted, events: [] });
+  assert.doesNotMatch(html, /<button>Approve quote|Request changes to this quote/);
+});
+
+test("the portal hands completed decisions to staff without changing Smartsheet status", () => {
+  const { projectAction, stageLabel } = require("../lib/portal/requests.ts");
+  const current = { ...project, request: { ...project.request, sheetStatus: "4. Quoted/ Pend Approval" } };
+  for (const scopes of [[], [{ ...project.scopes[0], approval: "Approved" }]]) {
+    const example = { ...current, scopes };
+    assert.equal(projectAction(example, false).owner, "sbd");
+    assert.equal(stageLabel(example), "4. Quoted/ Pend Approval");
+  }
+  const hidden = { ...current, documents: [{ ...project.documents[0], hidden: true }] };
+  assert.equal(projectAction(hidden, true).owner, "sbd");
+  const payment = { ...project, scopes: [], request: { stage: "Awaiting Deposit" } };
+  assert.equal(projectAction(payment, false).owner, "client");
+  assert.equal(projectAction({ ...payment, paymentDetail: "Deposit received" }, false).owner, "sbd");
+  assert.equal(projectAction({ ...payment, pendingReport: true }, true).section, "activity");
+  const presentation = { ...payment, request: { stage: "Presentation" } };
+  assert.equal(projectAction(presentation, false).owner, "sbd");
+  assert.equal(projectAction({ ...presentation, documents: [{ category: "Presentations" }] }, false).owner, "client");
+});

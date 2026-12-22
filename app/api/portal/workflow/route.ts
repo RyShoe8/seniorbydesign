@@ -20,6 +20,7 @@ import {
 } from "@/lib/portal/policy";
 import { requestStages, requestTypes, presentationStages } from "@/lib/portal/requests";
 import { operationalFields } from "@/lib/portal/project-fields";
+import { operationalReports } from "@/lib/portal/reports";
 import { visibleEvents } from "@/lib/portal/visibility";
 import type { WorkflowEvent } from "@/lib/portal/types";
 import { pushProjectSafely } from "@/lib/smartsheet/sync";
@@ -32,11 +33,17 @@ export async function GET(request: Request) {
     const project = await c.projects.findOne({ _id: id });
     if (!project || !canRead(actor, project))
       throw new PortalError("Project not found", 404);
-    const events = await c.events
-      .find({ projectId: id })
-      .sort({ at: -1 })
-      .limit(100)
-      .toArray();
+    const projection = { action: 1, email: 1, at: 1, note: 1, quote: 1, revision: 1, resolution: 1, "document.id": 1 };
+    const events = await c.events.find({ projectId: id }, { projection })
+      .sort({ at: -1 }).limit(100).toArray();
+    // A queue link must still lead to a reply control after a long import history.
+    if (events.length === 100) {
+      const earlier = await c.events.find({
+        projectId: id, action: { $in: operationalReports }, resolution: { $exists: false },
+        _id: { $nin: events.map(event => event._id) },
+      }, { projection }).sort({ at: -1 }).toArray();
+      events.push(...earlier);
+    }
     // Never expose raw import snapshots or source URLs through the activity feed.
     // Clients don't see entries about documents SBD has hidden.
     return json(
@@ -179,7 +186,7 @@ export async function POST(request: Request) {
           if (project.request?.quoteReferences && !project.request.quoteReferences.includes(scope.quote)) throw new PortalError("SBD must publish this quote for the current request before approval", 409);
           if (scope.changesRequested) throw new PortalError("SBD must address the requested changes before approval", 409);
           const doc = project.documents.find(
-            (d) => d.id === scope.documentId && d.category === "Quotes" && !d.historical,
+            (d) => d.id === scope.documentId && d.category === "Quotes" && !d.historical && !d.hidden,
           );
           if (
             !doc ||
@@ -280,14 +287,7 @@ export async function POST(request: Request) {
             403,
           );
         project.operatorApproval = data.value;
-      } else if (
-        [
-          "report-payment",
-          "report-delivery",
-          "delivery-issue",
-          "request-install",
-        ].includes(action)
-      ) {
+      } else if (operationalReports.includes(action)) {
         if (!note)
           throw new PortalError(
             "Enter the date, reference, and details of your request",
@@ -306,13 +306,7 @@ export async function POST(request: Request) {
             _id: String(data.requestId),
             projectId: id,
             action: {
-              $in: [
-                "report-payment",
-                "report-delivery",
-                "delivery-issue",
-                "request-install",
-                "request-changes",
-              ],
+              $in: [...operationalReports, "request-changes"],
             },
             resolution: { $exists: false },
           },
