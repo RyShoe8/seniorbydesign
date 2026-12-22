@@ -1,12 +1,14 @@
 /* The public site's hotel finish, brought into the client portal: ivory and stone grounds,
    light display serif, hairline rules instead of boxes, square corners, with olive, teal and
-   cognac taken from SBD's own interiors. Loaded last. Neutrals match components/v2/hotel.css. */
+   cognac taken from SBD's own interiors. Loaded last. Text colors are a step darker than
+   components/v2/hotel.css: people work in the portal, so its small text needs more contrast. */
 .portal-app {
   --h-ivory: #faf6ef; --h-stone: #f0e8db; --h-walnut: #2b1e16; --h-walnut-2: #3c2a1e;
-  --h-ink: #3a2c22; --h-body: #5a4c3e; --h-muted: #6f6253; --h-gold: #b08d57; --h-gold-ink: #7d5f2e; --h-line: #e3d7c3;
+  --h-ink: #2f231a; --h-body: #42352a; --h-muted: #52453a; --h-gold: #b08d57; --h-gold-ink: #624718; --h-line: #e3d7c3;
   --ws-page: var(--h-ivory); --ws-card: #fffdf8; --ws-line: var(--h-line); --portal-line: var(--h-line); --ws-ink: var(--h-ink);
-  --h-olive: #5c6a32; --h-olive-soft: #edf0df; --h-teal: #2e6470; --h-teal-soft: #e3eeee; --h-cognac: #9c4f26; --h-cognac-soft: #f7ead7;
+  --h-olive: #47531f; --h-olive-soft: #edf0df; --h-teal: #1f515c; --h-teal-soft: #e3eeee; --h-cognac: #803a16; --h-cognac-soft: #f7ead7;
   --ws-clay: var(--h-cognac); --ws-clay-soft: var(--h-cognac-soft); --ws-teal: var(--h-teal); --ws-teal-soft: var(--h-teal-soft); --ws-sage: var(--h-olive); --ws-sage-soft: var(--h-olive-soft);
+  --ws-muted: var(--h-muted); --ws-gold-ink: var(--h-gold-ink); --ws-brown: #4a2d1c;
 }
 .portal-app.portal-workspace, .portal-app:has(.portal-login) { background: var(--h-ivory); color: var(--h-body); }
 .portal-app :is(button, .portal-link, input, select, textarea, .portal-panel, .portal-section-card, .portal-project-card, .portal-alert, .portal-quote-card, .portal-file-card, .portal-next-action, .portal-tracker-scroll, .portal-internal-notes, .portal-client-notes, .portal-quote-rows article, .portal-files-empty, .portal-project-stats > div, .portal-install-estimate, .portal-date-tile, .portal-project-dialog, .portal-find-results, .portal-account-menu-list, .portal-request-steps span, .portal-workflow-timeline li, .portal-create-choices a) { border-radius: 0 !important; }
@@ -204,3 +206,34 @@
   .portal-workspace .portal-project-stats { column-gap: 20px; }
   .portal-workspace .portal-section-picker { background-color: var(--ws-card); color: var(--h-ink); border: 1px solid var(--h-gold); }
 }
+
+/* Readable text. Nothing a person needs to read is under 14px (13px for spaced capitals), and the
+   display serif is never set small and thin. !important because these are floors: they have to hold
+   over the many page-level sizes in the earlier stylesheets. Keep this section last. */
+.portal-workspace :is(small, dt, td p, td small, .portal-row-main span, .portal-row p, .portal-row small, .portal-find-result span, .portal-file-card-copy span, .portal-library-count, .portal-card-install, .portal-steps span, .portal-tab-count, .portal-tracker-count, .portal-pipeline button, .portal-request-filters label, .portal-org-filter small span, .portal-org-filter > span, .portal-signout, .portal-website-link, .portal-breadcrumb span, .portal-breadcrumb strong, .portal-identity span, .portal-identity strong, .portal-account-menu-list span, .portal-footer span, .portal-sheet-stage small, .portal-create-choices span, .portal-revisions summary, .portal-approval-queue-row p, .org-access p, .portal-sheet-guide p, .portal-link.secondary, button.secondary, .portal-text-button, .portal-queue-cta, .portal-waiting, .portal-status) { font-size: 14px !important; }
+.portal-workspace :is(.portal-queue-row .portal-row-main > span, .portal-install-row .portal-row-main > span, .portal-card-next-step, .portal-property-location, .portal-page-heading p, .portal-work-heading p, .portal-queue-cta, td p, .portal-approval-queue-row p) { font-size: 15px !important; }
+.portal-workspace :is(.portal-eyebrow, .portal-property-owner, .portal-brand span, .portal-tracker-table th, .portal-concierge .portal-eyebrow, .portal-client-notes h3, .portal-date-tile > span, .portal-nav-badge, .portal-avatar), .portal-app .portal-eyebrow { font-size: 13px !important; letter-spacing: .12em; font-weight: 600; }
+.portal-workspace .portal-brand span { letter-spacing: .06em; font-size: 12px !important; }
+.portal-workspace :is(.portal-nav-badge, .portal-avatar, .portal-date-tile > span) { letter-spacing: 0; }
+.portal-workspace .portal-nav-item, .portal-workspace .portal-project-card .portal-project-open { font-size: 14px !important; letter-spacing: .08em; }
+.portal-app button:not(.secondary, .portal-text-button, .portal-find-result, .portal-password-toggle, .portal-avatar, .portal-brand, .portal-signout, .portal-mobile-menu, .portal-install-row, .portal-pipeline button, .portal-space-photo, .portal-account-menu-list button, .portal-menu-backdrop), .portal-app .portal-link:not(.secondary) { font-size: 14px !important; letter-spacing: .08em; }
+.portal-workspace :is(dt, .portal-request-filters label, .portal-request-form label, .portal-tab-count, .portal-muted, .portal-tracker-count, .portal-detail-nav a) { color: var(--h-muted) !important; opacity: 1; }
+.portal-workspace .portal-project-detail .portal-project-tabs a { font-size: 15px; }
+.portal-workspace .portal-project-detail .portal-project-tabs a.active { color: var(--h-ink) !important; }
+.portal-workspace .portal-find kbd { font-size: 13px; color: var(--h-muted); opacity: 1; }
+.portal-app :is(h1, h2) { font-weight: 500 !important; }
+.portal-app .portal-welcome h1 em { font-weight: 500; }
+.portal-workspace :is(.portal-queue-row strong, .portal-install-row .portal-row-main strong, .portal-tracker-project, .portal-project-stats dd, .portal-next-action p, .portal-client-notes p, .portal-library-project > summary strong, .portal-concierge > span:last-child, .portal-count, .portal-pipeline button strong, .portal-date-tile strong, .portal-quote-card h3) { font-weight: 600 !important; color: var(--h-ink); }
+.portal-workspace .portal-client-notes p { font-weight: 500 !important; font-size: 22px !important; }
+.portal-workspace .portal-count { color: var(--h-gold-ink); font-size: 20px; }
+.portal-workspace .portal-concierge > span:last-child { font-size: 21px; }
+.portal-app :is(small, .portal-panel p, .portal-panel code, .portal-panel li, .portal-alert, .portal-files-empty p, .portal-work-heading p, .portal-page-heading p, .portal-approval-queue-row p, .portal-file-card-copy span, .portal-presentation-status small, .portal-steps > span, .portal-card-install, .portal-create-choices span, .portal-muted, form label, .portal-panel label, .portal-archive-filter, .portal-source-toggle, .portal-password-toggle):not(.portal-client-notes p, .portal-next-action p, .portal-waiting, .portal-status) { color: var(--h-muted) !important; }
+.portal-app :is(.portal-panel p, .portal-panel li, .portal-panel code, .portal-alert, .portal-panel label, .portal-archive-filter, .portal-source-toggle, .portal-library-row span, .portal-file-hidden):not(.portal-client-notes p, .portal-next-action p, .portal-project-detail p, .portal-file-icon) { font-size: max(14px, 1em) !important; }
+.portal-app :is(input, select, textarea) { font-size: max(15px, 1em); color: var(--h-ink); }
+.portal-app ::placeholder { color: var(--h-muted); opacity: 1; }
+.portal-workspace .portal-simple-tracker td::before { font-size: 14px; color: var(--h-muted); }
+.portal-workspace h3 small { font-family: var(--font-body), sans-serif; font-weight: 500; }
+.portal-workspace .portal-project-card h3 { font-weight: 500; }
+.portal-app button:disabled { opacity: .75; }
+.portal-workspace .portal-file-hidden { font-size: 14px !important; }
+.portal-workspace .portal-back { font-size: 16px !important; }
