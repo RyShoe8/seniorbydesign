@@ -9,7 +9,7 @@ function Gaps({ title, gaps }: { title: string; gaps: CoverageGap[] }) {
   if (!gaps.length) return null;
   return <details className="portal-sync-help">
     <summary>{title} ({gaps.length})</summary>
-    <ul>{gaps.map((gap) => <li key={gap.id}><Link href={`/portal/projects/${encodeURIComponent(gap.id)}`}>{gap.name}</Link>: {gap.reason}</li>)}</ul>
+    <ul>{gaps.map((gap) => <li key={gap.id}>{gap.shown ? <Link href={`/portal/projects/${encodeURIComponent(gap.id)}`}>{gap.name}</Link> : <strong>{gap.name}</strong>}: {gap.reason}</li>)}</ul>
   </details>;
 }
 

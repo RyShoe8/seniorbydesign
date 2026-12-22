@@ -1,12 +1,14 @@
 // How much of the portal is backed by Smartsheet and SharePoint.
+import { showsInPortal } from "./policy";
 import type { Project } from "./types";
 
 export type CoverageProject = Pick<Project, "_id" | "name" | "archived" | "filesFolder" | "filesSync"> & {
-  smartsheet?: { rowId: number };
+  smartsheet?: { rowId: number; snapshot?: { archived?: boolean } };
   sheetQuoteRows?: { rowId: number }[];
   documents?: { sourceItemId?: string }[];
 };
-export interface CoverageGap { id: string; name: string; reason: string }
+/** `shown` is false for a project the portal hides, so there is no page to open. */
+export interface CoverageGap { id: string; name: string; reason: string; shown: boolean }
 export interface Coverage {
   /** Projects that are not archived. The figures below are out of these. */
   total: number;
@@ -24,9 +26,9 @@ export function portalCoverage(projects: CoverageProject[], now = new Date()): C
   const shown = projects.filter((project) => !project.archived).sort((a, b) => a.name.localeCompare(b.name));
   const result: Coverage = { total: shown.length, hidden: projects.length - shown.length, both: 0, sheet: { covered: 0, quoteOnly: 0, gaps: [] }, files: { covered: 0, empty: 0, gaps: [] } };
   for (const project of shown) {
-    const gap = (reason: string) => ({ id: project._id, name: project.name, reason });
+    const gap = (reason: string) => ({ id: project._id, name: project.name, reason, shown: showsInPortal(project) });
     const onSheet = Boolean(project.smartsheet || project.sheetQuoteRows?.length);
-    if (!onSheet) result.sheet.gaps.push(gap("No Smartsheet row is linked"));
+    if (!onSheet) result.sheet.gaps.push(gap("No ticked Smartsheet row, so it is hidden from the portal"));
     else {
       result.sheet.covered++;
       if (!project.smartsheet) result.sheet.quoteOnly++;

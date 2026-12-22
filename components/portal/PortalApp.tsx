@@ -150,11 +150,13 @@ export default function PortalApp({
   >([]);
   const refreshing = useRef(false);
   const hasDraft = useRef(false);
+  const loaded = useRef<ViewProject[]>([]);
   const staff = actor?.role === "admin" || actor?.role === "team";
   const load = useCallback(async () => {
     hasDraft.current = false;
     const [p, o] = await Promise.all([api("projects"), api("organizations")]);
     setProjects(p.projects);
+    loaded.current = p.projects;
     setActor(p.actor);
     setOrganizations([
       ...new Map<string, Organization>(
@@ -327,6 +329,10 @@ export default function PortalApp({
   const staffNotes = [...new Set([project?.request?.internalNotes, project?.request?.notes].filter((note): note is string => Boolean(note)))];
   async function projectSaved(id: string) {
     await load();
+    if (!loaded.current.some((saved) => saved._id === id)) {
+      setMessage("Saved. The project will show in the portal once Portal Visible is ticked on its Smartsheet row, with the same community name and owner.");
+      return;
+    }
     setDetailSection("overview");
     const origin = selected ? detailOrigin : ["projects", "remodels", "requests", "approvals", "orders"].includes(tab) ? tab : "projects";
     const account = selected && origin === "organizations" ? searchParams.get("account") : "";
@@ -417,7 +423,7 @@ export default function PortalApp({
         </nav>
       )}
       {staff && tab === "create" && <p className="portal-muted">Have an export file? <Link href="/portal/create/project/import">Import projects</Link> or <Link href="/portal/create/company/import">a company</Link> from it.</p>}
-      {staff && tab === "create" && createKind === "project" && createMethod === "scratch" && <section className="portal-panel"><h2>New Remodel / Project Request</h2><p>Add the community, request details, workflow, and contact information.</p><ProjectEditor organizations={organizations} onSaved={projectSaved} buttonLabel="Create project" /></section>}
+      {staff && tab === "create" && createKind === "project" && createMethod === "scratch" && <section className="portal-panel"><h2>New Remodel / Project Request</h2><p>Add the community, request details, workflow, and contact information. The project shows in the portal once Portal Visible is ticked on its Smartsheet row.</p><ProjectEditor organizations={organizations} onSaved={projectSaved} buttonLabel="Create project" /></section>}
       {staff && tab === "create" && createKind === "company" && createMethod === "import" && (
         <section className="portal-panel">
           <h2>Import a company</h2>

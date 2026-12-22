@@ -4,7 +4,7 @@ import { announceProject } from "@/lib/portal/client-updates";
 import { randomUUID } from "crypto";
 import { collections, transaction } from "@/lib/portal/db";
 import { body, failure, json, requirePortalActor } from "@/lib/portal/server";
-import { PortalError, text, isUnticked } from "@/lib/portal/policy";
+import { PortalError, text, showsInPortal } from "@/lib/portal/policy";
 import { requestFields, operationalFields, quickUpdate } from "@/lib/portal/project-fields";
 import { setDocumentHidden } from "@/lib/portal/visibility";
 import type { Project } from "@/lib/portal/types";
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
       if (typeof data.hidden !== "boolean") throw new PortalError("Choose whether to hide or show the document");
       const updated = await transaction(async (session) => {
         const p = await c.projects.findOne({ _id: id }, { session });
-        if (!p || isUnticked(p)) throw new PortalError("Project not found", 404);
+        if (!p || !showsInPortal(p)) throw new PortalError("Project not found", 404);
         if (p.version !== data.version) throw new PortalError("Someone just changed this project. The list has been refreshed; please try again.", 409);
         const note = setDocumentHidden(p, text(data.documentId, "Document"), data.hidden as boolean);
         const document = p.documents.find((doc) => doc.id === data.documentId);
@@ -70,7 +70,7 @@ export async function POST(request: Request) {
       const id = text(data.id, "Project ID");
       const updated = await transaction(async (session) => {
         const p = await c.projects.findOne({ _id: id }, { session });
-        if (!p || isUnticked(p)) throw new PortalError("Project not found", 404);
+        if (!p || !showsInPortal(p)) throw new PortalError("Project not found", 404);
         if (p.version !== data.version) throw new PortalError("Someone just changed this project. The list has been refreshed; please try again.", 409);
         const before = structuredClone(p);
         const note = quickUpdate(p, data.field, data.value, actor.role === "admin");
@@ -89,7 +89,7 @@ export async function POST(request: Request) {
         { _id: text(data.id, "Project ID") },
         { session },
       );
-      if (!p || isUnticked(p)) throw new PortalError("Project not found", 404);
+      if (!p || !showsInPortal(p)) throw new PortalError("Project not found", 404);
       if (p.version !== data.version)
         throw new PortalError("Project changed. Reload before saving.", 409);
       const before = structuredClone(p);

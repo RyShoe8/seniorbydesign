@@ -16,7 +16,7 @@ const problems: Record<string, string> = {
   failed: "QuickBooks could not be connected. Please try again.",
 };
 
-/** Shown in place of the name of a project whose Portal Visible is not ticked. */
+/** Shown in place of the name of a project that is not ticked on the sheet. */
 const UNTICKED = "Not shown in the portal";
 type Act = (data: Record<string, unknown>, done: string) => void;
 function Matcher({ invoice, projects, busy, act }: { invoice: ShownInvoice; projects: Status["projects"]; busy: boolean; act: Act }) {

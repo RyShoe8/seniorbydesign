@@ -89,7 +89,7 @@ export default function SmartsheetPanel({ admin, onSynced }: { admin: boolean; o
       {status?.coverage && <DataCoverage coverage={status.coverage} />}
       {status?.sheet && <section className="portal-panel" aria-labelledby="sync-title">
         <h2 id="sync-title">Smartsheet updates</h2>
-        <p>To add a project to the portal, tick <strong>Portal Visible</strong> on its row in the {status.sheet.name} sheet. Untick it to hide the project from everyone in the portal, staff included. Nothing is deleted.</p>
+        <p>The portal shows only projects with <strong>Portal Visible</strong> ticked in the {status.sheet.name} sheet. Untick a row to hide its project from staff and clients. Nothing is deleted.</p>
         <dl className="portal-project-stats">
           <div><dt>Last updated</dt><dd>{status.lastSyncAt ? new Date(status.lastSyncAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Not yet"}</dd></div>
           <div><dt>Ticked rows in the portal</dt><dd>{status.linked ?? 0} of {status.sheet.rows}</dd></div>
@@ -118,7 +118,7 @@ export default function SmartsheetPanel({ admin, onSynced }: { admin: boolean; o
         {status?.sheet && <>
           <details className="portal-sync-help">
             <summary>What never happens to your sheet</summary>
-            <p>The portal never adds or deletes rows or columns, and never empties a cell. If you delete a row from the sheet, its project stays in the portal but stops getting updates.</p>
+            <p>The portal never adds or deletes rows or columns, and never empties a cell. If you delete a row from the sheet, its project is hidden from the portal but not deleted.</p>
           </details>
           {status.report && <details className="portal-sync-help">
             <summary>Which details are kept up to date</summary>

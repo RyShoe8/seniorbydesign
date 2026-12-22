@@ -328,6 +328,11 @@ test("a project whose row is not ticked is hidden from staff and clients, and ca
   const base = { _id: "p", companyId: "company:a", operatorId: "operator:a", archived: false };
   const ticked = { ...base, smartsheet: { rowId: 1, snapshot: { archived: false } } }, unticked = { ...base, smartsheet: { rowId: 1, snapshot: { archived: true } } };
   for (const actor of [staff, client]) assert.deepEqual([ticked, unticked, base].map((project) => canRead(actor, project)), [true, false, true]);
+  process.env.SMARTSHEET_ACCESS_TOKEN = "fake-token-for-tests";
+  try {
+    const attached = { ...base, sheetQuoteRows: [{ rowId: 2 }] };
+    for (const actor of [staff, client]) assert.deepEqual([ticked, unticked, base, attached].map((project) => canRead(actor, project)), [true, false, false, true]);
+  } finally { delete process.env.SMARTSHEET_ACCESS_TOKEN; }
   assert.equal(canRead(staff, { ...ticked, archived: true }), true, "staff can still restore a ticked project they archived");
 
   const first = ingested();

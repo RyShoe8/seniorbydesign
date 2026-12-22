@@ -275,10 +275,18 @@ export function parseImport(input: unknown): {
         ],
   };
 }
-/** Its Smartsheet row does not have Portal Visible ticked. Only the Smartsheet page may name it; nothing is deleted. */
-export const isUnticked = (project: { smartsheet?: Project["smartsheet"] }) => project.smartsheet?.snapshot?.archived === true;
+/**
+ * Only projects ticked on the sheet show in the portal, to staff and clients alike: their own row has
+ * Portal Visible ticked, or a ticked quote row is attached. The rest are hidden, never deleted, and only
+ * the Smartsheet page names them. Without a Smartsheet connection there is nothing to tick, so projects
+ * with no row show as usual.
+ */
+export function showsInPortal(project: { smartsheet?: { snapshot?: Record<string, unknown> }; sheetQuoteRows?: unknown[] }) {
+  if (project.smartsheet) return project.smartsheet.snapshot?.archived !== true;
+  return Boolean(project.sheetQuoteRows?.length) || !process.env.SMARTSHEET_ACCESS_TOKEN;
+}
 export function canRead(actor: Actor, project: Project) {
-  if (isUnticked(project)) return false;
+  if (!showsInPortal(project)) return false;
   return (
     isStaff(actor) ||
     (!project.archived &&

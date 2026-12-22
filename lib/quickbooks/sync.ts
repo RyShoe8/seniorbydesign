@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { collections, transaction } from "../portal/db";
 import { announceProject, baselineProjects } from "../portal/client-updates";
-import { PortalError } from "../portal/policy";
+import { PortalError, showsInPortal } from "../portal/policy";
 import { normalizedPayment, paymentLabel } from "../portal/requests";
 import type { Project } from "../portal/types";
 import { quickbooksConfigured, readConnection, readCustomers, readInvoices, redirectUri, type Connection } from "./client";
@@ -269,7 +269,8 @@ export async function quickbooksStatus() {
     configured: quickbooksConfigured(), connected: Boolean(connection), expired: Boolean(connection?.expired), redirectUri: callback,
     connectedAt: connection?.connectedAt ?? null, connectedBy: connection?.connectedBy ?? "",
     lastSyncAt: saved?.lastSyncAt ?? null, lastError: connection ? saved?.lastError || "" : "",
-    projects: (await projects.find({ "smartsheet.snapshot.archived": { $ne: true } }).project<{ _id: string; name: string; archived: boolean }>({ name: 1, archived: 1 }).sort({ name: 1 }).toArray()),
+    projects: (await projects.find({}).project<{ _id: string; name: string; archived: boolean } & Pick<Project, "smartsheet" | "sheetQuoteRows">>({ name: 1, archived: 1, "smartsheet.snapshot.archived": 1, "sheetQuoteRows.rowId": 1 }).sort({ name: 1 }).toArray())
+      .filter(showsInPortal).map(({ _id, name, archived }) => ({ _id, name, archived })),
     counts: { matched: matched.length, review: review.length, other: other.length, ignored: all.filter((invoice) => invoice.ignored).length },
     unsent: matched.filter((invoice) => invoice.state === "draft").map(shown),
     review: review.slice(0, MOST).map(shown), matched: matched.slice(0, MOST).map(shown), other: other.slice(0, MOST).map(shown),

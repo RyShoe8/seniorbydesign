@@ -267,7 +267,7 @@ export async function sheetStatus() {
   const c = await collections();
   // Only what the figures need: documents and sheet details can be large.
   const projects = await c.projects.find({}).project<CoverageProject>({
-    name: 1, archived: 1, "smartsheet.rowId": 1, "sheetQuoteRows.rowId": 1, filesFolder: 1, filesSync: 1, "documents.sourceItemId": 1,
+    name: 1, archived: 1, "smartsheet.rowId": 1, "smartsheet.snapshot.archived": 1, "sheetQuoteRows.rowId": 1, filesFolder: 1, filesSync: 1, "documents.sourceItemId": 1,
   }).toArray();
   const base = { coverage: portalCoverage(projects), configured: smartsheetConfigured(), writesEnabled: await sheetWritesEnabled(), webhookActive: Boolean(state.webhookId), lastSyncAt: state.lastSyncAt ?? null, lastError: state.lastError || "", issues: state.issues || [] };
   if (!base.configured) return { ...base, sheet: null, report: null };
