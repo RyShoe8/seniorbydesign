@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { ask } from "./Ask";
+import type { Leftover } from "@/lib/portal/leftovers";
+import Leftovers from "./Leftovers";
 import SharePointMapping from "./SharePointMapping";
 import DataCoverage, { type Coverage } from "./DataCoverage";
 import SyncResults, { type SyncResult } from "./SyncResults";
@@ -13,6 +15,7 @@ interface Status {
   linked?: number;
   unticked?: number;
   coverage?: Coverage;
+  leftovers?: Leftover[];
   statusChoices?: { value: string; stage: string | null; known: boolean }[];
   sheet: { name: string; rows: number } | null;
   report: {
@@ -113,6 +116,7 @@ export default function SmartsheetPanel({ admin, onSynced }: { admin: boolean; o
           <ul>{status.issues.map((issue) => <li key={issue.rowId}><strong>{issue.project}</strong>: {issue.messages.join("; ")}</li>)}</ul>
         </>}
       </section>}
+      {status?.leftovers && <Leftovers items={status.leftovers} admin={admin} busy={busy} onRemove={(chosen) => act("remove-leftovers", `${chosen.length} project${chosen.length === 1 ? " was" : "s were"} removed.`, { projects: chosen.map(({ id, version }) => ({ id, version })) })} />}
       <section className="portal-panel" aria-labelledby="sync-help-title">
         <h2 id="sync-help-title">How it works</h2>
         {status?.sheet && <>

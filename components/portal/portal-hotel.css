@@ -291,3 +291,5 @@
   .portal-smartsheet:not(.portal-panel) td[data-label]::before { content: attr(data-label) ": "; color: var(--h-muted); }
   .portal-smartsheet:not(.portal-panel) td:empty { display: none; }
 }
+.portal-smartsheet:not(.portal-panel) :is(th, td):has(> input[type="checkbox"]) { width: 44px; min-width: 0 !important; }
+.portal-smartsheet:not(.portal-panel) td > input[type="checkbox"], .portal-smartsheet:not(.portal-panel) th > input[type="checkbox"] { width: 20px; height: 20px; min-height: 0; margin: 0; }
