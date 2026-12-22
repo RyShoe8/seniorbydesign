@@ -393,7 +393,7 @@ export default function PortalApp({
               {tab === "create"
                 ? "Create a project, a client company or an operator."
                 : tab === "smartsheet"
-                  ? "Keep project details in step between this portal and Smartsheet."
+                  ? "Project details come from Smartsheet and files come from SharePoint. Check here that both are up to date."
                 : tab === "quickbooks"
                   ? "Payment statuses update by themselves as invoices are sent and paid."
                 : "Manage projects and choose who can see them."}

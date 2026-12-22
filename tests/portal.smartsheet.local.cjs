@@ -64,8 +64,9 @@ test("sync against the sheet's real shape", async (t) => {
   const c = await collections();
 
   await t.test("preview stores nothing and writes nothing", async () => {
-    const { plan } = await syncSheet({ dryRun: true });
+    const { plan, skipped } = await syncSheet({ dryRun: true });
     assert.deepEqual(plan.map((p) => [p.project, p.action]), [["GA - The Phoenix", "create"]]);
+    assert.deepEqual(skipped.map((row) => [row.project, row.missing]), [["2026 Totals", ["Owner Group"]]], "a ticked row that cannot join is reported");
     assert.equal(await c.projects.countDocuments(), 0);
     assert.equal(await c.organizations.countDocuments(), 0);
     assert.deepEqual(writesTo(), []);
@@ -92,8 +93,9 @@ test("sync against the sheet's real shape", async (t) => {
   await t.test("with writes off, a sync sends nothing to the sheet", async () => {
     assert.deepEqual(writesTo(), []);
     const before = (await c.projects.findOne({})).version;
-    await syncSheet();
+    const { plan, applied } = await syncSheet();
     assert.equal((await c.projects.findOne({})).version, before, "an unchanged re-run must not bump the project");
+    assert.deepEqual([applied, plan[0].current, plan[0].hidden], [true, true, false]);
   });
 
   await t.test("with writes off, a portal edit stays in the portal", async () => {
@@ -201,7 +203,8 @@ test("sync against the sheet's real shape", async (t) => {
     assert.doesNotMatch(JSON.stringify(client), /internal only/);
 
     const repeat = JSON.stringify(after.sheetQuoteRows);
-    await syncSheet();
+    assert.equal(preview.plan.find((p) => p.rowId === 6).current, false);
+    assert.equal((await syncSheet()).plan.find((p) => p.rowId === 6).current, true, "an attached row reads as up to date");
     assert.equal(JSON.stringify((await c.projects.findOne({ _id: "existing" })).sheetQuoteRows), repeat);
 
     sheet.rows.find((r) => r.id === 6).cells.find((x) => x.columnId === columns.find((col) => col.title === "Portal Visible").id).value = false;
@@ -213,6 +216,22 @@ test("sync against the sheet's real shape", async (t) => {
     const cleared = await c.projects.findOne({ _id: "existing" });
     assert.equal(cleared.sheetQuoteRows, undefined, "removing the rows clears them");
     assert.equal(cleared.scopes.length, 2, "quotes stay");
+  });
+
+  await t.test("an unticked row stays linked, is counted apart from ticked rows, and is flagged as hidden", async () => {
+    const { sheetStatus } = require("../lib/smartsheet/sync.ts");
+    const tick = sheet.rows[2].cells.find((x) => x.columnId === columns.find((col) => col.title === "Portal Visible").id);
+    let status = await sheetStatus();
+    assert.deepEqual([status.linked, status.sheet.rows, status.unticked], [1, 2, 0], "the ticked totals row is not in the portal");
+    tick.value = false;
+    await syncSheet();
+    const entry = (await syncSheet({ dryRun: true })).plan.find((p) => p.rowId === 3);
+    assert.deepEqual([entry.current, entry.hidden], [true, true]);
+    status = await sheetStatus();
+    assert.deepEqual([status.linked, status.sheet.rows, status.unticked], [0, 1, 1]);
+    assert.ok(status.coverage.hidden >= 1);
+    tick.value = true;
+    await syncSheet();
   });
 
   await t.test("a row removed from the sheet unlinks the project and keeps it", async () => {

@@ -154,7 +154,8 @@ test("section headings and totals are not project rows", () => {
   assert.equal(isSyncTicked(false), false);
   assert.equal(isSyncTicked(true), true);
   const source = fs.readFileSync(path.join(__dirname, "../lib/smartsheet/sync.ts"), "utf8");
-  assert.match(source, /!ticked \|\| !cellValue\(row, ownerColumn\) \|\| !cellValue\(row, nameColumn\)/);
+  assert.match(source, /if \(!linked && !ticked\) continue;/);
+  assert.match(source, /if \(!linked && \(!cellValue\(row, ownerColumn\) \|\| !cellValue\(row, nameColumn\)\)\) \{\s+skipped\.push/);
 });
 test("invite links resolve an origin for staff and client, even with no settings in production", () => {
   assert.equal(accountOrigin("staff", { VERCEL_ENV: "production" }), "https://seniorbydesign.com");
@@ -189,7 +190,7 @@ test("a Status the portal has not been told about is recognised as new", () => {
 });
 
 test("every choice in the live sheet's Status dropdown is understood, numbered or not", () => {
-  const live = { "1. Prospect": "New Request", "2. Not Started": "New Request", "3. NTQ - Need to Quote": "Scoping", "4. Quoted/ Pend Approval": "Awaiting Approval", "5. Approved": "Ordering", "6. Active": null, "7. Invoiced / NP": "Awaiting Deposit", "8. Paid": "Ordering", RUSH: null, "8. On Hold": null, Paid: "Ordering", Ordered: "Procurement", "Prep for Install": "Installation Planning", Completed: "Closed", Installed: "Installed", Cancelled: "Closed", "FFE Pres": "Presentation" };
+  const live = { "1. Prospect": "New Request", "2. Not Started": "New Request", "3. NTQ - Need to Quote": "Scoping", "4. Quoted/ Pend Approval": "Awaiting Approval", "5. Approved": "Ordering", "6. Active": null, "7. Invoiced / NP": "Awaiting Deposit", "8. Paid": "Ordering", "9. Ord / Paid": "Procurement", RUSH: null, "8. On Hold": null, Paid: "Ordering", Ordered: "Procurement", "Prep for Install": "Installation Planning", Completed: "Closed", Installed: "Installed", Cancelled: "Closed", "FFE Pres": "Presentation" };
   for (const [status, stage] of Object.entries(live)) {
     assert.equal(stageFromStatus(status), stage, status);
     assert.ok(statusKnown(status), status);
@@ -274,4 +275,48 @@ test("values from a quote's row name that row, not the project's", () => {
 test("clients never receive a row's number or link", () => {
   const { clientQuoteRow } = require("../lib/portal/requests.ts");
   assert.deepEqual(Object.keys(clientQuoteRow({ rowId: 1, rowNumber: 9, rowUrl: "https://x", quote: "1", name: "n", details: {} })).filter(key => /row|url/i.test(key)), []);
+});
+
+test("Ord / Paid moves a project to ordering and marks it paid, without a false conflict", () => {
+  const first = ingested();
+  // As the live row was: the status was already stored, before the portal knew what it meant.
+  const snapshot = { ...first.snapshot, "request.sheetStatus": "9. Ord / Paid", "request.stage": null, payment: null };
+  const result = reconcile({ project: first.project, snapshot, row: sheetRow({ ...after(), Status: "9. Ord / Paid" }), columns, ctx });
+  assert.equal(result.project.request.stage, "Procurement");
+  assert.equal(result.project.payment, "Paid");
+  assert.deepEqual(result.issues, []);
+});
+test("fields the sync leaves alone are reported, so they do not look like a match", () => {
+  const first = ingested();
+  assert.deepEqual(reconcile({ project: first.project, snapshot: first.snapshot, row: sheetRow(after()), columns, ctx }).differences.filter((d) => d.kind === "changed-in-portal"), []);
+  const edited = structuredClone(first.project);
+  edited.location = "Denver, CO";
+  edited.address = "1 Main Street";
+  const result = reconcile({ project: edited, snapshot: first.snapshot, row: sheetRow(after()), columns, ctx });
+  assert.deepEqual(result.changed, []);
+  assert.deepEqual(result.cells, []);
+  assert.ok(result.differences.some((d) => d.field === "Location" && d.kind === "changed-in-portal"));
+  assert.ok(result.differences.some((d) => d.field === "Address" && d.kind === "blank-in-sheet"));
+});
+test("coverage counts projects clients can see, and says why the rest are not covered", () => {
+  const { portalCoverage } = require("../lib/portal/coverage.ts");
+  const now = new Date("2026-12-22T22:00:00Z"), at = "2026-12-22T21:45:00Z";
+  const ok = { at, added: 0, more: false, error: "" };
+  const base = { archived: false };
+  const result = portalCoverage([
+    { ...base, _id: "a", name: "A", smartsheet: { rowId: 1 }, filesFolder: "f", filesSync: ok, documents: [{ sourceItemId: "x" }] },
+    { ...base, _id: "b", name: "B", sheetQuoteRows: [{ rowId: 2 }], filesFolder: "f", filesSync: ok, documents: [] },
+    { ...base, _id: "c", name: "C", smartsheet: { rowId: 3 }, filesSync: { ...ok, error: "No folder" } },
+    { ...base, _id: "d", name: "D" },
+    { ...base, _id: "e", name: "E", smartsheet: { rowId: 5 }, filesFolder: "f", filesSync: { ...ok, at: "2026-12-19T00:00:00Z" } },
+    { ...base, _id: "h", name: "Hidden", archived: true },
+  ], now);
+  assert.equal(result.total, 5);
+  assert.equal(result.hidden, 1);
+  assert.deepEqual([result.sheet.covered, result.sheet.quoteOnly], [4, 1]);
+  assert.deepEqual(result.sheet.gaps.map((gap) => gap.name), ["D"]);
+  assert.deepEqual([result.files.covered, result.files.empty], [2, 1]);
+  assert.deepEqual(result.files.gaps.map((gap) => gap.name), ["C", "D", "E"]);
+  assert.equal(result.files.gaps[0].reason, "No folder");
+  assert.equal(result.both, 2);
 });

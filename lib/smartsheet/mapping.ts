@@ -37,11 +37,13 @@ const STATUS_STAGES: Record<string, Stage> = {
   approved: "Ordering", "invoiced np": "Awaiting Deposit",
   paid: "Ordering", "ordering items": "Ordering", ordered: "Procurement", "prep for install": "Installation Planning",
   installed: "Installed", completed: "Closed", cancelled: "Closed",
+  // "9. Ord / Paid": ordered and fully paid. Its payment is set in STATUS_PAYMENTS below.
+  "ord paid": "Procurement",
 };
 /** The sheet numbers some choices ("4. Quoted/ Pend Approval", "8. Paid"); the number is not part of the status. */
 const statusKey = (status: string) => normalizeTitle(status.replace(/^\s*\d+\s*\.\s*/, ""));
 export const stageFromStatus = (status: string): Stage | null => STATUS_STAGES[statusKey(status)] ?? requestStages.find(stage => normalizeTitle(stage) === statusKey(status)) ?? null;
-const STATUS_PAYMENTS: Record<string, string> = { "invoiced np": "Deposit requested", paid: "Paid" };
+const STATUS_PAYMENTS: Record<string, string> = { "invoiced np": "Deposit requested", paid: "Paid", "ord paid": "Paid" };
 /** Statuses that say how a job is being handled, not where it stands, so they leave the stage as it is. */
 const STATUS_NEUTRAL = ["active", "rush", "on hold"];
 /** False for a Status the portal has never been told about, so staff can be shown it needs mapping. */
@@ -281,6 +283,20 @@ export function quoteRow(row: SheetRow, columns: SheetColumn[], quote: string): 
   };
 }
 
+/** What on a quote's row the portal could not use. Its other cells are kept as written. */
+export function quoteRowIssues(row: SheetRow, columns: SheetColumn[]) {
+  const issues: string[] = [];
+  for (const key of ["install", "request.projectPhase"]) {
+    const field = FIELD_MAP.find((candidate) => candidate.key === key)!;
+    try {
+      field.parse(cellValue(row, findColumn(columns, field.columns)));
+    } catch (error) {
+      issues.push(error instanceof PortalError ? error.message : `${field.label} could not be read`);
+    }
+  }
+  return issues;
+}
+
 export function findColumn(columns: SheetColumn[], titles: readonly string[]) {
   for (const title of titles) {
     const match = columns.find((column) => normalizeTitle(column.title) === normalizeTitle(title));
@@ -308,7 +324,7 @@ export function columnReport(columns: SheetColumn[]) {
   const fields = FIELD_MAP.map((field) => {
     const column = findColumn(columns, field.columns);
     if (column) claimed.add(column.id);
-    return { key: field.key, label: field.label, column: column?.title ?? null, readOnly: Boolean(field.pullOnly || (column && readOnlyColumn(column))) };
+    return { key: field.key, label: field.label, column: (field.fromRow ? field.columns.flatMap((title) => findColumn(columns, [title])?.title ?? []).join(" and ") : column?.title) || null, readOnly: Boolean(field.pullOnly || (column && readOnlyColumn(column))) };
   });
   for (const field of FIELD_MAP) for (const title of field.columns) { const column = findColumn(columns, [title]); if (column) claimed.add(column.id); }
   return { fields, reference: columns.filter((column) => !claimed.has(column.id)).map((column) => column.title) };
@@ -326,7 +342,13 @@ export interface ReconcileResult {
   /** Added to the snapshot only after the sheet write has succeeded. */
   pushed: Record<string, SyncValue>;
   issues: string[];
+  /** Places where portal and sheet disagree and the sync deliberately leaves both alone. */
+  differences: Difference[];
 }
+export interface Difference { field: string; kind: "changed-in-portal" | "blank-in-sheet" }
+/** Filled in by the portal when the sheet says nothing, so a blank cell or a portal value here is expected. */
+const PORTAL_FILLS = ["request.stage", "payment", "request.type", "request.receivedAt"];
+const looseText = (value: SyncValue) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const same = (a: SyncValue | undefined, b: SyncValue | undefined) => (a ?? null) === (b ?? null);
 
 /**
@@ -349,7 +371,7 @@ export function reconcile(options: {
   const { row, columns, ctx, ingest } = options;
   const project = structuredClone(options.project);
   const snapshot = { ...(options.snapshot || {}) };
-  const result: ReconcileResult = { project, changed: [], cells: [], snapshot, pushed: {}, issues: [] };
+  const result: ReconcileResult = { project, changed: [], cells: [], snapshot, pushed: {}, issues: [], differences: [] };
   for (const field of FIELD_MAP) {
     const column = findColumn(columns, field.columns);
     if (!column) continue;
@@ -368,7 +390,11 @@ export function reconcile(options: {
     const sheetChanged = !agreed || !same(sheet, snapshot[field.key]);
     const portalChanged = agreed && !same(portal, snapshot[field.key]);
     // A pull-only value that is blank, or has no portal meaning, leaves the portal value alone.
-    if (field.pullOnly && sheet === null) { snapshot[field.key] = null; continue; }
+    if (field.pullOnly && sheet === null) {
+      snapshot[field.key] = null;
+      if (!PORTAL_FILLS.includes(field.key) && !(field.key === "filesFolder" && project.filesFolderAuto)) result.differences.push({ field: field.label, kind: "blank-in-sheet" });
+      continue;
+    }
     // Edited on both sides since the last sync: the sheet's value stands, so it is never overwritten.
     const takeSheet = sheet !== null && (ingest || sheetChanged);
     if (takeSheet || (agreed && sheetChanged && !portalChanged)) {
@@ -376,7 +402,9 @@ export function reconcile(options: {
         field.write(project, sheet, ctx);
         snapshot[field.key] = sheet;
         result.changed.push(field.label);
-        if (agreed && portalChanged && !ingest) result.issues.push(`${field.label} was edited in both places; the Smartsheet value was kept`);
+        // A sheet-controlled field with nothing agreed was only ever filled in by the portal, not edited against the sheet.
+        const filledByPortal = field.pullOnly && (options.snapshot?.[field.key] ?? null) === null;
+        if (agreed && portalChanged && !ingest && !filledByPortal) result.issues.push(`${field.label} was edited in both places; the Smartsheet value was kept`);
       } catch (error) {
         result.issues.push(error instanceof PortalError ? error.message : `${field.label} could not be applied`);
       }
@@ -384,7 +412,11 @@ export function reconcile(options: {
     }
     // Portal value going out. Blanks, pull-only fields and formula cells never reach the sheet.
     const cell = row.cells.find((candidate) => candidate.columnId === column.id);
-    if (field.pullOnly || portal === null || portal === "" || readOnlyColumn(column) || cell?.formula) continue;
+    if (field.pullOnly || portal === null || portal === "" || readOnlyColumn(column) || cell?.formula) {
+      // Companies are matched loosely, so "RenewREIT" and "ReNew REIT" do not disagree. The stage is never shown on a linked project.
+      if (field.key !== "request.stage" && !(field.key === "company" && looseText(sheet) === looseText(portal))) result.differences.push({ field: field.label, kind: "changed-in-portal" });
+      continue;
+    }
     if (sheet !== null && !portalChanged) continue;
     result.cells.push({ columnId: column.id, value: field.format ? field.format(portal, column) : portal, strict: false });
     result.pushed[field.key] = portal;
