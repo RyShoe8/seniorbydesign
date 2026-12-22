@@ -14,7 +14,8 @@ export interface SheetColumn {
   locked?: boolean;
 }
 export interface SheetCell { columnId: number; value?: unknown; displayValue?: string; formula?: string }
-export interface SheetRow { id: number; cells: SheetCell[] }
+/** Smartsheet documents the link as `permaLink` and as `permalink`, so both are read. */
+export interface SheetRow { id: number; rowNumber?: number; permalink?: string; permaLink?: string; cells: SheetCell[] }
 export interface CellWrite { columnId: number; value: string | number | boolean; strict: false }
 export interface MapContext {
   orgName(id: string): string | null;
@@ -254,6 +255,12 @@ export function rowDetails(row: SheetRow, columns: SheetColumn[]) {
   return details;
 }
 
+/** Where a row sits on the sheet: the number people see beside it, and a link that opens it. */
+export function rowPlace(row: SheetRow) {
+  const link = row.permalink ?? row.permaLink;
+  return { ...(row.rowNumber ? { rowNumber: row.rowNumber } : {}), ...(link?.startsWith("https://") ? { rowUrl: link } : {}) };
+}
+
 /** A row belonging to a quote on an existing project. It is only read, and changes nothing on that project. */
 export function quoteRow(row: SheetRow, columns: SheetColumn[], quote: string): SheetQuoteRow {
   const value = (key: string) => {
@@ -268,7 +275,7 @@ export function quoteRow(row: SheetRow, columns: SheetColumn[], quote: string): 
   const install = value("install"), projectPhase = value("request.projectPhase");
   return {
     status: String(cellValue(row, findColumn(columns, ["Status"])) || ""),
-    rowId: row.id, quote, name: String(cellValue(row, findColumn(columns, ["Community Name"])) ?? ""),
+    rowId: row.id, ...rowPlace(row), quote, name: String(cellValue(row, findColumn(columns, ["Community Name"])) ?? ""),
     ...(install ? { install } : {}), ...(projectPhase ? { projectPhase } : {}),
     details: rowDetails(row, columns),
   };
