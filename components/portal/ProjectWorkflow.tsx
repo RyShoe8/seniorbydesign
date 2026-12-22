@@ -4,7 +4,8 @@ import { useState } from "react";
 import type { DisplayProject } from "./PortalWorkspace";
 import { displayDate, StatusBadge } from "./PortalWorkspace";
 import { WaitingBadge } from "./ProjectWork";
-import { projectAction, projectInstall, paymentStatusText, orderStatusText, approvalState, projectPhase, projectWorkflow, paymentLabel, orderLabel, paymentStages, orderStages } from "@/lib/portal/requests";
+import { projectAction, projectInstall, paymentStatusText, orderStatusText, projectPhase, projectWorkflow, paymentLabel, orderLabel, paymentStages, orderStages } from "@/lib/portal/requests";
+import { quotesStatus } from "@/lib/portal/quotes";
 
 type Workflow = (action: string, data?: Record<string, unknown>) => Promise<unknown> | undefined;
 export function ProjectProgress({ project, staff = false, showStats = true, showTimeline = true }: { project: DisplayProject; staff?: boolean; showStats?: boolean; showTimeline?: boolean }) {
@@ -14,7 +15,7 @@ export function ProjectProgress({ project, staff = false, showStats = true, show
     {showStats && <dl className="portal-project-stats">
       <div tabIndex={0} data-source={smartsheetHint("request.stage")}><dt>Stage</dt><dd>{projectPhase(project)}</dd></div>
       {project.request?.projectPhase && <div tabIndex={0} data-source={smartsheetHint("request.projectPhase")}><dt>Project phase</dt><dd>{project.request.projectPhase}</dd></div>}
-      {approvalState(project) !== "Not requested" && <div tabIndex={0} data-source={smartsheetHint("approval")}><dt>Approval</dt><dd>{approvalState(project)}</dd></div>}
+      {quotesStatus(project, staff) && <div tabIndex={0} data-source={smartsheetHint("approval")}><dt>Quote</dt><dd>{quotesStatus(project, staff)}</dd></div>}
       <div tabIndex={0} data-source={smartsheetHint("payment")}><dt>Payment</dt><dd>{paymentStatusText(project)}</dd></div>
       <div tabIndex={0} data-source={smartsheetHint("order")}><dt>Order</dt><dd>{orderStatusText(project)}</dd></div>
       <div tabIndex={0} data-source={smartsheetHint("install")}><dt>Estimated installation</dt><dd>{displayDate(projectInstall(project))}</dd></div>

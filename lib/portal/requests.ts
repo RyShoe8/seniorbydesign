@@ -21,13 +21,6 @@ export function currentScopes(project: Pick<Project, "scopes" | "request">) {
   const references = project.request?.quoteReferences;
   return references ? project.scopes.filter(scope => references.includes(scope.quote)) : project.scopes;
 }
-export function approvalState(project: WorkflowProject) {
-  const scopes = currentScopes(project);
-  if (!scopes.length) return "Not requested";
-  if (scopes.some(scope => scope.changesRequested)) return "Revision requested";
-  if (scopes.every(scope => scope.approval === "Approved")) return "Approved";
-  return "Pending";
-}
 /**
  * The stage people read. On a project linked to Smartsheet it is the sheet's Status, word for word,
  * so the portal and the sheet always say the same thing. Other projects show the stage set in the portal.
@@ -92,13 +85,17 @@ export function projectAction(project: WorkflowProject, staff: boolean): { owner
     ({ owner, section, cta, label: staff ? forStaff : forClient });
   if (scopes.some(s => s.changesRequested)) return says("sbd", "approvals", "Revise the quote: the client asked for changes", "SBD is revising the quote you commented on", staff ? "Revise quote" : "See quote");
   if (scopes.some(s => s.approval !== "Approved" && quoteReady(project, s))) return says("client", "approvals", "Waiting for the client to approve the quote", "Please review and approve your quote", staff ? "See quote" : "Review quote");
-  if (scopes.some(s => s.approval !== "Approved")) return says("sbd", "quotes", "Confirm the quote document so the client can approve it", "SBD is finalizing your quote", staff ? "Confirm document" : "See quote");
+  if (scopes.some(s => s.approval !== "Approved")) return says("sbd", "quotes", "Send the quote file so the client can approve it", "SBD is finalizing your quote", staff ? "Send quote" : "See quote");
   if (!phase) return says("sbd", "overview", "Set the project's stage", "SBD is reviewing this project", "Open project");
   if (["Installed", "Closed"].includes(phase)) return says("none", "activity", "Complete. Nothing is needed", "Complete. Nothing is needed from you", "See history");
+  // The client has decided, but the recorded stage has not caught up yet.
+  if (scopes.length && ["Scoping", "Quote in Progress", "Quote Sent", "Awaiting Approval"].includes(phase))
+    return says("sbd", "quotes", "Quote approved. Move the project to its next stage", "Quote approved. SBD will be in touch about next steps", "See quote");
   if (CLIENT_PHASES.includes(phase)) {
     if (phase === "Awaiting Deposit") return says("client", "payment", "Waiting for the client's deposit", "Your deposit is the next step", "See payment");
     if (phase === "Presentation") return says("client", "presentation", "Waiting for the client to review the presentation", "Please review your design presentation", staff ? "See presentation" : "Review presentation");
-    return says("client", "approvals", "Waiting for the client to review the quote", "Please review your quote", staff ? "See quote" : "Review quote");
+    // The sheet can say a quote is out before anything has been sent here, so there is nothing for the client to open yet.
+    return says("sbd", "quotes", "Send the quote so the client can approve it", "SBD is preparing your quote", staff ? "Send quote" : "See request");
   }
   if (["New Request", "Scoping", "Quote in Progress"].includes(phase)) return says("sbd", "quotes", "Prepare the scope and quote", "SBD is preparing your quote", staff ? "Work on quote" : "See request");
   return says("sbd", "orders", phase === "Installation Planning" ? "Schedule the installation" : "Keep orders moving and confirm the install date", phase === "Installation Planning" ? "SBD is planning your installation" : "SBD is ordering your furnishings", staff ? "Update order" : "See progress");

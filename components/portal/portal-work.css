@@ -214,7 +214,7 @@
 .portal-files-heading p { margin: 0; color: #68645e; }
 .portal-presentation-status { display: grid; gap: 6px; }
 .portal-presentation-status small, .portal-file-toolbar small { display: block; color: #68645e; font-size: 12px; margin-top: 4px; }
-.portal-file-list, .portal-file-review ul { list-style: none; margin: 0; padding: 0; }
+.portal-file-list { list-style: none; margin: 0; padding: 0; }
 .portal-file-card { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 20px; border: 1px solid #e5ded2; border-radius: 8px; margin-bottom: 10px; background: #fff; }
 .portal-file-card-copy { min-width: 0; }
 .portal-file-card-copy strong { display: block; overflow-wrap: anywhere; font-size: 15px; }
@@ -228,11 +228,9 @@
 .portal-file-editor { padding: 24px; margin: 20px 0; background: #f8f5ef; border: 1px solid #e5ded2; border-radius: 8px; }
 .portal-file-editor h3 { margin: 0; }
 .portal-file-editor .portal-request-form { max-width: 740px; }
-.portal-file-review, .portal-file-settings, .portal-file-history { padding: 18px 0; }
-.portal-file-review summary, .portal-file-settings summary, .portal-file-history summary { cursor: pointer; font-weight: 600; }
+.portal-file-settings, .portal-file-history { padding: 18px 0; }
+.portal-file-settings summary, .portal-file-history summary { cursor: pointer; font-weight: 600; }
 .portal-file-settings { color: #68645e; font-size: 13px; }
-.portal-file-review li { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 14px 0; border-bottom: 1px solid #e5ded2; }
-.portal-file-review small { display: block; margin-top: 4px; color: #68645e; }
 .portal-file-history > ul { margin-top: 16px; }
 .portal-files-empty { padding: 28px; background: #f8f5ef; border: 1px dashed #d5c8b2; border-radius: 8px; }
 .portal-files-empty p { margin: 8px 0 0; color: #68645e; }
@@ -301,8 +299,7 @@
   .portal-detail-summary .portal-project-stats > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .portal-workspace .portal-request-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 10px 0; }
   .portal-workspace .portal-request-steps span { padding: 6px 8px; font-size: 13px; }
-  .portal-file-review li { flex-wrap: wrap; gap: 8px; }
-  .portal-file-card-actions, .portal-file-review li > * { max-width: 100%; }
+  .portal-file-card-actions { max-width: 100%; }
 }
 
 /* The sidebar and panel padding leave less room than the viewport suggests. */

@@ -2,7 +2,8 @@
 import Link from "next/link";
 import type { DisplayProject } from "./PortalWorkspace";
 import type { Organization } from "@/lib/portal/types";
-import { approvalState, currentScopes, needsDecision, needsRevision, projectAction } from "@/lib/portal/requests";
+import { currentScopes, needsDecision, needsRevision, projectAction } from "@/lib/portal/requests";
+import { quotesStatus } from "@/lib/portal/quotes";
 import { StatusBadge } from "./PortalWorkspace";
 export function ApprovalQueue({ projects, organizations, staff = false, organizationId = "" }: { projects: DisplayProject[]; organizations: Organization[]; staff?: boolean; organizationId?: string }) {
   const name = (id: string) => organizations.find(o => o._id === id)?.name || "Company";
@@ -15,8 +16,8 @@ export function ApprovalQueue({ projects, organizations, staff = false, organiza
     const action = projectAction(p, staff);
     const decision = waiting.includes(p) || revising.includes(p);
     return <div className="portal-approval-queue-row" key={p._id}>
-      <div><strong>{p.name}</strong><p>{staff ? `${name(p.companyId)} · ` : ""}{quotes || "No quote published yet"}</p>{decision && <p>{action.label}</p>}</div>
-      <StatusBadge value={approvalState(p)} />
+      <div><strong>{p.name}</strong><p>{staff ? `${name(p.companyId)} · ` : ""}{quotes || "No quote sent yet"}</p>{decision && <p>{action.label}</p>}</div>
+      <StatusBadge value={quotesStatus(p, staff) || "No quote yet"} />
       <Link className={`portal-link ${decision && !staff ? "" : "secondary"}`} href={`/portal/projects/${encodeURIComponent(p._id)}?from=approvals${organizationId ? `&organization=${encodeURIComponent(organizationId)}` : ""}#approvals`}>{decision ? action.cta : "Open"} →<span className="portal-sr-only"> {p.name}</span></Link>
     </div>;
   };

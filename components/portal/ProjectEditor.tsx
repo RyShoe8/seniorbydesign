@@ -3,7 +3,8 @@ import { smartsheetHint } from "@/lib/smartsheet/field-hints";
 import { useEffect, useRef, useState } from "react";
 import type { Organization } from "@/lib/portal/types";
 import type { DisplayProject } from "./PortalWorkspace";
-import { approvalState, orderLabel, orderStages, paymentLabel, paymentStages, presentationStages, requestStages, requestTypes } from "@/lib/portal/requests";
+import { orderLabel, orderStages, paymentLabel, paymentStages, presentationStages, requestStages, requestTypes } from "@/lib/portal/requests";
+import { quotesStatus } from "@/lib/portal/quotes";
 
 export function ProjectEditor({ project, organizations, onSaved, buttonLabel }: {
   project?: DisplayProject; organizations: Organization[]; onSaved: (id: string) => Promise<void> | void; buttonLabel?: string;
@@ -56,12 +57,12 @@ export function ProjectEditor({ project, organizations, onSaved, buttonLabel }: 
                 ? <label data-source={smartsheetHint("request.sheetStatus")}>Current stage<input data-source={smartsheetHint("request.sheetStatus")} readOnly value={request.sheetStatus} /><input type="hidden" name="stage" value={request.stage} /><small>From the Status column in Smartsheet. Change it there.</small></label>
                 : select("stage", "Current stage", requestStages, request?.stage)}
                 {select("presentation", "Presentation", presentationStages, request?.presentation)}
-                <label>Approval<input readOnly value={project ? approvalState(project) : "Not requested"} /><small>Managed in the Quote &amp; approval tab.</small></label>
+                <label>Approval<input readOnly value={(project && quotesStatus(project, true)) || "No quote sent"} /><small>Managed in the Quote &amp; approval tab.</small></label>
                 {select("paymentDetail", "Payment", paymentStages, project ? paymentLabel(project) : "Not invoiced")}
                 {select("orderDetail", "Order", orderStages, project ? orderLabel(project) : "Not ordered")}
                 <label data-source={smartsheetHint("install")}>Anticipated installation<input data-source={smartsheetHint("install")} name="install" type="date" defaultValue={project?.install || ""} /></label>
                 <label data-source={smartsheetHint("quoteReference")}>Quote reference<input data-source={smartsheetHint("quoteReference")} name="quoteReference" maxLength={100} defaultValue={request?.quoteReference || project?.scopes.map(scope => scope.quote).join(", ")} /></label>
-                <label data-source={smartsheetHint("quotedAmount")}>Quoted amount · internal (USD)<input data-source={smartsheetHint("quotedAmount")} name="quotedAmount" type="number" min="0" max="10000000000" step="0.01" defaultValue={request?.quotedAmount} /></label>
+                <label data-source={smartsheetHint("quotedAmount")}>Approved budget · internal (USD)<input data-source={smartsheetHint("quotedAmount")} name="quotedAmount" type="number" min="0" max="10000000000" step="0.01" defaultValue={request?.quotedAmount} /></label>
                 <label data-source={smartsheetHint("progressEstimate")}>Progress estimate %<input data-source={smartsheetHint("progressEstimate")} name="progressEstimate" type="number" min="0" max="100" defaultValue={request?.progressEstimate ?? 0} /></label>
               </div>
             </fieldset>
