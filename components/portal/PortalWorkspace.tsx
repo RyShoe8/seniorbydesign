@@ -376,16 +376,16 @@ export function PortalPortfolio({
           <h1>{title}</h1>
           <p>{description}</p>
         </div>
-        {staff && organizations.length > 1 && <label title={smartsheetHint()} className="portal-org-filter">
+        {staff && organizations.length > 1 && <label className="portal-org-filter">
           <span>Viewing</span>
-          <select title={smartsheetHint()}
+          <select
             aria-label="Filter by organization"
             value={org}
             onChange={(e) => setOrg(e.target.value)}
           >
-            <option title={smartsheetHint()} value="">All organizations</option>
+            <option value="">All organizations</option>
             {organizations.map((o) => (
-              <option title={smartsheetHint()} key={o._id} value={o._id}>
+              <option key={o._id} value={o._id}>
                 {o.name}
               </option>
             ))}
@@ -437,25 +437,25 @@ export function PortalPortfolio({
           </div>
           {!overview && (
             <div className="portal-filter-bar">
-              <label title={smartsheetHint()} className="portal-search">
+              <label className="portal-search">
                 <PortalIcon name="search" size={18} />
-                <input title={smartsheetHint()}
+                <input
                   aria-label="Search projects"
                   placeholder="Search project, location, or quote…"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
               </label>
-              <select title={smartsheetHint()}
+              <select
                 aria-label="Filter project status"
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
               >
-                <option title={smartsheetHint()} value="all">All statuses</option>
-                <option title={smartsheetHint()} value="approval">Needs approval</option>
-                <option title={smartsheetHint()} value="Ordered">Ordered</option>
-                <option title={smartsheetHint()} value="Delivered">Delivered</option>
-                {staff && <option title={smartsheetHint()} value="archived">Archived</option>}
+                <option value="all">All statuses</option>
+                <option value="approval">Needs approval</option>
+                <option value="Ordered">Ordered</option>
+                <option value="Delivered">Delivered</option>
+                {staff && <option value="archived">Archived</option>}
               </select>
             </div>
           )}
@@ -534,9 +534,9 @@ export function PortalPortfolio({
       )}
       {view === "documents" && (
         <>
-          <label title={smartsheetHint()} className="portal-search portal-library-search">
+          <label className="portal-search portal-library-search">
             <PortalIcon name="search" />
-            <input title={smartsheetHint()}
+            <input
               aria-label="Search documents"
               placeholder="Search document or project name…"
               value={search}
@@ -611,9 +611,6 @@ export function PortalPortfolio({
               </section>
             ) : null;
           })}
-          <p className="portal-muted">
-            Imported files are saved versions. Older SharePoint links use your Microsoft permissions.
-          </p>
         </>
       )}
     </>

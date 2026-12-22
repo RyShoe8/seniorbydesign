@@ -21,6 +21,8 @@ export function visibleEvents<E extends Pick<WorkflowEvent, "action" | "note"> &
   const names = new Set(hidden.map((doc) => doc.name));
   return events.filter((event) => {
     if (event.action === "document-hidden" || event.action === "document-shown") return false;
+    // Sync and import entries list internal field names, not anything a client can use.
+    if (event.action === "smartsheet-sync" || event.action === "import" || event.action === "import-rollback") return false;
     // Photo edits can name a space the client can't see yet.
     if (event.action === "space-saved" || event.action === "space-removed") return false;
     if (event.document && ids.has(event.document.id)) return false;

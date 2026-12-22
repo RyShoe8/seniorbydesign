@@ -9,6 +9,7 @@ import type { Actor, Organization } from "@/lib/portal/types";
 
 import type { DisplayProject } from "./PortalWorkspace";
 
+import { activityLabel } from "./activity";
 import { ProjectEditor } from "./ProjectEditor";
 import { displayDate, StatusBadge } from "./PortalWorkspace";
 
@@ -69,8 +70,8 @@ export function RequestPipeline({ projects, organizations, staff, mode = "reques
     <div className="portal-work-heading"><h1>{title}</h1>{!orders && staff && <ProjectEditor organizations={organizations} onSaved={onSaved} />}</div>
     <PipelineFilter projects={active} value={step} onChange={setStep} />
     <section className="portal-panel portal-request-pipeline">
-      <div className="portal-request-filters"><label title={smartsheetHint()} className="portal-filter-search">Search<input title={smartsheetHint()} type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Project, client or quote…" /></label>{clients.length > 1 && <label title={smartsheetHint()}>Client<select title={smartsheetHint()} value={company} onChange={e => setCompany(e.target.value)}><option title={smartsheetHint()} value="">All clients</option>{clients.map(o => <option title={smartsheetHint()} key={o._id} value={o._id}>{o.name}</option>)}</select></label>}<label title={smartsheetHint()}>Waiting on<select title={smartsheetHint()} value={waiting} onChange={e => setWaiting(e.target.value)}><option title={smartsheetHint()} value="">Anyone</option><option title={smartsheetHint()} value={staff ? "sbd" : "client"}>{staff ? "Your team" : "You"}</option><option title={smartsheetHint()} value={staff ? "client" : "sbd"}>{staff ? "Client" : "SBD"}</option><option title={smartsheetHint()} value="none">Complete</option></select></label><label title={smartsheetHint()}>Type<select title={smartsheetHint()} value={type} onChange={e => setType(e.target.value)}><option title={smartsheetHint()} value="">All types</option>{requestTypes.map(value => <option title={smartsheetHint()} key={value}>{value}</option>)}</select></label></div>
-      <div className="portal-tracker-meta"><p className="portal-tracker-count" role="status">{filtered.length} {filtered.length === 1 ? "project" : "projects"}{filteredBy ? " matching your filters" : ""}</p>{filteredBy && <button type="button" className="portal-text-button" onClick={clear}>Clear filters</button>}{staff && mode === "projects" && <label title={smartsheetHint()} className="portal-archive-filter"><input title={smartsheetHint()} type="checkbox" checked={showArchived} onChange={event => setShowArchived(event.target.checked)} /> Include archived</label>}</div>
+      <div className="portal-request-filters"><label className="portal-filter-search">Search<input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Project, client or quote…" /></label>{clients.length > 1 && <label>Client<select value={company} onChange={e => setCompany(e.target.value)}><option value="">All clients</option>{clients.map(o => <option key={o._id} value={o._id}>{o.name}</option>)}</select></label>}<label>Waiting on<select value={waiting} onChange={e => setWaiting(e.target.value)}><option value="">Anyone</option><option value={staff ? "sbd" : "client"}>{staff ? "Your team" : "You"}</option><option value={staff ? "client" : "sbd"}>{staff ? "Client" : "SBD"}</option><option value="none">Complete</option></select></label><label>Type<select value={type} onChange={e => setType(e.target.value)}><option value="">All types</option>{requestTypes.map(value => <option key={value}>{value}</option>)}</select></label></div>
+      <div className="portal-tracker-meta"><p className="portal-tracker-count" role="status">{filtered.length} {filtered.length === 1 ? "project" : "projects"}{filteredBy ? " matching your filters" : ""}</p>{filteredBy && <button type="button" className="portal-text-button" onClick={clear}>Clear filters</button>}{staff && mode === "projects" && <label className="portal-archive-filter"><input type="checkbox" checked={showArchived} onChange={event => setShowArchived(event.target.checked)} /> Include archived</label>}</div>
       <div className="portal-tracker-scroll portal-simple-tracker">
         <table className="portal-tracker-table"><caption className="portal-sr-only">Projects, current stage, and next steps</caption>
           <thead><tr><th scope="col">Client / Community</th><th scope="col">Current stage</th><th scope="col">Quotes</th><th scope="col">Order / Installation</th><th scope="col">Next step</th></tr></thead>
@@ -157,16 +158,16 @@ export function ProjectRequestsQuotes({ project, staff, actor, busy, workflow, e
 
         <div className="portal-section-title"><div><h3>{scope.label} · Quote {scope.quote}</h3><p>Revision {scope.revision}</p></div><StatusBadge value={scope.changesRequested ? "Changes Requested" : scope.approval} /></div>
 
-        {!relevant && <p className="portal-muted">This quote belongs to an earlier scope. SBD must publish it for the current request before a new approval can be recorded.</p>}
+        {!relevant && <p className="portal-muted">This quote belongs to an earlier scope. {staff ? "Publish it for the current request before asking for approval." : "SBD will send an updated quote if one is needed."}</p>}
         {document && <a data-source={staff && document.sourceLocation ? `SharePoint: ${document.sourceLocation}` : undefined} className="portal-quote-document" href={`/api/portal/documents?project=${encodeURIComponent(project._id)}&document=${encodeURIComponent(document.id)}`} target="_blank" rel="noopener noreferrer">View quote: {document.name}<span className="portal-sr-only"> (opens in a new tab)</span></a>}
 
-        {!ready && <p className="portal-quote-notice">{staff ? "Confirm a current, fixed quote document below to enable client approval." : "SBD is confirming the current quote document. Online approval will be available when it is ready."}</p>}
+        {!ready && <p className="portal-quote-notice">{staff ? "Choose the final quote document below so the client can approve it." : "SBD is confirming the current quote document. Online approval will be available when it is ready."}</p>}
 
-        {scope.changesRequested && <p className="portal-quote-notice">Changes have been requested. SBD must publish a revised quote or explicitly return the current revision for review before it can be approved.</p>}
+        {scope.changesRequested && <p className="portal-quote-notice">{staff ? "The client asked for changes. Publish a revised quote, or return this revision for review." : "You asked for changes. SBD will send a revised quote for your review."}</p>}
 
         {relevant && ready && scope.approval !== "Approved" && !scope.changesRequested && canApprove && <div className="portal-quote-decision">
 
-          <label title={smartsheetHint()} className="portal-review-confirm"><input title={smartsheetHint()} type="checkbox" checked={!!reviewed[reviewKey]} onChange={e => setReviewed({ ...reviewed, [reviewKey]: e.target.checked })} />I have reviewed quote {scope.quote}, revision {scope.revision}, and its current document.</label>
+          <label className="portal-review-confirm"><input type="checkbox" checked={!!reviewed[reviewKey]} onChange={e => setReviewed({ ...reviewed, [reviewKey]: e.target.checked })} />I have reviewed quote {scope.quote}, revision {scope.revision}, and its current document.</label>
 
           <button disabled={busy || !reviewed[reviewKey]} onClick={() => { if (confirm(`Approve quote ${scope.quote}, revision ${scope.revision}? This decision will be recorded with your account.`)) void workflow("approve", { quote: scope.quote, revision: scope.revision }); }}>Approve quote</button>
 
@@ -174,15 +175,15 @@ export function ProjectRequestsQuotes({ project, staff, actor, busy, workflow, e
 
         {!staff && !canApprove && scope.approval !== "Approved" && <p className="portal-muted">An authorized company administrator{project.operatorApproval ? " or operator administrator" : ""} must approve this quote.</p>}
 
-        {!staff && canRequest && !scope.changesRequested && <details><summary>Request changes to this quote</summary><form key={`changes-${project.version}`} className="portal-request-form" onSubmit={e => { const data = fields(e); void workflow("request-changes", { ...data, quote: scope.quote }); }}><label title={smartsheetHint()}>Describe the changes<textarea title={smartsheetHint()} name="note" rows={3} required maxLength={2000} /></label><button disabled={busy}>Send change request to SBD</button></form></details>}
+        {!staff && canRequest && !scope.changesRequested && <details><summary>Request changes to this quote</summary><form key={`changes-${project.version}`} className="portal-request-form" onSubmit={e => { const data = fields(e); void workflow("request-changes", { ...data, quote: scope.quote }); }}><label>Describe the changes<textarea name="note" rows={3} required maxLength={2000} /></label><button disabled={busy}>Send change request to SBD</button></form></details>}
 
         {staff && <details className="portal-request-editor"><summary>{ready ? "Publish a revised quote" : "Confirm quote document"}</summary><form key={`quote-${project.version}`} className="portal-request-form" onSubmit={e => { const data = fields(e); void workflow("bind-quote", { quote: scope.quote, documentId: data.documentId, note: data.note, confirmStableRevision: data.stable === "on" }); }}>
 
-          <label title={smartsheetHint()}>Current quote document<select title={smartsheetHint()} name="documentId" required defaultValue=""><option title={smartsheetHint()} value="" disabled>Choose a current document</option>{documents.filter(d => !scope.revisionConfirmed || d.id !== scope.documentId).map(d => <option title={smartsheetHint()} key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+          <label>Current quote document<select name="documentId" required defaultValue=""><option value="" disabled>Choose a current document</option>{documents.filter(d => !scope.revisionConfirmed || d.id !== scope.documentId).map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
 
-          <label title={smartsheetHint()} className="portal-review-confirm"><input title={smartsheetHint()} name="stable" type="checkbox" required />This document link identifies a fixed revision.</label>
+          <label className="portal-review-confirm"><input name="stable" type="checkbox" required />This is the final document for this revision.</label>
 
-          <label title={smartsheetHint()}>Revision / response note<textarea title={smartsheetHint()} name="note" required rows={2} maxLength={2000} /></label>
+          <label>Revision / response note<textarea name="note" required rows={2} maxLength={2000} /></label>
 
           <p className="portal-muted">Publishing resets approval and sends this revision back to the client for review.</p>
 
@@ -190,7 +191,7 @@ export function ProjectRequestsQuotes({ project, staff, actor, busy, workflow, e
 
         </form></details>}
 
-        {staff && (scope.approval === "Approved" || scope.changesRequested) && <details><summary>Return the same revision for review</summary><form className="portal-request-form" onSubmit={e => { const data = fields(e); void workflow("reopen", { quote: scope.quote, note: data.note }); }}><label title={smartsheetHint()}>Reason / response to requested changes<textarea title={smartsheetHint()} name="note" required rows={2} maxLength={2000} /></label><button className="secondary" disabled={busy}>Reopen for client review</button></form></details>}
+        {staff && (scope.approval === "Approved" || scope.changesRequested) && <details><summary>Return the same revision for review</summary><form className="portal-request-form" onSubmit={e => { const data = fields(e); void workflow("reopen", { quote: scope.quote, note: data.note }); }}><label>Reason / response to requested changes<textarea name="note" required rows={2} maxLength={2000} /></label><button className="secondary" disabled={busy}>Reopen for client review</button></form></details>}
 
       </article>;
 
@@ -198,7 +199,7 @@ export function ProjectRequestsQuotes({ project, staff, actor, busy, workflow, e
 
     <details className="portal-request-history"><summary>Request &amp; quote history</summary>
 
-      {events.filter(e => ["submit-request", "update-request", "add-quote", "add-quote-document", "bind-quote", "approve", "request-changes", "reopen", "resolve-report"].includes(e.action)).map(e => <div className="portal-row" key={e._id}><div><strong>{e.action.replaceAll("-", " ")}</strong><p>{e.note}</p><small>{e.email} · {new Date(e.at).toLocaleString()}{e.resolution ? ` · ${e.resolution}` : ""}</small></div></div>)}
+      {events.filter(e => ["submit-request", "update-request", "add-quote", "add-quote-document", "bind-quote", "approve", "request-changes", "reopen", "resolve-report"].includes(e.action)).map(e => <div className="portal-row" key={e._id}><div><strong>{activityLabel(e.action)}</strong><p>{e.note}</p><small>{e.email} · {new Date(e.at).toLocaleString()}{e.resolution ? ` · ${e.resolution}` : ""}</small></div></div>)}
 
       {!events.some(e => ["submit-request", "update-request", "add-quote", "add-quote-document", "bind-quote", "approve", "request-changes", "reopen", "resolve-report"].includes(e.action)) && <p>No request or quote decisions recorded yet.</p>}
 
@@ -206,13 +207,13 @@ export function ProjectRequestsQuotes({ project, staff, actor, busy, workflow, e
 
     {staff && <details className="portal-request-editor"><summary>Attach a quote document</summary><form key={`document-${project.version}`} className="portal-request-form" onSubmit={e => { const data = fields(e); void workflow("add-quote-document", data); }}>
 
-      <label title={smartsheetHint()}>Document name<input title={smartsheetHint()} name="name" maxLength={300} placeholder="Quote 747 · Revision 2.pdf" required /></label>
+      <label>Document name<input name="name" maxLength={300} placeholder="Quote 747 · Revision 2.pdf" required /></label>
 
-      <label title={smartsheetHint()}>Fixed SharePoint document link<input title={smartsheetHint()} name="url" type="url" maxLength={4096} placeholder="https://seniorbydesign.sharepoint.com/…" required /></label>
+      <label>SharePoint document link<input name="url" type="url" maxLength={4096} placeholder="https://seniorbydesign.sharepoint.com/…" required /></label>
 
-      <label title={smartsheetHint()}>Document note<input title={smartsheetHint()} name="note" maxLength={2000} required /></label>
+      <label>Document note<input name="note" maxLength={2000} required /></label>
 
-      <p className="portal-muted">Attach the fixed revision link, then publish it for client review. Existing approvals remain unchanged until the new revision is published.</p>
+      <p className="portal-muted">Attach the document, then publish it for client review. Existing approvals remain unchanged until the new revision is published.</p>
 
       <button disabled={busy}>Attach document</button>
 
@@ -220,17 +221,17 @@ export function ProjectRequestsQuotes({ project, staff, actor, busy, workflow, e
 
     {staff && <details className="portal-request-editor"><summary>Add a quote</summary><form key={`new-quote-${project.version}`} className="portal-request-form" onSubmit={e => { const data = fields(e); void workflow("add-quote", { ...data, confirmStableRevision: data.stable === "on" }); }}>
 
-      <div className="portal-request-form-grid"><label title={smartsheetHint()}>Quote reference<input title={smartsheetHint()} name="quote" maxLength={100} required /></label><label title={smartsheetHint()}>Care type / scope code<input title={smartsheetHint()} name="code" maxLength={40} placeholder="MC" required /></label></div>
+      <div className="portal-request-form-grid"><label>Quote reference<input name="quote" maxLength={100} required /></label><label>Care type / scope code<input name="code" maxLength={40} placeholder="MC" required /></label></div>
 
-      <label title={smartsheetHint()}>Scope label<input title={smartsheetHint()} name="label" maxLength={200} placeholder="Memory Care" required /></label>
+      <label>Scope label<input name="label" maxLength={200} placeholder="Memory Care" required /></label>
 
-      <label title={smartsheetHint()}>Quote document<select title={smartsheetHint()} name="documentId" required defaultValue=""><option title={smartsheetHint()} value="" disabled>Choose a current document</option>{documents.map(d => <option title={smartsheetHint()} key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+      <label>Quote document<select name="documentId" required defaultValue=""><option value="" disabled>Choose a current document</option>{documents.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
 
       {!documents.length && <p>Attach a quote document above before publishing a quote.</p>}
 
-      <label title={smartsheetHint()} className="portal-review-confirm"><input title={smartsheetHint()} name="stable" type="checkbox" required />This document link identifies a fixed revision.</label>
+      <label className="portal-review-confirm"><input name="stable" type="checkbox" required />This is the final document for this revision.</label>
 
-      <label title={smartsheetHint()}>Quote note<textarea title={smartsheetHint()} name="note" required rows={2} maxLength={2000} /></label><button disabled={busy || !documents.length}>Publish new quote</button>
+      <label>Quote note<textarea name="note" required rows={2} maxLength={2000} /></label><button disabled={busy || !documents.length}>Publish new quote</button>
 
     </form></details>}
 

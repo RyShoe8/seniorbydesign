@@ -17,36 +17,10 @@ import ProjectFiles from "./ProjectFiles";
 import PhotoSpaces from "./PhotoSpaces";
 import { ProjectPeople } from "./OrganizationDirectory";
 import SourceTooltip from "./SourceTooltip";
+import { activityLabel } from "./activity";
 import { QuoteRows } from "./ProjectWork";
 import Link from "next/link";
 
-const ACTIVITY_LABELS: Record<string, string> = {
-  "project-created": "Project created",
-  "project-updated": "Project updated",
-  "smartsheet-sync": "Updated from Smartsheet",
-  import: "Imported",
-  approve: "Quote approved",
-  "request-changes": "Changes requested",
-  reopen: "Quote reopened for review",
-  "add-quote": "Quote added",
-  "add-quote-document": "Quote document attached",
-  "bind-quote": "Revised quote published",
-  "submit-request": "Request submitted",
-  "update-request": "Request updated",
-  status: "Status changed",
-  "operator-authority": "Operator approval changed",
-  "report-payment": "Payment reported",
-  "report-delivery": "Delivery reported",
-  "delivery-issue": "Delivery issue reported",
-  "request-install": "Installation date requested",
-  "resolve-report": "Report answered",
-  "space-saved": "Before and after photos saved",
-  "space-removed": "Before and after photos removed",
-};
-const activityLabel = (action: string) => {
-  const words = action.replaceAll("-", " ");
-  return ACTIVITY_LABELS[action] || words.charAt(0).toUpperCase() + words.slice(1);
-};
 import { ApprovalQueue } from "./PortalDirectories";
 import { ProjectProgress, ProjectOperations } from "./ProjectWorkflow";
 import { needsDecision, needsRevision, projectAction, projectInstall, projectPhase } from "@/lib/portal/requests";
@@ -137,9 +111,6 @@ export default function PortalApp({
     const origin = query.get("from") || "projects";
     setDetailOrigin(["overview", "projects", "remodels", "requests", "approvals", "orders"].includes(origin) ? origin : "projects");
   }, [pathname, organizationQuery]);
-  const [jobs, setJobs] = useState<
-    { _id: string; projectId: string; action: string; state: string }[]
-  >([]);
   const [history, setHistory] = useState<
     {
       _id: string;
@@ -222,12 +193,6 @@ export default function PortalApp({
     return () => { document.removeEventListener("input", markDraft); document.removeEventListener("change", markDraft); window.clearInterval(timer); window.removeEventListener("focus", onFocus); document.removeEventListener("visibilitychange", onFocus); };
   }, [busy]);
   useEffect(() => { hasDraft.current = false; }, [pathname]);
-  useEffect(() => {
-    if (staff)
-      api("notification-jobs")
-        .then(setJobs)
-        .catch((e) => setMessage(e.message));
-  }, [staff, projects]);
   useEffect(() => {
     if (importing && staff)
       api("imports")
@@ -321,7 +286,7 @@ export default function PortalApp({
       setSource(JSON.stringify(raw, null, 2));
       setPreview(null);
     } catch {
-      setMessage("Correct the JSON structure first.");
+      setMessage("The file contents are not valid. Undo the last edit and try again.");
     }
   }
   const project = projects.find((p) => p._id === selected);
@@ -367,7 +332,7 @@ export default function PortalApp({
     ...(staff
       ? [
 
-          ["create", "Add / import"],
+          ["create", "Add new"],
           ["smartsheet", "Smartsheet sync"],
         ]
       : []),
@@ -417,7 +382,7 @@ export default function PortalApp({
             <h1>{navigation.find((n) => n[0] === tab)?.[1]}</h1>
             <p>
               {tab === "create"
-                ? "Create a project or company from scratch, or import JSON."
+                ? "Create a project, a client company or an operator."
                 : tab === "smartsheet"
                   ? "Keep project details in step between this portal and Smartsheet."
                 : "Manage projects and choose who can see them."}
@@ -430,9 +395,7 @@ export default function PortalApp({
         <nav className="portal-create-choices" aria-label="What to add">
           {[
             ["project", "scratch", "New project", "Add a community and its request by hand."],
-            ["project", "import", "Import projects", "Upload a JSON file and review it first."],
             ["company", "scratch", "New company or operator", "Add an organization to invite people into."],
-            ["company", "import", "Import a company", "Upload a JSON file with its name."],
           ].map(([kind, method, label, detail]) => (
             <Link key={label} href={`/portal/create/${kind}/${method}`} aria-current={createKind === kind && createMethod === method ? "page" : undefined}>
               <strong>{label}</strong><span>{detail}</span>
@@ -440,12 +403,13 @@ export default function PortalApp({
           ))}
         </nav>
       )}
+      {staff && tab === "create" && <p className="portal-muted">Have an export file? <Link href="/portal/create/project/import">Import projects</Link> or <Link href="/portal/create/company/import">a company</Link> from it.</p>}
       {staff && tab === "create" && createKind === "project" && createMethod === "scratch" && <section className="portal-panel"><h2>New Remodel / Project Request</h2><p>Add the community, request details, workflow, and contact information.</p><ProjectEditor organizations={organizations} onSaved={projectSaved} buttonLabel="Create project" /></section>}
       {staff && tab === "create" && createKind === "company" && createMethod === "import" && (
         <section className="portal-panel">
           <h2>Import a company</h2>
-          <p>Upload a JSON object with name and slug fields. You can review and edit them before creating the company.</p>
-          <input title={smartsheetHint()} type="file" aria-label="Company JSON file" accept=".json,application/json" onChange={async e => {
+          <p>Choose the export file, then check the name before creating the company.</p>
+          <input type="file" aria-label="Company file" accept=".json,application/json" onChange={async e => {
             const file = e.target.files?.[0];
             if (!file) return;
             try {
@@ -455,10 +419,10 @@ export default function PortalApp({
               if (value.companies?.length > 1) throw new Error("Import one company at a time.");
               const name = company.name || company.companyname;
               const slug = company.slug || company.companyid;
-              if (typeof name !== "string" || typeof slug !== "string") throw new Error("The company JSON needs name and slug fields.");
+              if (typeof name !== "string" || typeof slug !== "string") throw new Error("This file doesn't contain a company name and ID.");
               setSource(JSON.stringify({ name, slug }));
               setMessage("");
-            } catch (error) { setSource(""); setMessage(error instanceof Error ? error.message : "Invalid company JSON"); }
+            } catch (error) { setSource(""); setMessage(error instanceof Error ? error.message : "This file could not be read"); }
           }} />
           {source && (() => {
             let company: { name: string; slug: string };
@@ -469,8 +433,8 @@ export default function PortalApp({
               const fields = Object.fromEntries(new FormData(e.currentTarget));
               run(async () => { await api("organizations", { action: "create", type: "company", ...fields }); setSource(""); router.push("/portal/organizations"); });
             }}>
-              <label title={smartsheetHint()}>Company name<input title={smartsheetHint()} name="name" defaultValue={company.name} required /></label>
-              <label title={smartsheetHint()}>Permanent slug<input title={smartsheetHint()} name="slug" defaultValue={company.slug} pattern="[a-z0-9]+(-[a-z0-9]+)*" required /></label>
+              <label>Company name<input name="name" defaultValue={company.name} required /></label>
+              <label>Company ID<input name="slug" defaultValue={company.slug} pattern="[a-z0-9]+(-[a-z0-9]+)*" required /></label>
               <button disabled={busy}>Confirm and create company</button>
             </form>;
           })()}
@@ -556,7 +520,6 @@ export default function PortalApp({
             </dl>
             {project.request?.clientNotes && <div className="portal-client-notes"><h3>Notes from SBD</h3><p>{project.request.clientNotes}</p></div>}
             <QuoteRows project={project} staff={staff} />
-            <p className="portal-project-reference">Project ID: <span>{project.sourceId}</span></p>
             {staff && project.request?.internalNotes && <div className="portal-internal-notes"><h3>SBD notes <small>Staff only</small></h3><p>{project.request.internalNotes}</p></div>}
             {staff && project.smartsheetDetails && <details className="portal-sheet-details"><summary>All Smartsheet details ({Object.keys(project.smartsheetDetails).length})</summary><dl>{Object.entries(project.smartsheetDetails).map(([title, value]) => <div key={title}><dt>{title}</dt><dd>{value}</dd></div>)}</dl></details>}
             <ProjectProgress project={project} showStats={false} />
@@ -642,13 +605,12 @@ export default function PortalApp({
       {importing && staff && (
         <section className="portal-panel">
           <p>
-            Upload the original SBD project JSON or the company-based format.
-            Review assignments before committing. Existing project approvals and
-            earlier revisions are preserved.
+            Choose the project export file and review the changes before importing.
+            Existing approvals and earlier versions are kept.
           </p>
-          <label title={smartsheetHint()}>
-            JSON file
-            <input title={smartsheetHint()}
+          <label>
+            Export file
+            <input
               type="file"
               accept=".json,application/json"
               onChange={async (e) => {
@@ -664,60 +626,60 @@ export default function PortalApp({
             />
           </label>
           <details>
-            <summary>Review fields and resolve import corrections</summary>
+            <summary>Review and correct details</summary>
             <p>
               Changes here update this upload only. They do not modify the
               original file.
             </p>
             {importRows.map((r, i) => (
               <div className="portal-panel" key={i}>
-                <label title={smartsheetHint()}>
+                <label>
                   Project name
-                  <input title={smartsheetHint()}
+                  <input
                     value={r.name}
                     onChange={(e) => correctImport(r, "name", e.target.value)}
                   />
                 </label>
-                <label title={smartsheetHint()}>
+                <label>
                   Company name
-                  <input title={smartsheetHint()}
+                  <input
                     value={r.company}
                     onChange={(e) =>
                       correctImport(r, "company", e.target.value)
                     }
                   />
                 </label>
-                <label title={smartsheetHint()}>
-                  Company slug
-                  <input title={smartsheetHint()}
+                <label>
+                  Company ID
+                  <input
                     value={r.companyId}
                     onChange={(e) =>
                       correctImport(r, "companyId", e.target.value)
                     }
                   />
                 </label>
-                <label title={smartsheetHint()}>
+                <label>
                   Operator name
-                  <input title={smartsheetHint()}
+                  <input
                     value={r.operator}
                     onChange={(e) =>
                       correctImport(r, "operator", e.target.value)
                     }
                   />
                 </label>
-                <label title={smartsheetHint()}>
+                <label>
                   Payment
-                  <select title={smartsheetHint()}
+                  <select
                     value={r.payment}
                     onChange={(e) =>
                       correctImport(r, "payment", e.target.value)
                     }
                   >
-                    <option title={smartsheetHint()} value={r.payment}>{r.payment}</option>
+                    <option value={r.payment}>{r.payment}</option>
                     {["Awaiting Confirmation", "Awaiting Payment", "Paid"]
                       .filter((v) => v !== r.payment)
                       .map((v) => (
-                        <option title={smartsheetHint()} key={v}>{v}</option>
+                        <option key={v}>{v}</option>
                       ))}
                   </select>
                 </label>
@@ -725,9 +687,9 @@ export default function PortalApp({
             ))}
           </details>
           <details>
-            <summary>Review or correct JSON</summary>
-            <textarea title={smartsheetHint()}
-              aria-label="JSON source"
+            <summary>Edit the file contents</summary>
+            <textarea
+              aria-label="File contents"
               rows={12}
               value={source}
               onChange={(e) => {
@@ -785,7 +747,7 @@ export default function PortalApp({
                 </table>
               </div>
               <p>
-                Committing makes these projects available to their assigned
+                Importing makes these projects available to their assigned
                 organizations.
               </p>
               <button
@@ -797,7 +759,7 @@ export default function PortalApp({
                       id: preview.id,
                     });
                     setPreview(null);
-                    setMessage("Import committed successfully.");
+                    setMessage("Import finished.");
                   })
                 }
               >
@@ -806,39 +768,6 @@ export default function PortalApp({
             </>
           )}
         </section>
-      )}
-      {staff && jobs.length > 0 && (
-        <details className="portal-panel">
-          <summary>Pending notifications ({jobs.length})</summary>
-          <p>
-            These activities remain in the project timeline even if email
-            delivery fails.
-          </p>
-          {jobs.map((j) => (
-            <div className="portal-row" key={j._id}>
-              <span>
-                {projects.find((p) => p._id === j.projectId)?.name || "Project"}{" "}
-                · {j.action} · {j.state}
-              </span>
-              {j.state === "failed" && (
-                <button
-                  disabled={busy}
-                  className="secondary"
-                  onClick={() => {
-                    if (
-                      confirm(
-                        "Retry this email? Check delivery logs first if the previous attempt may have reached the recipient.",
-                      )
-                    )
-                      run(() => api("notification-jobs", { id: j._id }));
-                  }}
-                >
-                  Retry email
-                </button>
-              )}
-            </div>
-          ))}
-        </details>
       )}
       {importing && staff && (
         <section className="portal-panel">
@@ -850,7 +779,7 @@ export default function PortalApp({
                 <p>{h.changes.map((c) => c.name).join(", ")}</p>
               </div>
               {h.rolledBack ? (
-                <span>Rolled back</span>
+                <span>Undone</span>
               ) : (
                 <button
                   className="secondary"
@@ -858,7 +787,7 @@ export default function PortalApp({
                   onClick={() => {
                     if (
                       confirm(
-                        "Restore project data from before this import? New projects will be archived. Rollback is blocked if any project has changed since import.",
+                        "Restore project data from before this import? New projects will be archived. This is not possible if any project has changed since.",
                       )
                     )
                       run(() =>
@@ -866,7 +795,7 @@ export default function PortalApp({
                       );
                   }}
                 >
-                  Roll back import
+                  Undo import
                 </button>
               )}
             </div>
@@ -882,31 +811,22 @@ export default function PortalApp({
                 const f = new FormData(e.currentTarget);
                 run(async () => {
                   await api("organizations", {
-                    action: "create", type: f.get("type"), name: f.get("name"), slug: f.get("slug"),
+                    action: "create", type: f.get("type"), name: f.get("name"),
                   });
                   router.push("/portal/organizations");
                 });
               }}
             >
-              <label title={smartsheetHint()}>
+              <label>
                 Type
-                <select title={smartsheetHint()} name="type">
-                  <option title={smartsheetHint()} value="company">Client company</option>
-                  <option title={smartsheetHint()} value="operator">Operator</option>
+                <select name="type">
+                  <option value="company">Client company</option>
+                  <option value="operator">Operator</option>
                 </select>
               </label>
-              <label title={smartsheetHint()}>
+              <label>
                 Name
-                <input title={smartsheetHint()} name="name" required />
-              </label>
-              <label title={smartsheetHint()}>
-                Permanent slug
-                <input title={smartsheetHint()}
-                  name="slug"
-                  required
-                  pattern="[a-z0-9]+(-[a-z0-9]+)*"
-                  placeholder="phoenix-senior-living"
-                />
+                <input name="name" required />
               </label>
               <button disabled={busy}>Create organization</button>
             </form>

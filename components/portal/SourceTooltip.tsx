@@ -3,30 +3,10 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSourceHints } from "./useSourceHints";
 
-/** One floating source hint for the staff workspace, including existing native field hints. */
+/** One floating hint saying where a field comes from. Staff only, and off until turned on under Smartsheet sync. */
 export default function SourceTooltip() {
   const [enabled] = useSourceHints();
   const [hint, setHint] = useState<{ text: string; x: number; y: number } | null>(null);
-  useEffect(() => {
-    const root = document.querySelector<HTMLElement>(".portal-app");
-    if (!root) return;
-    const normalize = () => root.querySelectorAll<HTMLElement>("[title]").forEach(element => {
-      if (/^(Smartsheet:|Portal only|SharePoint:|Portal:)/.test(element.title)) {
-        element.dataset.sourceTitle = element.title;
-        element.removeAttribute("title");
-      }
-    });
-    normalize();
-    const observer = new MutationObserver(normalize);
-    observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["title"] });
-    return () => {
-      observer.disconnect();
-      root.querySelectorAll<HTMLElement>("[data-source-title]").forEach(element => {
-        element.title = element.dataset.sourceTitle || "";
-        delete element.dataset.sourceTitle;
-      });
-    };
-  }, []);
   useEffect(() => {
     const root = document.querySelector<HTMLElement>(".portal-app");
     if (root) root.dataset.sourceHints = enabled ? "on" : "off";
@@ -41,9 +21,9 @@ export default function SourceTooltip() {
       active = null; setHint(null);
     };
     const show = (event: Event) => {
-      const target = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-source], [data-source-title], [title]") : null;
-      const text = target?.dataset.source || target?.dataset.sourceTitle || target?.title;
-      if (!target || !target.closest(".portal-app") || !text || !/^(Smartsheet:|Portal only|SharePoint:|Portal:)/.test(text)) { hide(); return; }
+      const target = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-source]") : null;
+      const text = target?.dataset.source;
+      if (!target || !target.closest(".portal-app") || !text) { hide(); return; }
       if (active !== target) { hide(); active = target; previous = target.getAttribute("aria-describedby"); target.setAttribute("aria-describedby", [previous, "portal-source-tooltip"].filter(Boolean).join(" ")); }
       const rect = target.getBoundingClientRect();
       const x = event instanceof PointerEvent ? event.clientX : rect.left;

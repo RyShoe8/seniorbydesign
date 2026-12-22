@@ -205,3 +205,18 @@ test("batch invitations validate and deduplicate emails and retain per-address f
   assert.deepEqual(results.map(result => result.sent), [false, true]);
   assert.deepEqual(sent, ["two@example.test"]);
 });
+
+test("development details stay off the screen", () => {
+  const read = file => fs.readFileSync(path.join(root, "components/portal", file), "utf8");
+  const files = fs.readdirSync(path.join(root, "components/portal")).filter(file => file.endsWith(".tsx"));
+  for (const file of files) assert.doesNotMatch(read(file), /title=\{smartsheetHint/, `${file} shows sync details as a browser tooltip`);
+  assert.doesNotMatch(files.map(read).join("\n"), /Pending notifications|SMARTSHEET_ACCESS_TOKEN|Permanent slug|Project ID:/);
+  const html = render(RequestPipeline, { projects: [project], organizations, staff: false, mode: "projects", onSaved() {} });
+  assert.doesNotMatch(html, /title="(Smartsheet|Portal)/);
+});
+test("clients don't see sync and import entries in project history", () => {
+  const { visibleEvents } = require("../lib/portal/visibility.ts");
+  const events = ["approve", "smartsheet-sync", "import", "import-rollback", "files-imported"].map(action => ({ action, note: "" }));
+  assert.deepEqual(visibleEvents(events, [], false).map(e => e.action), ["approve", "files-imported"]);
+  assert.equal(visibleEvents(events, [], true).length, events.length);
+});
