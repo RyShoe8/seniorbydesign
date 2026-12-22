@@ -30,6 +30,17 @@
 .portal-workspace .portal-sidebar :is(.portal-website-link, .portal-signout) { font-size: 13px; color: var(--h-body); }
 .portal-workspace .portal-sidebar :is(.portal-website-link, .portal-signout):hover { color: var(--h-ink); }
 
+/* Short laptop windows: tighten the menu so all of it stays in view while the page scrolls. */
+@media (min-width: 761px) and (max-height: 800px) {
+  .portal-workspace .portal-sidebar { padding: 18px 0 12px; }
+  .portal-workspace .portal-brand { padding-bottom: 16px; gap: 8px; }
+  .portal-workspace .portal-nav-item { padding-block: 8px; min-height: 38px; }
+  .portal-sidebar-bottom { padding-top: 12px; }
+  .portal-workspace .portal-concierge { padding: 12px 0; margin-bottom: 4px; }
+  .portal-workspace .portal-concierge .portal-eyebrow { margin-bottom: 4px; }
+  .portal-workspace .portal-concierge > span:last-child { font-size: 17px; }
+}
+
 /* Top bar */
 .portal-workspace .portal-topbar { background: var(--h-ivory); border-bottom: 1px solid var(--h-line); height: 68px; }
 .portal-workspace .portal-find input { background: transparent; border: 0; border-bottom: 1px solid var(--h-line); }
