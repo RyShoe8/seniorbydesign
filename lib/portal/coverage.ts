@@ -17,7 +17,7 @@ export interface Coverage {
   /** `empty` projects have a folder that syncs but has brought in no files. */
   files: { covered: number; empty: number; gaps: CoverageGap[] };
 }
-/** Folders are checked every 30 minutes, so a day without a check means it has stopped. */
+/** Folders are checked many times a day, so a day without a check means it has stopped. */
 const STALE_MS = 24 * 3600 * 1000;
 
 export function portalCoverage(projects: CoverageProject[], now = new Date()): Coverage {

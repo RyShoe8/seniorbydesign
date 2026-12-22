@@ -25,6 +25,6 @@ export default function SharePointMapping() {
     <p>You can also save a separate file with a higher revision number, such as <code>Southland MC Presentation REV 2.pdf</code>. Keep the rest of the name the same.</p>
     <p>For a revised quote, choose <strong>Send to client</strong> again with the same quote number. To replace a contract or other file that started hidden, use <strong>Add file</strong> and choose <strong>New version of</strong> under <strong>This file is</strong>.</p>
     <h3>When files appear</h3>
-    <p>The portal checks every 30 minutes and after the sheet changes. A large folder can take several checks. To check one project now, choose <strong>Check for updates</strong> in its Presentation or Documents section.</p>
+    <p>The portal checks automatically, and again after the sheet changes. A large folder can take several checks. To check one project now, choose <strong>Check for updates</strong> in its Presentation or Documents section.</p>
   </section>;
 }

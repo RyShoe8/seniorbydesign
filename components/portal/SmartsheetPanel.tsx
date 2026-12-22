@@ -61,7 +61,7 @@ export default function SmartsheetPanel({ admin, onSynced }: { admin: boolean; o
     }))) return;
     await act("set-writes", enabled ? "Portal edits now go to the sheet." : "Portal edits now stay in the portal. Sheet changes still come in.", { enabled });
   }
-  // Files also sync by themselves after each sheet change and every 30 minutes; this runs a check now.
+  // Files also sync by themselves after each sheet change and on a schedule; this runs a check now.
   async function syncFiles() {
     setBusy(true); setMessage("");
     try {
@@ -106,7 +106,7 @@ export default function SmartsheetPanel({ admin, onSynced }: { admin: boolean; o
           {admin && <button className="secondary" disabled={busy} onClick={syncFiles}>Get SharePoint files now</button>}
           {admin && !status.webhookActive && <button className="secondary" disabled={busy} onClick={() => act("connect-webhook", "Automatic updates are on.")}>Turn on automatic updates</button>}
         </div>
-        <p className="portal-muted">Preview changes shows what an update would do without changing anything. SharePoint files are also checked every 30 minutes.</p>
+        <p className="portal-muted">Preview changes shows what an update would do without changing anything. SharePoint files are also checked automatically, and after sheet updates.</p>
         {result && <SyncResults result={result} />}
         {!result && status.issues.length > 0 && <>
           <h3>Needs attention</h3>
