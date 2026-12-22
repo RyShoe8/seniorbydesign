@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 
+import { ask } from "./Ask";
 import SharePointMapping from "./SharePointMapping";
 import { useSourceHints } from "./useSourceHints";
 
@@ -31,10 +32,10 @@ export default function SmartsheetPanel({ admin, onSynced }: { admin: boolean; o
     setStatus(data);
   }, []);
   useEffect(() => { load().catch((error) => setMessage(error.message)); }, [load]);
-  async function act(action: string, done: string) {
+  async function act(action: string, done: string, extra: Record<string, unknown> = {}) {
     setBusy(true); setMessage("");
     try {
-      const response = await fetch("/api/portal/smartsheet", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
+      const response = await fetch("/api/portal/smartsheet", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...extra }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
       if (data.plan) setPlan(data.plan);
@@ -46,6 +47,15 @@ export default function SmartsheetPanel({ admin, onSynced }: { admin: boolean; o
     } finally {
       setBusy(false);
     }
+  }
+  async function setWrites(enabled: boolean) {
+    // Turning on can change the sheet at the next sync, so say so first. Turning off changes nothing there.
+    if (enabled && !(await ask({
+      title: "Send portal edits to Smartsheet?",
+      detail: "From now on, saving a linked project updates its row on the sheet. Portal edits made while this was off are sent at the next sync, unless that cell has also changed on the sheet. Preview sync shows how many cells are waiting.",
+      confirm: "Turn on",
+    }))) return;
+    await act("set-writes", enabled ? "Portal edits now go to the sheet." : "Portal edits now stay in the portal. Sheet changes still come in.", { enabled });
   }
   // Files also sync by themselves after each sheet change and every 30 minutes; this runs a check now.
   async function syncFiles() {
@@ -75,7 +85,9 @@ export default function SmartsheetPanel({ admin, onSynced }: { admin: boolean; o
         <dl className="portal-project-stats">
           <div><dt>Sheet</dt><dd>{status.sheet.name}</dd></div>
           <div><dt>Rows linked</dt><dd>{status.linked ?? 0} of {status.sheet.rows}</dd></div>
-          <div><dt>Portal edits to sheet</dt><dd>{status.writesEnabled ? "On" : "Off"}</dd></div>
+          <div><dt>Portal edits to sheet</dt><dd>{admin
+            ? <label className="portal-source-toggle"><input type="checkbox" role="switch" aria-label="Portal edits to sheet" checked={status.writesEnabled} disabled={busy} onChange={event => setWrites(event.target.checked)} /> {status.writesEnabled ? "On" : "Off"}</label>
+            : status.writesEnabled ? "On" : "Off"}</dd></div>
           <div><dt>Live updates</dt><dd>{status.webhookActive ? "On" : "Off"}</dd></div>
         </dl>
         <p className="portal-muted">Tick Portal Visible on a row to bring it into the portal. The sync never adds or deletes rows or columns and never blanks a cell. Removing a row only unlinks its project.{status.lastSyncAt ? ` Last synced ${new Date(status.lastSyncAt).toLocaleString()}.` : ""}</p>

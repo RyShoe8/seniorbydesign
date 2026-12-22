@@ -126,6 +126,37 @@ test("sync against the sheet's real shape", async (t) => {
     assert.equal(writesTo().length, count);
   });
 
+  await t.test("the switch overrides the site setting, and edits made while off are sent once it is back on", async () => {
+    const { setSheetWrites, sheetWritesEnabled } = require("../lib/smartsheet/writes.ts");
+    const { updateRowCells } = require("../lib/smartsheet/client.ts");
+    const phase = columns.find((col) => col.title === "Project Phase").id;
+    const budget = columns.find((col) => col.title === "Approved Budget").id;
+    const at = (id) => sheet.rows[2].cells.find((x) => x.columnId === id);
+    assert.equal(await sheetWritesEnabled(), true, "the site setting applies until the switch is used");
+    await setSheetWrites(false);
+    assert.equal(await sheetWritesEnabled(), false);
+    const count = writesTo().length;
+    const p = await c.projects.findOne({});
+    await c.projects.updateOne({ _id: p._id }, { $set: { "request.projectPhase": "9. Project Closeout", "request.quotedAmount": 100 } });
+    await pushProjectSafely(p._id);
+    await syncSheet();
+    await assert.rejects(updateRowCells(77, [{ id: 3, cells: [{ columnId: phase, value: "x", strict: false }] }]), /turned off/);
+    Object.assign(at(budget), { value: 200000, displayValue: "200000" });
+    await syncSheet();
+    assert.equal(writesTo().length, count, "nothing reaches the sheet while off");
+    let now = await c.projects.findOne({});
+    assert.equal(now.request.projectPhase, "9. Project Closeout", "the portal keeps its edit");
+    assert.equal(now.request.quotedAmount, 200000, "a cell changed on the sheet wins");
+
+    delete process.env.SMARTSHEET_WRITES_ENABLED;
+    await setSheetWrites(true);
+    await syncSheet().catch(() => undefined);
+    assert.equal(writesTo().length, count + 1);
+    assert.deepEqual(writesTo().at(-1).body, [{ id: 3, cells: [{ columnId: phase, value: "9. Project Closeout", strict: false }] }]);
+    await syncSheet();
+    assert.equal(writesTo().length, count + 1, "sent once");
+  });
+
   await t.test("every request made was a read or a cell update", () => {
     const methods = new Set(requests.filter((r) => r.target.startsWith("https://api.smartsheet.com/")).map((r) => r.method));
     assert.deepEqual([...methods].sort(), ["GET", "PUT"]);
