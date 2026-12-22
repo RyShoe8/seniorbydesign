@@ -13,8 +13,10 @@ import { activityLabel, resolutionLabel } from "./activity";
 import { ProjectEditor } from "./ProjectEditor";
 import { displayDate, StatusBadge } from "./PortalWorkspace";
 
-import { orderStatusText, currentScopes, quoteReady, approvalState, projectPhase, paymentLabel, orderLabel, projectAction, projectInstall, pipelineGroups, pipelineGroupIndex, requestTypes } from "@/lib/portal/requests";
+import { orderStatusText, currentScopes, quoteReady, projectPhase, projectAction, projectInstall, pipelineGroups, pipelineGroupIndex, requestTypes } from "@/lib/portal/requests";
+import { quotesStatus, quoteStatus } from "@/lib/portal/quotes";
 import { ask } from "./Ask";
+import QuoteFiles from "./QuoteFiles";
 import { PipelineFilter, ProjectSteps, QuoteRows, QuickInstall, QuickOrder, QuickPhase, QuickStage, WaitingBadge } from "./ProjectWork";
 
 type Workflow = (action: string, data?: Record<string, unknown>) => Promise<unknown> | undefined;
@@ -83,7 +85,7 @@ export function RequestPipeline({ projects, organizations, staff, mode = "reques
             return <tr key={p._id} data-source-project={p._id}>
               <td data-label="Project"><small data-source={smartsheetHint("company")}>{name(p.companyId)}</small><Link className="portal-tracker-project" data-source={smartsheetHint("name")} href={href}>{p.name}</Link><small data-source={smartsheetHint("location")}>{p.location}</small>{p.archived && <StatusBadge value="Archived" />}</td>
               <td data-label="Current stage">{staff ? <><QuickStage project={p} onChanged={onChanged} /><QuickPhase project={p} onChanged={onChanged} /></> : <><strong>{projectPhase(p)}</strong>{p.request?.projectPhase && <small>Phase: {p.request.projectPhase}</small>}</>}<ProjectSteps project={p} showLabel={false} /></td>
-              <td data-label="Quotes">{references && <Link data-source={smartsheetHint("quotes")} href={`${href}#quotes`}>Quote {references}</Link>}{staff && p.request?.quotedAmount !== undefined && <small data-source={smartsheetHint("request.quotedAmount")}>Amount: {amount(p.request.quotedAmount)}</small>}{approvalState(p) !== "Not requested" && <small data-source={smartsheetHint("approval")}>Approval: {approvalState(p)}</small>}</td>
+              <td data-label="Quotes">{references && <Link data-source={smartsheetHint("quotes")} href={`${href}#quotes`}>Quote {references}</Link>}{staff && p.request?.quotedAmount !== undefined && <small data-source={smartsheetHint("request.quotedAmount")}>Budget: {amount(p.request.quotedAmount)}</small>}{quotesStatus(p, staff) && <small data-source={smartsheetHint("approval")}>{quotesStatus(p, staff)}</small>}</td>
               <td data-label="Order / Installation">{staff ? <><QuickOrder project={p} onChanged={onChanged} /><QuickInstall project={p} onChanged={onChanged} /></> : <><span>{orderStatusText(p)}</span>{projectInstall(p) && <small>Estimated install: {displayDate(projectInstall(p))}</small>}</>}</td>
               <td data-label="Next step"><WaitingBadge project={p} staff={staff} /><p data-source="Portal: Next step is calculated from the project stage and quote approvals.">{next.label}</p><Link className="portal-link secondary" href={`${href}#${next.section}`}>{next.cta}<span className="portal-sr-only"> for {p.name}</span> →</Link></td>
             </tr>;
@@ -94,23 +96,20 @@ export function RequestPipeline({ projects, organizations, staff, mode = "reques
   </>;
 }
 
-export function ProjectRequestsQuotes({ project, staff, actor, busy, workflow, events, }: {
+const quoteEvents = ["submit-request", "update-request", "send-quote", "add-quote", "add-quote-document", "bind-quote", "approve", "request-changes", "reopen", "remove-quote-file", "restore-quote-file", "resolve-report"];
 
+export function ProjectRequestsQuotes({ project, staff, actor, busy, workflow, events, onChanged = () => {} }: {
   project: DisplayProject; staff: boolean; actor: Actor | null; busy: boolean; workflow: Workflow;
-
-  events: { _id: string; action: string; email: string; at: string; note: string; resolution?: string }[];
-
+  events: { _id: string; action: string; email: string; at: string; note: string; quote?: string; resolution?: string }[];
+  onChanged?: () => Promise<void> | void;
 }) {
-
-  const canRequest = staff || actor?.memberships.some(m => m.active && m.role === "admin" && [project.companyId, project.operatorId].includes(m.organizationId));
-
-  const canApprove = !staff && actor?.memberships.some(m => m.active && m.role === "admin" && (m.organizationId === project.companyId || (project.operatorApproval && m.organizationId === project.operatorId)));
-
-  const documents = project.documents.filter(d => d.category === "Quotes" && !d.historical);
-
+  const isAdminOf = (ids: string[]) => actor?.memberships.some(m => m.active && m.role === "admin" && ids.includes(m.organizationId));
+  const canRequest = !staff && isAdminOf([project.companyId, project.operatorId]);
+  const canApprove = !staff && isAdminOf([project.companyId, ...(project.operatorApproval ? [project.operatorId] : [])]);
   const request = project.request;
-
   const reference = project.scopes.length ? "" : request?.quoteReference;
+  const history = events.filter(e => quoteEvents.includes(e.action));
+
   const approve = async (scope: DisplayProject["scopes"][number], document?: string) => {
     const agreed = await ask({
       title: `Approve quote ${scope.quote}?`,
@@ -119,111 +118,56 @@ export function ProjectRequestsQuotes({ project, staff, actor, busy, workflow, e
     });
     if (agreed) void workflow("approve", { quote: scope.quote, revision: scope.revision });
   };
+  const resend = async (scope: DisplayProject["scopes"][number]) => {
+    const note = await ask({
+      title: `Ask for approval of quote ${scope.quote} again?`,
+      detail: "The client gets the same file to review again. To send a different file, use Send to client in the list of quote files.",
+      confirm: "Send again",
+      reply: { label: "Reason (kept in the project history)" },
+    });
+    if (note) void workflow("reopen", { quote: scope.quote, note });
+  };
 
   return <section className="portal-panel portal-requests-detail" id="quotes">
-
-    <div className="portal-section-title"><h2>Quote &amp; approval</h2>{project.scopes.length > 1 && <StatusBadge value={approvalState(project)} />}</div>
-
-    {!project.scopes.length && <p>No quote has been published yet. SBD will prepare a quote after reviewing the request.</p>}
+    <div className="portal-section-title"><h2>Quote &amp; approval</h2></div>
+    {!project.scopes.length && <p>{staff ? "No quote has been sent to the client yet." : "No quote has been sent yet. SBD will prepare a quote after reviewing the request."}</p>}
 
     {project.scopes.map(scope => {
-
       const relevant = !request?.quoteReferences || request.quoteReferences.includes(scope.quote);
       const ready = quoteReady(project, scope);
-
-      const document = documents.find(d => d.id === scope.documentId);
-
-
+      const document = project.documents.find(d => d.id === scope.documentId && d.category === "Quotes" && !d.historical);
+      const asked = scope.changesRequested ? events.find(e => e.action === "request-changes" && e.quote === scope.quote)?.note : "";
       return <article className="portal-quote-card" id={`quote-${scope.quote}`} key={scope.quote}>
-
-        <div className="portal-section-title"><div><h3>{scope.label} · Quote {scope.quote}</h3><p>Revision {scope.revision}</p></div><StatusBadge value={scope.changesRequested ? "Changes Requested" : scope.approval} /></div>
-
-        {!relevant && <p className="portal-muted">This quote belongs to an earlier scope. {staff ? "Publish it for the current request before asking for approval." : "SBD will send an updated quote if one is needed."}</p>}
+        <div className="portal-section-title"><div><h3>{scope.label} · Quote {scope.quote}</h3><p>Revision {scope.revision}</p></div><StatusBadge value={relevant ? quoteStatus(project, scope, staff) : "Earlier quote"} /></div>
+        {!relevant && <p className="portal-muted">This quote belongs to an earlier request. {staff ? "Send its file again below if it still applies." : "SBD will send an updated quote if one is needed."}</p>}
         {document && <a data-source={staff && document.sourceLocation ? `SharePoint: ${document.sourceLocation}` : undefined} className="portal-quote-document" href={`/api/portal/documents?project=${encodeURIComponent(project._id)}&document=${encodeURIComponent(document.id)}`} target="_blank" rel="noopener noreferrer">View quote: {document.name}<span className="portal-sr-only"> (opens in a new tab)</span></a>}
-
-        {!ready && <p className="portal-quote-notice">{staff ? "Choose the final quote document below so the client can approve it." : "SBD is confirming the current quote document. Online approval will be available when it is ready."}</p>}
-
-        {scope.changesRequested && <p className="portal-quote-notice">{staff ? "The client asked for changes. Publish a revised quote, or return this revision for review." : "You asked for changes. SBD will send a revised quote for your review."}</p>}
+        {relevant && !ready && <p className="portal-quote-notice">{staff ? `To send this quote, choose its file below and use quote number ${scope.quote}.` : "SBD is preparing this quote. You can approve it here when it is ready."}</p>}
+        {scope.changesRequested && <p className="portal-quote-notice">{staff ? <>The client asked for changes{asked ? <>: &ldquo;{asked}&rdquo;</> : "."} Send the revised file from the list below.</> : "You asked for changes. SBD will send a revised quote for your review."}</p>}
 
         {relevant && ready && scope.approval !== "Approved" && !scope.changesRequested && canApprove && <div className="portal-quote-decision">
-
           <button disabled={busy} onClick={() => void approve(scope, document?.name)}>Approve quote</button>
-
         </div>}
-
-        {!staff && !canApprove && scope.approval !== "Approved" && <p className="portal-muted">An authorized company administrator{project.operatorApproval ? " or operator administrator" : ""} must approve this quote.</p>}
-
-        {!staff && canRequest && !scope.changesRequested && <details><summary>Request changes to this quote</summary><form key={`changes-${project.version}`} className="portal-request-form" onSubmit={e => { const data = fields(e); void workflow("request-changes", { ...data, quote: scope.quote }); }}><label>Describe the changes<textarea name="note" rows={3} required maxLength={2000} /></label><button disabled={busy}>Send change request to SBD</button></form></details>}
-
-        {staff && <details className="portal-request-editor"><summary>{ready ? "Publish a revised quote" : "Confirm quote document"}</summary><form key={`quote-${project.version}`} className="portal-request-form" onSubmit={e => { const data = fields(e); void workflow("bind-quote", { quote: scope.quote, documentId: data.documentId, note: data.note, confirmStableRevision: data.stable === "on" }); }}>
-
-          <label>Current quote document<select name="documentId" required defaultValue=""><option value="" disabled>Choose a current document</option>{documents.filter(d => !scope.revisionConfirmed || d.id !== scope.documentId).map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
-
-          <label className="portal-review-confirm"><input name="stable" type="checkbox" required />This is the final document for this revision.</label>
-
-          <label>Revision / response note<textarea name="note" required rows={2} maxLength={2000} /></label>
-
-          <p className="portal-muted">Publishing resets approval and sends this revision back to the client for review.</p>
-
-          <button disabled={busy || !documents.length}>Publish quote for client review</button>
-
-        </form></details>}
-
-        {staff && (scope.approval === "Approved" || scope.changesRequested) && <details><summary>Return the same revision for review</summary><form className="portal-request-form" onSubmit={e => { const data = fields(e); void workflow("reopen", { quote: scope.quote, note: data.note }); }}><label>Reason / response to requested changes<textarea name="note" required rows={2} maxLength={2000} /></label><button className="secondary" disabled={busy}>Reopen for client review</button></form></details>}
-
+        {!staff && !canApprove && ready && scope.approval !== "Approved" && <p className="portal-muted">An authorized company administrator{project.operatorApproval ? " or operator administrator" : ""} must approve this quote.</p>}
+        {canRequest && relevant && ready && !scope.changesRequested && <details><summary>Request changes to this quote</summary><form key={`changes-${project.version}`} className="portal-request-form" onSubmit={e => { const data = fields(e); void workflow("request-changes", { ...data, quote: scope.quote }); }}><label>Describe the changes<textarea name="note" rows={3} required maxLength={2000} /></label><button disabled={busy}>Send change request to SBD</button></form></details>}
+        {staff && ready && (scope.approval === "Approved" || scope.changesRequested) && <button type="button" className="portal-text-button" disabled={busy} onClick={() => void resend(scope)}>Send the same file for approval again</button>}
       </article>;
-
     })}
 
-    <QuoteRows project={project} staff={staff} />
+    {staff && <QuoteFiles project={project} onChanged={onChanged} />}
 
-    <h3 className="portal-quotes-title">The request</h3>
-    <dl className="portal-request-summary">
-      <div tabIndex={0} data-source={smartsheetHint("request.summary")}><dt>Summary</dt><dd>{request?.summary || project.summary || "No request recorded yet."}</dd></div>
-      {request?.receivedAt && <div tabIndex={0} data-source={smartsheetHint("request.receivedAt")}><dt>Date received</dt><dd>{displayDate(request.receivedAt)}</dd></div>}
-      {reference && <div tabIndex={0} data-source={smartsheetHint("request.quoteReference")}><dt>Quote reference</dt><dd>{reference}</dd></div>}
-      {staff ? request?.quotedAmount !== undefined && <div tabIndex={0} data-source={smartsheetHint("request.quotedAmount")}><dt>Quoted amount <small>Staff only</small></dt><dd>{amount(request.quotedAmount)}</dd></div>
-        : (project.scopes.length > 0 || reference) && <div><dt>Quoted amount</dt><dd>Available upon request</dd></div>}
-    </dl>
-
-    <details className="portal-request-history"><summary>Request &amp; quote history</summary>
-
-      {events.filter(e => ["submit-request", "update-request", "add-quote", "add-quote-document", "bind-quote", "approve", "request-changes", "reopen", "resolve-report"].includes(e.action)).map(e => <div className="portal-row" key={e._id}><div><strong>{activityLabel(e.action)}</strong><p>{e.note}</p><small>{e.email} · {new Date(e.at).toLocaleString()}{e.resolution ? ` · ${resolutionLabel(e.resolution)}` : ""}</small></div></div>)}
-
-      {!events.some(e => ["submit-request", "update-request", "add-quote", "add-quote-document", "bind-quote", "approve", "request-changes", "reopen", "resolve-report"].includes(e.action)) && <p>No request or quote decisions recorded yet.</p>}
-
+    <details className="portal-quote-background"><summary>Background: the request{project.sheetQuoteRows?.length ? ", quote details" : ""} and history</summary>
+      <h3 className="portal-quotes-title">The request</h3>
+      <dl className="portal-request-summary">
+        <div tabIndex={0} data-source={smartsheetHint("request.summary")}><dt>Summary</dt><dd>{request?.summary || project.summary || "No request recorded yet."}</dd></div>
+        {request?.receivedAt && <div tabIndex={0} data-source={smartsheetHint("request.receivedAt")}><dt>Date received</dt><dd>{displayDate(request.receivedAt)}</dd></div>}
+        {reference && <div tabIndex={0} data-source={smartsheetHint("request.quoteReference")}><dt>Quote reference</dt><dd>{reference}</dd></div>}
+        {staff ? request?.quotedAmount !== undefined && <div tabIndex={0} data-source={smartsheetHint("request.quotedAmount")}><dt>Approved budget <small>Staff only</small></dt><dd>{amount(request.quotedAmount)}</dd></div>
+          : (project.scopes.length > 0 || reference) && <div><dt>Quoted amount</dt><dd>Available upon request</dd></div>}
+      </dl>
+      <QuoteRows project={project} staff={staff} />
+      <h3 className="portal-quotes-title">History</h3>
+      {history.map(e => <div className="portal-row" key={e._id}><div><strong>{activityLabel(e.action)}{e.quote ? ` · Quote ${e.quote}` : ""}</strong>{e.note && <p>{e.note}</p>}<small>{e.email} · {new Date(e.at).toLocaleString()}{e.resolution ? ` · ${resolutionLabel(e.resolution)}` : ""}</small></div></div>)}
+      {!history.length && <p>No request or quote decisions recorded yet.</p>}
     </details>
-
-    {staff && <details className="portal-request-editor"><summary>Attach a quote document</summary><form key={`document-${project.version}`} className="portal-request-form" onSubmit={e => { const data = fields(e); void workflow("add-quote-document", data); }}>
-
-      <label>Document name<input name="name" maxLength={300} placeholder="Quote 747 · Revision 2.pdf" required /></label>
-
-      <label>SharePoint document link<input name="url" type="url" maxLength={4096} placeholder="https://seniorbydesign.sharepoint.com/…" required /></label>
-
-      <label>Document note<input name="note" maxLength={2000} required /></label>
-
-      <p className="portal-muted">Attach the document, then publish it for client review. Existing approvals remain unchanged until the new revision is published.</p>
-
-      <button disabled={busy}>Attach document</button>
-
-    </form></details>}
-
-    {staff && <details className="portal-request-editor"><summary>Add a quote</summary><form key={`new-quote-${project.version}`} className="portal-request-form" onSubmit={e => { const data = fields(e); void workflow("add-quote", { ...data, confirmStableRevision: data.stable === "on" }); }}>
-
-      <div className="portal-request-form-grid"><label>Quote reference<input name="quote" maxLength={100} required /></label><label>Care type / scope code<input name="code" maxLength={40} placeholder="MC" required /></label></div>
-
-      <label>Scope label<input name="label" maxLength={200} placeholder="Memory Care" required /></label>
-
-      <label>Quote document<select name="documentId" required defaultValue=""><option value="" disabled>Choose a current document</option>{documents.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
-
-      {!documents.length && <p>Attach a quote document above before publishing a quote.</p>}
-
-      <label className="portal-review-confirm"><input name="stable" type="checkbox" required />This is the final document for this revision.</label>
-
-      <label>Quote note<textarea name="note" required rows={2} maxLength={2000} /></label><button disabled={busy || !documents.length}>Publish new quote</button>
-
-    </form></details>}
-
   </section>;
-
 }

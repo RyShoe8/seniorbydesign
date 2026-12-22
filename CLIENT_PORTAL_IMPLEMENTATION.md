@@ -58,7 +58,7 @@ A `Status` value the portal has not been told about leaves the project's stage a
 
 Project files are brought into the portal from the `Comm - Remodels` library on the SBD Files SharePoint site, as private saved copies in a private Vercel Blob store (`PORTAL_FILES_READ_WRITE_TOKEN`), each file stored once by a fingerprint of its contents and never in the database, served only through `/api/portal/documents` to people who can see the project.
 
-Settings: `SHAREPOINT_TENANT_ID`, `SHAREPOINT_CLIENT_ID`, `SHAREPOINT_CLIENT_SECRET` (a Microsoft app registration with read access to the SBD Files site) `CRON_SECRET` (for the daily scheduled check) and `PORTAL_FILES_READ_WRITE_TOKEN` (a private Blob store; the site's image store is public and is not used). `SHAREPOINT_FILE_SYNC=off` pauses copying. Without the three Microsoft settings nothing is fetched automatically; staff can still upload a downloaded file of up to 4 MB.
+Settings: `SHAREPOINT_TENANT_ID`, `SHAREPOINT_CLIENT_ID`, `SHAREPOINT_CLIENT_SECRET` (a Microsoft app registration with read access to the SBD Files site, or write access to save uploaded quotes there) `CRON_SECRET` (for the daily scheduled check) and `PORTAL_FILES_READ_WRITE_TOKEN` (a private Blob store; the site's image store is public and is not used). `SHAREPOINT_FILE_SYNC=off` pauses copying. Without the three Microsoft settings nothing is fetched automatically; staff can still upload a downloaded file of up to 4 MB.
 
 How it behaves:
 
@@ -67,11 +67,25 @@ How it behaves:
 - Revisions of one document are grouped by name ("REV 1", "Rev. 2", dates and copy marks ignored) and saved oldest first, so the newest is current and the rest are earlier versions. An older revision that turns up later is not published over a newer one.
 - Folders are checked after every sheet sync, once a day on a schedule, and when an administrator presses "Check SharePoint now". Only projects that are on the sheet and not hidden are checked.
 - Presentations and project documents (floor plans, drawings, specifications) are saved automatically. A file is sorted by its own name first, then its folder.
-- Quotes and contracts are never published automatically, because a quote is tied to a client approval. They, and anything that looks internal (budgets, costing, vendor, drafts) or cannot be sorted, are listed on the project for a person to review and publish.
-- Versions: a changed file becomes the next version and the earlier one stays under "Earlier revisions". An unchanged file is skipped without being downloaded. Replacing a quote's document returns that quote to "Needs Approval".
+- Newly scanned quotes, contracts, internal and unclassified files sync hidden. Staff can use Show to clients in Documents. Use Add file to replace a shared copy of these files. Quotes are listed on the project's Quote & approval tab instead: see "Quotes" below.
+- Versions: a changed file becomes the next version and the earlier one stays under "Earlier revisions". An unchanged file is skipped without being downloaded. A quote already sent to a client is never replaced automatically: the changed file joins the list of quote files to send.
 - Limits: 100 MB per file, and a few files per run so a large folder is brought in over several checks.
 
 The rules are in `lib/sharepoint/files.ts` (sorting and versions) and `lib/sharepoint/auto.ts` (the automatic check). Test them with `node --test tests/portal.files.test.cjs`.
+
+## Quotes
+
+Everything happens on a project's Quote & approval tab.
+
+1. "Quote files" lists every quote found in the project's SharePoint folder or uploaded there, newest first. A file is a quote when its name or folder says "quote" or "proposal". Only SBD staff see the list.
+2. "Send to client" asks for the quote number and what it covers, both filled in where they can be worked out, then shares the file and emails the clients who can approve it. Using the number of an existing quote sends the file as its next revision. "Remove" takes a file off the list without touching SharePoint, and can be undone.
+3. The quote shows "Waiting on client", then "Approved" or "Changes requested". The SBD team is emailed about either decision.
+
+The sheet's `Status` is not changed by any of this.
+
+"Upload quote" takes a PDF, Word or Excel file of up to 50 MB and adds it to the project's Quotes folder in SharePoint, or to the project folder if there isn't one. It never replaces a file: a repeated name is numbered. This needs the Microsoft app registration to have **write** access to the SBD Files site. Without it, the upload is still kept in the portal, marked "Not in SharePoint yet", with a "Save to SharePoint" button to use once access is granted. With `Sites.Selected`, a Microsoft 365 administrator grants the app the `write` role on that one site.
+
+The rules are in `lib/portal/quotes.ts`. Test them with `node --test tests/portal.requests.test.cjs` and `node --test tests/portal.quotes.local.cjs`.
 
 ## Before and after photos
 

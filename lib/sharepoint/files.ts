@@ -26,12 +26,12 @@ export function sourceUrl(path: string) {
 export function classifyFile(name: string, path = ""): { category: FileCategory | ""; reason: string } {
   const words = `${path}/${name}`.toLowerCase();
   if (/(budget|costing|margin|internal|working|draft|vendor|purchase.order|archive|completed remodels)/i.test(words))
-    return { category: "", reason: "Working, financial, vendor, or archived file: review before sharing" };
+    return { category: "", reason: "Working, financial, vendor, or archived file" };
   const labels = words.replace(/_/g, " ");
   if (/\b(invoice[s]?|billing|payroll|banking|payment[s]?|receipt[s]?|statement[s]?|financial[s]?)\b/i.test(labels))
-    return { category: "", reason: "Financial file — review before sharing" };
-  if (/\b(quotes?|proposals?)\b/.test(labels)) return { category: "Quotes", reason: "Review the quote before publishing" };
-  if (/\b(contracts?|agree?ments?|ageements?)\b/.test(labels)) return { category: "Contracts", reason: "Review the contract before publishing" };
+    return { category: "", reason: "Financial file" };
+  if (/\b(quotes?|proposals?)\b/.test(labels)) return { category: "Quotes", reason: "Quote or proposal" };
+  if (/\b(contracts?|agree?ments?|ageements?)\b/.test(labels)) return { category: "Contracts", reason: "Contract or agreement" };
   if (/\b(presentations?|presenations?|finish boards?|ff&?e boards?)\b/.test(labels) || /\.(pptx?|ppsx?)$/i.test(name))
     return { category: "Presentations", reason: "Presentation name or file type" };
   // "Crossing Communities FFE.pdf" is the FF&E presentation; quotes and contracts naming FFE were caught above.
@@ -39,7 +39,7 @@ export function classifyFile(name: string, path = ""): { category: FileCategory 
   if (/\b(floor[ -]?plans?|drawings?|specifications?|flooring|paint schedule)\b/i.test(words)) return { category: "Documents", reason: "Project drawing or specification" };
   // SBD keeps files meant for the client in a "Share External" folder.
   if (/\/share(d)? external\//i.test(words)) return { category: "Documents", reason: "In the Share External folder" };
-  return { category: "", reason: "Choose a category after reviewing this file" };
+  return { category: "", reason: "Unclassified file" };
 }
 export function importedFile(input: Record<string, unknown>): PortalDocument {
   const path = sourcePath(String(input.url || ""));
@@ -53,6 +53,8 @@ export function importedFile(input: Record<string, unknown>): PortalDocument {
   // Files read from a project folder are grouped by document, so "REV 2" follows "REV 1" whatever the file is called.
   const family = typeof input.family === "string" && input.family ? input.family : "";
   return {
+    ...(input.hidden === true ? { hidden: true } : {}),
+    ...(input.sharepointPending === true ? { sharepointPending: true } : {}),
     id: randomUUID(), sourceKey: family ? hash(`family:${family}`) : hash(url), name, url, category, historical: false,
     ...(typeof input.sourceModified === "string" ? { sourceModified: input.sourceModified } : {}),
     ...(typeof input.sourceRev === "number" ? { sourceRev: input.sourceRev } : {}),
@@ -83,6 +85,14 @@ export function mergeFiles(existing: PortalDocument[], incoming: PortalDocument[
       (file.sourceItemId && doc.sourceItemId === file.sourceItemId));
     const current = family.filter(doc => !doc.historical);
     const prior = current[0];
+    // Staff may have shared the file during sync, or the source may have moved.
+    if (file.hidden && current.some(doc => !doc.hidden)) {
+      // A changed quote waits beside the one the client has until SBD sends it. Other shared files are left as they are.
+      if (file.category !== "Quotes" || family.some(doc => doc.contentHash && doc.contentHash === file.contentHash)) continue;
+      for (const doc of current) if (doc.hidden) doc.historical = true;
+      documents.push({ ...file, revision: Math.max(...family.map(doc => doc.revision || 1)) + 1 }); added++;
+      continue;
+    }
     if (prior) {
       if (current.some(doc => doc.category !== file.category))
         throw new PortalError(`${file.name} is already registered in ${prior.category}; keep the category when adding a revision`, 409);
@@ -98,42 +108,34 @@ export function mergeFiles(existing: PortalDocument[], incoming: PortalDocument[
 }
 
 export interface ScannedFile { name: string; url: string; category: string; reason: string; eTag?: string; size?: number; modified?: string }
-/** Categories that are safe to publish without a person looking first. Quotes and contracts are not: a quote is tied to an approval. */
-export const AUTOMATIC: readonly string[] = ["Presentations", "Documents"];
+const CLIENT_VISIBLE: readonly string[] = ["Presentations", "Documents"];
 
 /** Orders versions: the revision number in the name first, then when the file was last changed. */
 const rank = (rev: number | null | undefined, modified: string | undefined) => [rev ?? -1, modified || ""] as const;
 const newer = (a: readonly [number, string], b: readonly [number, string]) => a[0] !== b[0] ? a[0] > b[0] : a[1] > b[1];
 
-/**
- * Decides what an automatic folder check should do with each file found: save it (new, or a newer
- * version of a document already here), skip it (unchanged, or an older revision), or leave it for a
- * person to review. Files are returned oldest first, so a document's versions are saved in order.
- */
+/** Save versions oldest first. Keep private sources separate even when their filenames match. */
 export function planFiles(documents: PortalDocument[], scanned: ScannedFile[]) {
-  const ingest: (ScannedFile & { replacesId?: string; family: string; sourceRev?: number })[] = [];
-  const review: { name: string; url: string; category: string; reason: string }[] = [];
+  const ingest: (ScannedFile & { hidden: boolean; replacesId?: string; family: string; sourceRev?: number })[] = [];
   let unchanged = 0;
   for (const file of scanned) {
-    const family = documentFamily(file.name);
+    const hidden = !CLIENT_VISIBLE.includes(file.category);
+    const category = file.category || "Documents";
+    const family = hidden ? "private:" + file.url : documentFamily(file.name);
     const familyKey = hash(`family:${family}`);
-    const sameFile = documents.find(doc => !doc.historical && sameAddress(doc.url, file.url));
+    // The newest copy of this file. A quote replaced by a later one keeps its record, so it isn't brought in again.
+    const copies = documents.filter(doc => (!doc.historical || category === "Quotes") && sameAddress(doc.url, file.url));
+    const sameFile = copies.find(doc => doc.sourceETag && doc.sourceETag === file.eTag) || copies.at(-1);
     const current = sameFile || documents.find(doc => !doc.historical && doc.sourceKey === familyKey);
-    if (!AUTOMATIC.includes(file.category)) {
-      // Already published by a person: nothing more to ask them.
-      if (!current) review.push({ name: file.name, url: file.url, category: file.category, reason: file.category ? `${file.category} are published after review` : file.reason });
-      continue;
-    }
-    if (current && current.category !== file.category) {
-      review.push({ name: file.name, url: file.url, category: current.category, reason: `Published as ${current.category}; the name now suggests ${file.category}` });
-      continue;
-    }
+    // Never replace a shared quote, contract or manually shared private file during sync.
+    if (current && (current.category !== category || (hidden && !current.hidden && !(category === "Quotes" && current.sourceETag)))) continue;
     if (sameFile?.storageId && sameFile.sourceETag && sameFile.sourceETag === file.eTag) { unchanged++; continue; }
     const rev = revisionNumber(file.name);
     // An older revision of a document already here adds nothing for the client.
     if (current && !sameFile && current.storageId && !newer(rank(rev, file.modified), rank(current.sourceRev, current.sourceModified))) { unchanged++; continue; }
-    ingest.push({ ...file, family, ...(rev !== null ? { sourceRev: rev } : {}), ...(current ? { replacesId: current.id } : {}) });
+    ingest.push({ ...file, category, hidden, family, ...(rev !== null ? { sourceRev: rev } : {}), ...(current ? { replacesId: current.id } : {}) });
   }
-  ingest.sort((a, b) => a.family.localeCompare(b.family) || (newer(rank(a.sourceRev, a.modified), rank(b.sourceRev, b.modified)) ? 1 : -1));
-  return { ingest, review, unchanged };
+  // Quotes come first, so they are never left waiting behind a long list of other files.
+  ingest.sort((a, b) => Number(b.category === "Quotes") - Number(a.category === "Quotes") || a.family.localeCompare(b.family) || (newer(rank(a.sourceRev, a.modified), rank(b.sourceRev, b.modified)) ? 1 : -1));
+  return { ingest, unchanged };
 }

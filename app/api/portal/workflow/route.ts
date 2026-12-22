@@ -1,6 +1,3 @@
-import { checkedProjectFolder } from "@/lib/sharepoint/auto";
-import { requireInside } from "@/lib/sharepoint/boundary";
-import { sourcePath, sourceUrl } from "@/lib/sharepoint/files";
 import { announceProject } from "@/lib/portal/client-updates";
 import { clientEmailsOn, deliverSafely, projectClients, queueEmails, teamRecipients, workflowEmails } from "@/lib/portal/notifications";
 import { collections, transaction } from "@/lib/portal/db";
@@ -9,8 +6,6 @@ import {
   actionMembership,
   canRead,
   dateOnly,
-  documentUrl,
-  hash,
   enumValue,
   isStaff,
   orders,
@@ -19,6 +14,7 @@ import {
   text,
 } from "@/lib/portal/policy";
 import { requestStages, requestTypes, presentationStages } from "@/lib/portal/requests";
+import { careTypes, quoteFiles } from "@/lib/portal/quotes";
 import { operationalFields } from "@/lib/portal/project-fields";
 import { visibleEvents } from "@/lib/portal/visibility";
 import type { WorkflowEvent } from "@/lib/portal/types";
@@ -135,35 +131,52 @@ export async function POST(request: Request) {
           project.request.quotedAmount = amount;
         }
         event.note = action === "submit-request" ? project.request.summary : text(data.note, "Update note", 2000);
-      } else if (action === "add-quote-document") {
-        if (!staff) throw new PortalError("Only SBD can attach quote documents", 403);
-        const url = sourceUrl(sourcePath(documentUrl(data.url)));
-        if (!project.filesFolder) throw new PortalError("Link the project’s SharePoint folder before attaching a quote.");
-        requireInside(await checkedProjectFolder(project, project.filesFolder), url);
-        const document = { id: hash(url).slice(0, 32), name: text(data.name, "Document name", 300), url, category: "Quotes", historical: false };
-        if (project.documents.some(d => d.id === document.id)) throw new PortalError("This document link is already attached", 409);
-        if (!note) throw new PortalError("Enter a document note");
-        project.documents.push(document);
-        event.document = { ...document };
-      } else if (action === "add-quote") {
-        if (!staff) throw new PortalError("Only SBD can add quotes", 403);
-        const quote = text(data.quote, "Quote reference", 100);
+      } else if (action === "send-quote") {
+        if (!staff) throw new PortalError("Only SBD can send quotes", 403);
+        const quote = text(data.quote, "Quote number", 100);
+        const doc = project.documents.find((d) => d.id === data.documentId && d.category === "Quotes" && !d.historical);
+        if (!doc) throw new PortalError("This quote file is no longer on the list. Refresh and try again.", 409);
         // Serialize quote assignment with imports and other project assignments.
         await c.db.collection<{ _id: string; version: number }>("portalLocks").updateOne(
           { _id: "imports" }, { $inc: { version: 1 } }, { upsert: true, session },
         );
-        if (project.scopes.some(s => s.quote === quote) || await c.projects.findOne({ _id: { $ne: id }, "scopes.quote": quote }, { session }))
-          throw new PortalError("Quote reference is already in use", 409);
-        if (!note || data.confirmStableRevision !== true) throw new PortalError("Confirm the fixed document revision and enter a note");
-        const doc = project.documents.find(d => d.id === data.documentId && d.category === "Quotes" && !d.historical);
-        if (!doc) throw new PortalError("Select a current quote document");
-        if (doc.hidden) throw new PortalError("This document is hidden from clients. Show it to clients before sending the quote for approval.");
-        project.scopes.push({ code: text(data.code, "Care type", 40), label: text(data.label, "Scope label", 200), quote,
-          approval: "Needs Approval", revision: 1, documentId: doc.id, revisionConfirmed: true, changesRequested: false });
-        if (project.request?.quoteReferences && !project.request.quoteReferences.includes(quote)) project.request.quoteReferences.push(quote);
-        event.quote = quote; event.revision = 1; event.document = { ...doc };
+        if (await c.projects.findOne({ _id: { $ne: id }, "scopes.quote": quote }, { session }))
+          throw new PortalError(`Quote ${quote} is already used on another project`, 409);
+        let scope = project.scopes.find((s) => s.quote === quote);
+        // An older quote may carry a scope name typed by hand, which it keeps.
+        const care = scope?.code === data.code ? scope : careTypes.find((type) => type.code === data.code);
+        if (!care) throw new PortalError("Choose what the quote covers");
+        if (scope?.documentId === doc.id && scope.revisionConfirmed) throw new PortalError("This file has already been sent for this quote", 409);
+        if (project.scopes.some((s) => s !== scope && s.documentId === doc.id)) throw new PortalError("This file has already been sent for another quote", 409);
+        if (!scope) {
+          scope = { code: care.code, label: care.label, quote, approval: "Needs Approval", revision: 1 };
+          project.scopes.push(scope);
+        } else {
+          if (scope.revisionConfirmed) scope.revision += 1;
+          if (scope.code !== care.code) Object.assign(scope, { code: care.code, label: care.label });
+          // The file this one replaces moves to the earlier versions.
+          const earlier = project.documents.find((d) => d.id === scope!.documentId);
+          if (earlier) earlier.historical = true;
+        }
+        Object.assign(scope, { documentId: doc.id, revisionConfirmed: true, approval: "Needs Approval", changesRequested: false });
+        delete doc.hidden;
+        delete doc.removed;
+        if (project.request) {
+          if (project.request.quoteReferences && !project.request.quoteReferences.includes(quote)) project.request.quoteReferences.push(quote);
+          // A project on the sheet takes its stage from the sheet's Status.
+          if (!project.request.sheetStatus && ["New Request", "Scoping", "Quote in Progress", "Quote Sent", "Presentation"].includes(project.request.stage))
+            project.request.stage = "Awaiting Approval";
+        }
+        event.quote = quote; event.revision = scope.revision; event.document = { ...doc };
+      } else if (action === "remove-quote-file" || action === "restore-quote-file") {
+        if (!staff) throw new PortalError("Only SBD can change the list of quote files", 403);
+        const doc = quoteFiles(project)[action === "remove-quote-file" ? "ready" : "removed"].find((d) => d.id === data.documentId);
+        if (!doc) throw new PortalError("This quote file is no longer on the list. Refresh and try again.", 409);
+        if (action === "remove-quote-file") Object.assign(doc, { removed: true, hidden: true });
+        else delete doc.removed;
+        event.note = doc.name; event.document = { ...doc };
       } else if (
-        ["approve", "request-changes", "reopen", "bind-quote"].includes(action)
+        ["approve", "request-changes", "reopen"].includes(action)
       ) {
         const scope = project.scopes.find((s) => s.quote === data.quote);
         if (!scope) throw new PortalError("Quote not found");
@@ -193,30 +206,6 @@ export async function POST(request: Request) {
           scope.approval = "Approved";
           event.document = { ...doc };
           event.note = "Approved the identified quote and document revision.";
-        } else if (action === "bind-quote") {
-          if (!staff || data.confirmStableRevision !== true || !note)
-            throw new PortalError(
-              "SBD must confirm an immutable document revision and supply a note",
-              403,
-            );
-          const doc = project.documents.find(
-            (d) =>
-              d.id === data.documentId &&
-              d.category === "Quotes" &&
-              !d.historical,
-          );
-          if (!doc) throw new PortalError("Select a current quote document");
-          if (doc.hidden) throw new PortalError("This document is hidden from clients. Show it to clients before sending the quote for approval.");
-          if (scope.documentId === doc.id && scope.revisionConfirmed)
-            throw new PortalError("This document is already associated");
-          scope.documentId = doc.id;
-          scope.revision += 1;
-          scope.revisionConfirmed = true;
-          scope.approval = "Needs Approval";
-          scope.changesRequested = false;
-          if (project.request?.quoteReferences && !project.request.quoteReferences.includes(scope.quote)) project.request.quoteReferences.push(scope.quote);
-          event.revision = scope.revision;
-          event.document = { ...doc };
         } else {
           if (!note) throw new PortalError("Enter a reason");
           if (action === "reopen") {
@@ -362,9 +351,9 @@ export async function POST(request: Request) {
     });
     await deliverSafely(result.emails);
     await pushProjectSafely(id);
-    // A client's own request is acknowledged above; it isn't an update from SBD.
-    await announceProject(id, { quiet: action === "submit-request" && !result.staff });
-    return json({ success: true });
+    // A client's own request is acknowledged above; it isn't an update from SBD. A sent quote has its own email.
+    await announceProject(id, { quiet: action === "send-quote" || (action === "submit-request" && !result.staff) });
+    return json({ success: true, ...(result.staff ? { emailed: result.emails.length } : {}) });
   } catch (error) {
     return failure(error);
   }

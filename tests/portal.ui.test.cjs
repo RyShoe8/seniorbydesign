@@ -50,7 +50,7 @@ test("overview opens with what each audience must do, and never asks a client to
   assert.doesNotMatch(notYet, /Review quote/);
   const staff = render(WorkQueue, { projects: [unready], staff: true, name });
   assert.match(staff, /Your team&#x27;s next moves/);
-  assert.match(staff, /Confirm the quote document/);
+  assert.match(staff, /Send the quote file/);
 });
 test("quote details show phase and install to clients, and notes and budgets only to staff", () => {
   const { QuoteRows } = require("../components/portal/ProjectWork.tsx");
@@ -84,7 +84,7 @@ test("approval queue opens Approvals while client quote decisions remain revisio
   assert.match(html, /Quote 747<\/h3><p>Revision 2/);
   assert.equal((html.match(/<p>Revision 2/g) || []).length, 1, "each quote is listed once");
   assert.match(html, /<button>Approve quote<\/button>/);
-  assert.doesNotMatch(html, /Publish new quote|Attach a quote document/);
+  assert.doesNotMatch(html, /Quote files|Upload quote|Send to client/);
   const changed = render(ProjectRequestsQuotes, { project: { ...project, scopes: [{ ...project.scopes[0], changesRequested: true }] }, staff: false, actor, busy: false, workflow() {}, events: [] });
   assert.doesNotMatch(changed, />Approve quote<\/button>/);
 });
@@ -246,4 +246,42 @@ test("the document library keeps projects closed until opened or searched", () =
   assert.doesNotMatch(render(PortalPortfolio, { ...props, search: "" }), /<details[^>]* open/);
   const found = render(PortalPortfolio, { ...props, search: "Community B" });
   assert.match(found, /<details[^>]* open/); assert.doesNotMatch(found, /Community A/);
+});
+
+test("file tools ignore old SharePoint review queues and keep manual import available", () => {
+  const FileIngest = require("../components/portal/FileIngest.tsx").default;
+  const filesSync = { at: "2026-01-01", pending: [{ name: "Old draft.pdf", category: "", url: "draft" }] };
+  for (const presentation of [true, false]) {
+    const html = render(FileIngest, { project: { ...project, filesSync }, presentation, onChanged() {} });
+    assert.doesNotMatch(html, /Old draft|review|publish file/i);
+    assert.match(html, presentation ? /Add presentation/ : /Add file/);
+  }
+});
+test("staff see unsent quote files with send and remove; clients see only their own decision", () => {
+  const data = { ...project, documents: [...project.documents,
+    { id: "new", name: "Quote 748 AL.pdf", category: "Quotes", historical: false, hidden: true },
+    { id: "gone", name: "Quote old.pdf", category: "Quotes", historical: false, hidden: true, removed: true },
+    { id: "local", name: "Quote 749.pdf", category: "Quotes", historical: false, hidden: true, sharepointPending: true },
+  ] };
+  const staff = render(ProjectRequestsQuotes, { project: data, staff: true, actor: null, busy: false, workflow() {}, events: [] });
+  assert.match(staff, /Waiting on client/);
+  assert.equal((staff.match(/>Send to client</g) || []).length, 2);
+  assert.match(staff, /Removed files \(1\)/); assert.match(staff, /Save to SharePoint/); assert.match(staff, /Upload quote/);
+  assert.match(staff, /Approved budget/); assert.doesNotMatch(staff, />Approve quote</);
+  const client = render(ProjectRequestsQuotes, { project, staff: false, actor, busy: false, workflow() {}, events: [] });
+  assert.match(client, /Waiting for your approval/); assert.doesNotMatch(client, /SharePoint|\$42,000/);
+});
+test("a quote file suggests its number and care type", () => {
+  const { guessQuote } = require("../lib/portal/quotes.ts");
+  const bare = { scopes: [], request: { quoteReference: "738" } };
+  assert.deepEqual(guessQuote("Southland proposal.pdf", bare), { quote: "738", code: "ALL" });
+  assert.deepEqual(guessQuote("Quote_801_MC REV 2.pdf", bare), { quote: "801", code: "MC" });
+  assert.deepEqual(guessQuote("Quote 12-8-26.pdf", { scopes: [] }), { quote: "", code: "ALL" });
+  assert.deepEqual(guessQuote("Assisted Living quote #664.pdf", { scopes: [] }), { quote: "664", code: "AL" });
+  assert.deepEqual(guessQuote("Quote 747.pdf", project).quote, "747");
+});
+test("an approved quote stops asking the client to review it", () => {
+  const { projectAction } = require("../lib/portal/requests.ts");
+  const done = { ...project, scopes: [{ ...project.scopes[0], approval: "Approved" }], request: { ...project.request, stage: "Awaiting Approval" } };
+  assert.equal(projectAction(done, true).owner, "sbd"); assert.match(projectAction(done, false).label, /Quote approved/);
 });

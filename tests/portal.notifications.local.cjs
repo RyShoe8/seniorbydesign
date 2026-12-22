@@ -100,12 +100,15 @@ test("portal emails", async (t) => {
   });
 
   await t.test("a published quote goes only to people who can approve it", async () => {
-    await act(staff, "bind-quote", { quote: "747", documentId: "q1", confirmStableRevision: true, note: "internal wording" });
+    const { emailed } = await act(staff, "send-quote", { quote: "747", code: "AL", documentId: "q1", note: "Lobby chairs are included" });
+    assert.equal(emailed, 1);
     const sent = taken();
     assert.deepEqual(sent.map((m) => m.to), ["boss@owner.test"]);
     assert.match(sent[0].subject, /Quote 747 is ready for your review/);
     assert.match(sent[0].text, /https:\/\/clients\.seniorbydesign\.com\/portal\/projects\/p1/);
-    assert.doesNotMatch(sent[0].text, /internal wording/);
+    assert.match(sent[0].text, /projects\/p1#quotes/);
+    assert.match(sent[0].text, /Message from SBD: Lobby chairs are included/);
+    assert.match(sent[0].text, /Document: Quote 747\.pdf/);
     assert.equal(sent[0].replyTo, "info@seniorbydesign.com");
   });
 

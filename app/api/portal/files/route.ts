@@ -15,7 +15,6 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const actor = await requirePortalActor(true);
-    if (actor.role !== "admin") throw new PortalError("Administrator required to publish project files", 403);
     checkOrigin(request);
     const multipart = request.headers.get("content-type")?.startsWith("multipart/form-data");
     let data: Record<string, unknown>, uploaded: File | null = null;
@@ -36,6 +35,8 @@ export async function POST(request: Request) {
       uploaded = file;
       data.version = Number(data.version);
     } else data = await body(request, 10000);
+    // Any staff member may ask for the same check that already runs on a schedule.
+    if (actor.role !== "admin" && data.action !== "sync") throw new PortalError("Administrator required to publish project files", 403);
     // Checks every synced project at once, from the Smartsheet sync page.
     if (data.action === "sync-all") {
       if (!sharepointConfigured()) throw new PortalError("Automatic file sync needs the Microsoft connection to be set up first", 503);
