@@ -533,7 +533,7 @@ export default function PortalApp({
             <ProjectProgress project={project} showStats={false} />
           </div>
           </div>
-          {detailSection === "quotes" && <ProjectRequestsQuotes project={project} staff={staff} actor={actor} busy={busy} workflow={workflow} events={events} />}
+          {detailSection === "quotes" && <ProjectRequestsQuotes project={project} staff={staff} actor={actor} busy={busy} workflow={workflow} events={events} onChanged={load} />}
           {detailSection === "documents" && <>
             <ProjectFiles project={project} presentation admin={actor?.role === "admin"} staff={staff} onChanged={load} tools={false} />
             <ProjectFiles project={project} presentation={false} admin={actor?.role === "admin"} staff={staff} onChanged={load} tools={false} />

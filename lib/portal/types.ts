@@ -53,6 +53,10 @@ export interface PortalDocument {
   contentType?: string;
   /** Hidden from clients by SBD staff. Applies to every version; staff still see and open it. */
   hidden?: boolean;
+  /** A quote file SBD took off the list of quotes to send. Staff can put it back. */
+  removed?: boolean;
+  /** Uploaded in the portal but not saved to the project's SharePoint folder yet. */
+  sharepointPending?: boolean;
 }
 /** A photo saved in the portal: a compressed web copy and a small one for lists. The original stays where it came from. */
 export interface PortalPhoto {
@@ -129,7 +133,7 @@ export interface Project {
   /** True when the portal found the folder itself; a folder set by a person or the sheet is never replaced. */
   filesFolderAuto?: boolean;
   /** Result of the last automatic check of that folder. Staff only. */
-  filesSync?: { at: string; added: number; more: boolean; error: string; pending: { name: string; url: string; category: string; reason: string }[] };
+  filesSync?: { at: string; added: number; more: boolean; error: string };
   /** Present while matched QuickBooks invoices decide the payment status: what they last set, and what was there before. */
   quickbooks?: { payment: string; before: Pick<Project, "payment" | "paymentDetail"> };
   /** What clients were last emailed about: see lib/portal/client-updates.ts. */

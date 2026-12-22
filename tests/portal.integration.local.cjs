@@ -246,10 +246,10 @@ class Browser {
         action,
         ...extra,
       });
-    result = await action(admin, "bind-quote", {
+    result = await action(admin, "send-quote", {
       quote: "TEST-001",
       documentId: p.documents[0].id,
-      confirmStableRevision: true,
+      code: p.scopes[0].code,
       note: "Synthetic immutable revision",
     });
     assert.equal(result.status, 200, JSON.stringify(result.value));

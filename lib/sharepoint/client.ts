@@ -13,9 +13,12 @@ const SIGN_IN_HINTS: Record<string, string> = {
   AADSTS53003: "a Conditional Access policy is blocking the app",
 };
 export const sharepointConfigured = () => Boolean(process.env.SHAREPOINT_TENANT_ID && process.env.SHAREPOINT_CLIENT_ID && process.env.SHAREPOINT_CLIENT_SECRET);
-/** Server credentials have read access to the SBD Files site only. No sharing or write API is used. */
+/**
+ * Server credentials reach the SBD Files site only. Everything here reads, except saveQuoteFile, which adds a
+ * new file and never replaces or deletes one. Saving needs the app to be granted write access to the site.
+ */
 async function connection() {
-  if (!sharepointConfigured()) throw new PortalError("Automatic scanning needs a Microsoft application connection. You can add reviewed file links below meanwhile.", 503);
+  if (!sharepointConfigured()) throw new PortalError("Automatic scanning needs a Microsoft application connection. You can add file links manually.", 503);
   const tenant = process.env.SHAREPOINT_TENANT_ID!;
   if (!/^[a-zA-Z0-9.-]+$/.test(tenant)) throw new PortalError("Invalid Microsoft tenant configuration", 503);
   const response = await fetch(`https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token`, {
@@ -146,6 +149,35 @@ export async function browsePhotos(root: string, folder: string | null, side: "b
       name: item.name, url: sourceUrl(`${current.path}/${item.name}`), thumbnail: item.thumbnails?.[0]?.medium?.url,
     })).sort(byName),
   };
+}
+
+/** The name SharePoint will accept for an uploaded file. */
+export const safeFileName = (name: string) => {
+  const clean = name.replace(/["*:<>?/\\|#%\x00-\x1f]/g, "-").replace(/^[~.\s]+|[.\s]+$/g, "");
+  return clean.length > 200 ? clean.slice(0, 190) + clean.slice(clean.lastIndexOf(".")).slice(0, 10) : clean;
+};
+/** Adds a quote to the project's folder: in its Quotes folder if there is one. An existing file with the same name is kept; the new one is numbered. */
+export async function saveQuoteFile(folder: string, name: string, bytes: Buffer) {
+  const root = sourcePath(folder).replace(/\/+$/, "");
+  const { get, drive, token } = await connection();
+  type Item = { id: string; name: string; folder?: object; eTag: string };
+  const base = `drives/${encodeURIComponent(drive.id)}`;
+  const parent = await get<Item>(`${base}/root:/${root.slice("/sites/SBDFiles/Shared Documents/".length).split("/").map(encodeURIComponent).join("/")}`);
+  const inside = await get<{ value: Item[] }>(`${base}/items/${encodeURIComponent(parent.id)}/children?$select=id,name,folder&$top=200`);
+  const quotes = inside.value.find((item) => item.folder && /^(quotes?|proposals?|quotes? (and|&) proposals?)$/i.test(item.name.trim()));
+  const target = quotes || parent;
+  const response = await fetch(`https://graph.microsoft.com/v1.0/${base}/items/${encodeURIComponent(target.id)}:/${encodeURIComponent(safeFileName(name))}:/content?@microsoft.graph.conflictBehavior=rename`, {
+    method: "PUT", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/octet-stream" },
+    body: new Uint8Array(bytes), cache: "no-store", signal: AbortSignal.timeout(40000),
+  });
+  if (!response.ok) {
+    const code = ((await response.json().catch(() => ({}))) as { error?: { code?: string } }).error?.code;
+    throw new PortalError([401, 403].includes(response.status)
+      ? "The portal is not allowed to save files to SharePoint yet. A Microsoft 365 administrator needs to give it write access to the SBD Files site."
+      : `SharePoint could not save the file (${[response.status, code].filter(Boolean).join(", ")}).`, 502);
+  }
+  const saved = await response.json() as Item;
+  return { url: sourceUrl(`${root}${quotes ? `/${quotes.name}` : ""}/${saved.name}`), eTag: saved.eTag, sourceItemId: `${drive.id}/${saved.id}` };
 }
 
 export async function readSourceFile(url: string) {

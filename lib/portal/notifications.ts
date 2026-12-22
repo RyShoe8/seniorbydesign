@@ -69,7 +69,7 @@ export async function projectClients(project: Project): Promise<ClientContact[]>
   return [...contacts.values()];
 }
 
-interface Outgoing { projectId: string; action: string; audience: "team" | "client"; to: string[]; replyTo?: string; notice: Notice }
+interface Outgoing { projectId: string; action: string; audience: "team" | "client"; to: string[]; replyTo?: string; notice: Notice; /** The part of the project page the button opens. */ section?: string }
 
 /** Adds emails to the queue. Each client address gets its own, so clients never see each other's. */
 export async function queueEmails(items: Outgoing[], session?: ClientSession): Promise<ObjectId[]> {
@@ -78,7 +78,7 @@ export async function queueEmails(items: Outgoing[], session?: ClientSession): P
     const origin = accountOrigin(item.audience === "team" ? "staff" : "client");
     // Production always has one; a missing link target must not block the action being recorded.
     if (!origin) { console.error("Portal email skipped: no site address is configured"); continue; }
-    const url = new URL(`/portal/projects/${encodeURIComponent(item.projectId)}`, origin).href;
+    const url = new URL(`/portal/projects/${encodeURIComponent(item.projectId)}${item.section ? `#${item.section}` : ""}`, origin).href;
     const email = renderNotice(item.notice, url, origin, item.audience);
     for (const to of item.audience === "team" ? [item.to] : item.to.map((address) => [address])) {
       if (!to.length) continue;
@@ -155,15 +155,16 @@ export function workflowEmails(input: {
   const approvers = clients.filter((client) => client.canApprove).map((client) => client.email);
   const quote = event.quote ? `Quote ${event.quote}` : "Quote";
   if (staff) {
-    if (["add-quote", "bind-quote", "reopen"].includes(event.action)) {
+    if (["send-quote", "reopen"].includes(event.action)) {
       const scope = project.scopes.find((item) => item.quote === event.quote);
       if (!scope || scope.approval === "Approved" || !quoteReady(project, scope)) return [];
-      const revised = event.action === "bind-quote" && scope.revision > 1;
-      return [{ ...base, audience: "client", to: approvers, notice: {
+      const revised = event.action === "send-quote" && scope.revision > 1;
+      return [{ ...base, audience: "client", to: approvers, section: "quotes", notice: {
         subject: `${quote} is ready for your review: ${project.name}`,
         heading: revised ? "Your revised quote is ready" : "Your quote is ready to review",
-        intro: `Senior By Design has ${event.action === "reopen" ? "returned a quote to you for review" : revised ? "published a revised quote" : "published a quote"} for ${project.name}. You can approve it or request changes in your portal.`,
-        listTitle: "Quote details", list: [`Quote: ${scope.quote}`, `Scope: ${scope.label}`, `Revision: ${scope.revision}`],
+        intro: `Senior By Design has ${event.action === "reopen" ? "returned a quote to you for review" : revised ? "sent you a revised quote" : "sent you a quote"} for ${project.name}. You can approve it or request changes in your portal.`,
+        listTitle: "Quote details", list: [`Quote: ${scope.quote}`, `Scope: ${scope.label}`, `Revision: ${scope.revision}`, ...(event.document ? [`Document: ${event.document.name}`] : [])],
+        ...(event.action === "send-quote" && event.note ? { note: `Message from SBD: ${event.note}` } : {}),
         button: "Review quote",
       } }];
     }
@@ -184,7 +185,7 @@ export function workflowEmails(input: {
   const title = event.action === "approve" ? `${quote} approved` : event.action === "submit-request" ? "New project request"
     : event.action === "request-changes" ? `Changes requested on ${quote.toLowerCase()}` : REPORTS[event.action]?.team;
   if (!title) return [];
-  const emails: Outgoing[] = [{ ...base, audience: "team", to: team, replyTo: actor.email, notice: {
+  const emails: Outgoing[] = [{ ...base, audience: "team", to: team, replyTo: actor.email, ...(event.quote ? { section: "quotes" } : {}), notice: {
     subject: `${title}: ${project.name}`, heading: title,
     intro: `${actor.email}${input.organization ? ` from ${input.organization}` : ""} sent this through the client portal for ${project.name}.`,
     listTitle: "Details", list: [

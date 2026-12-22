@@ -237,3 +237,19 @@
 .portal-app button:disabled { opacity: .75; }
 .portal-workspace .portal-file-hidden { font-size: 14px !important; }
 .portal-workspace .portal-back { font-size: 16px !important; }
+
+/* Quote files waiting to be sent */
+.portal-workspace .portal-quote-files { margin: 34px 0; }
+.portal-workspace .portal-quote-files > .portal-section-title { align-items: flex-end; flex-wrap: wrap; gap: 16px; }
+.portal-workspace .portal-quote-files > .portal-section-title p { margin: 4px 0 0; }
+.portal-workspace .portal-project-detail .portal-quote-files h3 { font-size: 26px; margin: 0; }
+.portal-workspace .portal-quote-files .portal-actions { margin: 0; }
+.portal-workspace .portal-quote-file { font-weight: 700; overflow-wrap: anywhere; color: var(--h-ink); }
+.portal-workspace .portal-quote-files .portal-file-card-actions { align-items: center; }
+.portal-workspace .portal-quote-files label.portal-quote-upload.portal-quote-upload { position: relative; display: inline-flex; align-items: center; justify-content: center; margin: 0; min-height: 48px; padding: 0 22px; background: var(--h-walnut-2); color: #fff !important; font-size: 14px !important; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }
+.portal-workspace .portal-quote-files .portal-quote-upload[aria-disabled="true"] { opacity: .55; }
+.portal-quote-upload:focus-within { outline: 3px solid var(--h-gold); outline-offset: 2px; }
+.portal-workspace .portal-quote-upload input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+@media (max-width: 760px) { .portal-workspace .portal-quote-files label.portal-quote-upload.portal-quote-upload { width: 100%; box-sizing: border-box; } }
+.portal-workspace .portal-quote-background { border-top: 1px solid var(--h-line, #e5ded2); padding-top: 22px; }
+.portal-workspace .portal-quote-background > summary { cursor: pointer; font-weight: 600; }

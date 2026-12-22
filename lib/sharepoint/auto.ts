@@ -61,24 +61,21 @@ const spent = (budget: FileBudget) => budget.files <= 0 || Date.now() > budget.u
  *
  * Presentations and project documents are saved automatically as versioned copies: a new file is added,
  * a changed file becomes the next version, and an unchanged file is skipped without being downloaded.
- * Quotes and contracts are never published automatically, because a quote is tied to a client approval;
- * they, and anything that looks internal or cannot be sorted, are listed for a person to review.
+ * Other files sync hidden so staff can share them using the normal visibility controls.
  */
 export async function syncProjectFiles(project: Project, budget: FileBudget, index?: FolderEntry[]) {
   const c = await collections();
   let added = 0, error = "", more = false;
-  let pending: { name: string; url: string; category: string; reason: string }[] = [];
   try {
     const found = await findFolder(project, index ?? await folderIndex());
     if (!found.folder) throw new PortalError(found.error || "No SharePoint folder found for this project");
     await checkedProjectFolder(project, found.folder);
     const scanned: ScannedFile[] = await scanFolder(found.folder);
     const plan = planFiles(project.documents, scanned);
-    pending = plan.review;
     for (const file of plan.ingest) {
       if (spent(budget)) { more = true; break; }
       if (file.size && file.size > MAX_BYTES) {
-        pending.push({ name: file.name, url: file.url, category: file.category, reason: "Larger than 100 MB: too large to save in the portal" });
+        error = "Skipped files larger than the 100 MB limit.";
         continue;
       }
       // A large presentation takes a while to copy: leave it for the next run rather than run out of time mid-copy.
@@ -90,7 +87,7 @@ export async function syncProjectFiles(project: Project, budget: FileBudget, ind
       const result = await ingestFile(
         fresh._id, fresh.version,
         // Earlier files in this run may already have moved the document on a version; the family keeps them together.
-        { url: file.url, name: file.name, category: file.category, replacesId: fresh.documents.some((doc) => doc.id === file.replacesId && !doc.historical) ? file.replacesId : undefined, family: file.family, sourceModified: file.modified, sourceRev: file.sourceRev },
+        { url: file.url, name: file.name, category: file.category, hidden: file.hidden, replacesId: fresh.documents.some((doc) => doc.id === file.replacesId && !doc.historical) ? file.replacesId : undefined, family: file.family, sourceModified: file.modified, sourceRev: file.sourceRev },
         source.bytes, ROBOT, source.sourceItemId, source.eTag,
       );
       if (result.added) added++;
@@ -103,9 +100,9 @@ export async function syncProjectFiles(project: Project, budget: FileBudget, ind
     error = problem instanceof PortalError ? problem.message : "The SharePoint folder could not be read";
   }
   await c.projects.updateOne({ _id: project._id }, {
-    $set: { filesSync: { at: new Date().toISOString(), added, more, error, pending: pending.slice(0, 60) } },
+    $set: { filesSync: { at: new Date().toISOString(), added, more, error } },
   });
-  return { project: project.name, added, review: pending.length, more, error };
+  return { project: project.name, added, more, error };
 }
 
 /**
