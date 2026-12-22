@@ -3,7 +3,11 @@ import { AdminDialog, CollectionToolbar, matchesSearch, useAdminFeedback } from 
 
 import { useState, useEffect, useCallback } from 'react';
 import Image from 'next/image';
-import { BlogBodyEditor } from '@/components/admin/BlogBodyEditor';
+import dynamic from 'next/dynamic';
+
+const BlogBodyEditor = dynamic(() => import('@/components/admin/BlogBodyEditor').then(m => m.BlogBodyEditor), {
+  loading: () => <p role="status">Loading the editor…</p>,
+});
 
 interface BlogPost {
   _id?: string;

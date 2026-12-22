@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import SeoImage from '@/components/v2/SeoImage';
 import { partnerLogoAlt, ensureImageAlt } from '@/lib/image-seo';
-import styles from '@/app/v2/page.module.css';
+import styles from '@/app/page.module.css';
 
 type Partner = {
   _id?: string;

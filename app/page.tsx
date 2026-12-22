@@ -79,9 +79,9 @@ export const metadata: Metadata = generateSEOMetadata({
 export const revalidate = 0;
 
 export default async function Home() {
-  const homepageContent = await getHomepageContent();
-  const portfolioCategories = await getPortfolioCategories();
-  const partners = await getPartners();
+  const [homepageContent, portfolioCategories, partners] = await Promise.all([
+    getHomepageContent(), getPortfolioCategories(), getPartners(),
+  ]);
 
   return (
     <>
@@ -169,7 +169,9 @@ export default async function Home() {
         </div>
         <PortfolioCarousel
           categories={portfolioCategories.map((cat) => ({
-            ...cat,
+            slug: cat.slug,
+            name: cat.name,
+            images: cat.images,
             _id: cat._id?.toString(),
           }))}
         />
@@ -202,31 +204,19 @@ export default async function Home() {
           </section>
         )}
 
-      <section className="partners-section section-padding">
+      {partners.length > 0 && <section className="partners-section section-padding">
         <div className="container">
           <h2 className={`${styles.sectionHeading} text-center`}>
             You&apos;re In Good Hands
           </h2>
-          {partners && Array.isArray(partners) && partners.length > 0 ? (
-            <PartnersTabs
+          <PartnersTabs
               partners={partners.map((partner) => ({
                 ...partner,
                 _id: partner._id?.toString(),
               }))}
             />
-          ) : (
-            <p
-              className="text-center"
-              style={{
-                color: "var(--warm-grey-3)",
-                padding: "var(--spacing-lg)",
-              }}
-            >
-              No partners added yet. Add partner logos in the admin panel.
-            </p>
-          )}
         </div>
-      </section>
+      </section>}
 
       <FaqSection faqs={SENIOR_LIVING_FAQS} heading={HOME_FAQ_HEADING} />
 

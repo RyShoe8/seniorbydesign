@@ -33,12 +33,7 @@ export const metadata: Metadata = generateSEOMetadata({
 export const revalidate = 0;
 
 export default async function Portfolio() {
-  const categories = await getPortfolioCategories();
-  const projectsData = await getProjects();
-  const projects = projectsData.map((p) => ({
-    ...p,
-    _id: p._id?.toString(),
-  }));
+  const [categories, projects] = await Promise.all([getPortfolioCategories(), getProjects()]);
 
   return (
     <>
@@ -128,7 +123,7 @@ export default async function Portfolio() {
       <section className="portfolio-map-section section-padding bg-warm-grey reveal-on-scroll">
         <div className="container">
           <h2>Project Locations</h2>
-          <PortfolioMap projects={projects.map((p) => ({ ...p, _id: p._id?.toString() }))} />
+          <PortfolioMap projects={projects.map(({ name, zipCode, latitude, longitude }) => ({ name, zipCode, latitude, longitude }))} />
         </div>
       </section>
 

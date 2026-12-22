@@ -4,7 +4,7 @@ import { useState } from 'react';
 import SeoImage from '@/components/v2/SeoImage';
 import ImageLightbox from './ImageLightbox';
 import { STATIC_IMAGES, warehouseAlt } from '@/lib/image-seo';
-import styles from '@/app/v2/senior-living-design-firm/page.module.css';
+import styles from '@/app/senior-living-design-firm/page.module.css';
 
 const warehouseImages = [2, 3, 4, 5, 6].map((i) => ({
   src: STATIC_IMAGES.warehouse(i),

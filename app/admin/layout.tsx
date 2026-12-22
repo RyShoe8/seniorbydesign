@@ -4,6 +4,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import Providers from "@/components/Providers";
 import { PortalIcon } from "@/components/portal/PortalWorkspace";
 import { canAccessPortalPreview } from "@/lib/portal/access";
 import { adminSections } from "@/components/admin/navigation";
@@ -14,6 +15,10 @@ import "@/components/brand/workspace-theme.css";
 import "@/components/admin/admin-readable.css";
 
 export default function AdminLayout({children}: {children: React.ReactNode}) {
+  return <Providers><Workspace>{children}</Workspace></Providers>;
+}
+
+function Workspace({children}: {children: React.ReactNode}) {
   const {data: session, status} = useSession();
   const router = useRouter();
   const pathname = usePathname() || '/admin';
@@ -62,7 +67,7 @@ export default function AdminLayout({children}: {children: React.ReactNode}) {
     }} /></label>
     <nav aria-label="Site management">{adminSections.map(section => {
       const items = section.items.filter(i => (i.href !== '/admin/users' || session.user?.role === 'admin') && (i.label + ' ' + i.description).toLowerCase().includes(query.toLowerCase()));
-      return items.length > 0 && <div className="workspace-nav-group" key={section.label}><p>{section.label}</p>{items.map(item => <Link key={item.href} href={item.href} className={`workspace-nav-link ${current?.href === item.href ? 'active' : ''}`} aria-current={current?.href === item.href ? 'page' : undefined} onClick={() => setOpen(false)}><PortalIcon name={item.icon} size={19} />{item.label}</Link>)}</div>;
+      return items.length > 0 && <div className="workspace-nav-group" key={section.label}><p>{section.label}</p>{items.map(item => <Link prefetch={false} key={item.href} href={item.href} className={`workspace-nav-link ${current?.href === item.href ? 'active' : ''}`} aria-current={current?.href === item.href ? 'page' : undefined} onClick={() => setOpen(false)}><PortalIcon name={item.icon} size={19} />{item.label}</Link>)}</div>;
     })}</nav>
     <div className="workspace-sidebar-footer">{canAccessPortalPreview(session.user) && <Link className="workspace-portal-link" href="/portal">Client portal <span aria-hidden="true">→</span></Link>}<span className="workspace-account">{session.user?.email}</span><button className="workspace-signout" onClick={() => signOut({callbackUrl:'/admin/login'})}>Sign out</button></div>
   </>;

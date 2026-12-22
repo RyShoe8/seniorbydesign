@@ -13,7 +13,7 @@ import ImageUploadField from '@/components/admin/ImageUploadField';
 
 type TabKey = 'story' | 'hero' | DGChapterKey | 'cta';
 
-const PREVIEW_URL = '/v2/experience?draft=1';
+const PREVIEW_URL = '/experience?draft=1';
 
 const subhead: CSSProperties = { margin: '1.75rem 0 0.75rem', color: 'var(--sbd-brown)' };
 const hint: CSSProperties = { margin: '0 0 1rem', fontSize: '14px', color: 'var(--ws-muted)', lineHeight: 1.6 };

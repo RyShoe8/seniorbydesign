@@ -1,4 +1,5 @@
-'use server';
+import 'server-only';
+import { cache } from 'react';
 
 import {
   getHomepageContentCollection,
@@ -24,7 +25,7 @@ let seoSlugMigration: Promise<void> | null = null;
 
 async function runServiceSlugCanonicalMigration() {
   const collection = await getServicesCollection();
-  const docs = await collection.find({}).toArray();
+  const docs = await collection.find({}, { projection: { slug: 1 } }).toArray();
   for (const d of docs) {
     if (!d.slug || typeof d.slug !== 'string') continue;
     const canon = normalizeServiceSlug(d.slug);
@@ -74,32 +75,27 @@ export async function getHomepageContent() {
   return content;
 }
 
-// Portfolio
-export async function getPortfolioCategories() {
-  const collection = await getPortfolioCategoriesCollection();
-  
-  // Handle migration for existing records without order field
-  const categories = await collection.find({}).sort({ name: 1 }).toArray();
-  const itemsWithoutOrder = categories.filter(cat => cat.order === undefined);
-  
-  if (itemsWithoutOrder.length > 0) {
-    // Maintain current alphabetical order as default
-    itemsWithoutOrder.forEach(async (cat, index) => {
-      await collection.updateOne(
-        { _id: cat._id },
-        { $set: { order: index + 1 } }
-      );
-    });
-  }
-  
-  // Always sort by order, fallback to name for items without order
-  return await collection.find({}).sort({ order: 1, name: 1 }).toArray();
+// Legacy rows without a position use their alphabetical rank. Public reads never
+// race a staff reorder by writing defaults back to the database.
+function displayOrder<T extends { order: number; name: string }>(rows: T[]) {
+  if (rows.every(row => row.order !== undefined)) return rows;
+  let rank = 0;
+  return rows.map(row => row.order === undefined ? { ...row, order: ++rank } : row)
+    .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
 }
 
-export async function getPortfolioCategory(slug: string) {
+// Lists only show the cover. The category page reads the complete gallery.
+export async function getPortfolioCategories() {
+  const collection = await getPortfolioCategoriesCollection();
+  const rows = await collection.find({}, { projection: { images: { $slice: 1 } } })
+    .sort({ order: 1, name: 1 }).toArray();
+  return displayOrder(rows);
+}
+
+export const getPortfolioCategory = cache(async (slug: string) => {
   const collection = await getPortfolioCategoriesCollection();
   return await collection.findOne({ slug });
-}
+});
 
 export async function getPortfolioItem(slug: string) {
   const collection = await getPortfolioItemsCollection();
@@ -122,25 +118,10 @@ export async function getTeamMembers() {
   await ensureSeoSlugMigration();
   const collection = await getTeamMembersCollection();
   
-  // Handle migration for existing records without order field
-  const members = await collection.find({}).sort({ name: 1 }).toArray();
-  const itemsWithoutOrder = members.filter(member => member.order === undefined);
-  
-  if (itemsWithoutOrder.length > 0) {
-    // Maintain current alphabetical order as default
-    itemsWithoutOrder.forEach(async (member, index) => {
-      await collection.updateOne(
-        { _id: member._id },
-        { $set: { order: index + 1 } }
-      );
-    });
-  }
-  
-  // Always sort by order, fallback to name for items without order
-  return await collection.find({}).sort({ order: 1, name: 1 }).toArray();
+  return displayOrder(await collection.find({}).sort({ order: 1, name: 1 }).toArray());
 }
 
-export async function getTeamMember(slug: string) {
+export const getTeamMember = cache(async (slug: string) => {
   await ensureSeoSlugMigration();
   const collection = await getTeamMembersCollection();
   const decoded = decodeSlugParam(slug);
@@ -157,7 +138,7 @@ export async function getTeamMember(slug: string) {
   }
 
   return null;
-}
+});
 
 // Services
 export async function getServices() {
@@ -166,7 +147,7 @@ export async function getServices() {
   return await collection.find({}).sort({ title: 1 }).toArray();
 }
 
-export async function getService(slug: string) {
+export const getService = cache(async (slug: string) => {
   await ensureServiceSlugMigration();
   const collection = await getServicesCollection();
   let decoded: string;
@@ -188,12 +169,15 @@ export async function getService(slug: string) {
   }
 
   return null;
-}
+});
 
 /** Published posts excluding one slug, most recent first (for related links). */
 export async function getRelatedBlogPosts(currentSlug: string, limit = 3) {
-  const posts = await getBlogPosts();
-  return posts.filter((p) => p.slug && p.slug !== currentSlug).slice(0, limit);
+  await ensureSeoSlugMigration();
+  const collection = await getBlogPostsCollection();
+  return collection.find({ publishedAt: { $exists: true, $not: { $type: "null" } }, slug: { $exists: true, $nin: ['', currentSlug] } },
+    { projection: { slug: 1, title: 1, excerpt: 1, featuredImage: 1 } })
+    .sort({ publishedAt: -1 }).limit(limit).toArray();
 }
 
 // Projects
@@ -213,7 +197,7 @@ export async function getBlogPosts() {
     .then(posts => posts.filter(post => post.publishedAt != null));
 }
 
-export async function getPublishedBlogPost(slug: string) {
+export const getPublishedBlogPost = cache(async (slug: string) => {
   await ensureSeoSlugMigration();
   const collection = await getBlogPostsCollection();
   const decoded = decodeSlugParam(slug);
@@ -235,7 +219,7 @@ export async function getPublishedBlogPost(slug: string) {
     return null;
   }
   return post;
-}
+});
 
 export async function getBlogPostForPreview(slug: string, token: string) {
   const collection = await getBlogPostsCollection();
