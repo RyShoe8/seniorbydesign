@@ -60,6 +60,11 @@ function BrochureRequestsChart({
     yTickValues.push(Math.round((maxValue * i) / yTicks));
   }
 
+  // "2026-12-22" reads as "Dec 22", which leaves room for a legible size.
+  const shortDate = (label: string) => /^\d{4}-\d{2}-\d{2}$/.test(label)
+    ? new Date(`${label}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+    : label;
+
   // X-axis labels (show all if 7 or fewer, otherwise show every nth)
   const maxXLabels = 7;
   const xLabelInterval = labels.length > maxXLabels ? Math.ceil(labels.length / maxXLabels) : 1;
@@ -104,8 +109,8 @@ function BrochureRequestsChart({
                 x={leftPadding - 10}
                 y={y + 4}
                 textAnchor="end"
-                fontSize="11"
-                fill="#666"
+                fontSize="14"
+                fill="#574731"
                 fontFamily="var(--font-body)"
               >
                 {value}
@@ -116,7 +121,9 @@ function BrochureRequestsChart({
         
         {/* X-axis tick marks and labels */}
         {labels.map((label, index) => {
-          if (index % xLabelInterval !== 0 && index !== labels.length - 1) return null;
+          const last = labels.length - 1;
+          // The last date always shows, so drop a neighbour that would sit on top of it.
+          if (index !== last && (index % xLabelInterval !== 0 || last - index < xLabelInterval)) return null;
           const x = leftPadding + (chartWidth * index) / Math.max(labels.length - 1, 1);
           return (
             <g key={`x-tick-${index}`}>
@@ -132,12 +139,12 @@ function BrochureRequestsChart({
                 x={x}
                 y={height - bottomPadding + 20}
                 textAnchor="middle"
-                fontSize="10"
-                fill="#666"
+                fontSize="14"
+                fill="#574731"
                 fontFamily="var(--font-body)"
-                transform={label.length > 10 ? `rotate(-45 ${x} ${height - bottomPadding + 20})` : ''}
+                transform={shortDate(label).length > 10 ? `rotate(-45 ${x} ${height - bottomPadding + 20})` : ''}
               >
-                {label}
+                {shortDate(label)}
               </text>
             </g>
           );
@@ -468,7 +475,7 @@ export default function BrochureManagement() {
               />
               <span>Allow users to request brochure by mail</span>
             </label>
-            <p style={{ marginTop: '0.5rem', fontSize: '14px', color: 'var(--warm-grey-3)', marginLeft: '28px' }}>
+            <p style={{ marginTop: '0.5rem', fontSize: '14px', color: 'var(--ws-muted)', marginLeft: '28px' }}>
               {settings.allowMailRequests 
                 ? 'Users can choose to download the brochure digitally or request a physical copy by mail.'
                 : 'Users can only download the brochure digitally. The mail request option will be hidden.'}
@@ -486,7 +493,7 @@ export default function BrochureManagement() {
       <form onSubmit={handleEmailSubmit} className="admin-form">
         <div className="form-section">
           <h2>Email Brochure</h2>
-          <p style={{ marginBottom: 'var(--spacing-md)', color: 'var(--warm-grey-3)', fontSize: '14px' }}>
+          <p style={{ marginBottom: 'var(--spacing-md)', color: 'var(--ws-muted)', fontSize: '14px' }}>
             Send the interactive brochure (Design Experience) to someone via email. The email includes a link to
             /experience; a PDF is still attached for offline use.
           </p>
@@ -657,7 +664,7 @@ export default function BrochureManagement() {
           margin-top: var(--spacing-sm);
           flex-wrap: wrap;
           font-size: 14px;
-          color: var(--warm-grey-3);
+          color: var(--ws-muted);
         }
 
         .legend-item {

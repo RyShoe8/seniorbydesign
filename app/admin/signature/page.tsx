@@ -480,16 +480,16 @@ export default function AdminSignaturePage() {
               <details className={styles.helpDetails}>
                 <summary>Logo URL rules</summary>
                 <div>
-                Use a full <code style={{ fontSize: '11px' }}>https://…</code> URL that opens in a private
+                Use a full <code style={{ fontSize: '14px' }}>https://…</code> URL that opens in a private
                 window (Outlook and Mail cannot use site-relative paths like{' '}
-                <code style={{ fontSize: '11px' }}>/images/…</code>). For best Outlook reliability, host the
+                <code style={{ fontSize: '14px' }}>/images/…</code>). For best Outlook reliability, host the
                 file under{' '}
-                <code style={{ fontSize: '11px' }}>
+                <code style={{ fontSize: '14px' }}>
                   https://seniorbydesign.com/email-assets/…
                 </code>
                 {' '}— that path is served with long-lived immutable caching and matched MIME headers. Avoid{' '}
-                <code style={{ fontSize: '11px' }}>/api/image-proxy</code> URLs, short links, and redirect
-                URLs (for example <code style={{ fontSize: '11px' }}>bit.ly</code>). PNG or GIF only — no
+                <code style={{ fontSize: '14px' }}>/api/image-proxy</code> URLs, short links, and redirect
+                URLs (for example <code style={{ fontSize: '14px' }}>bit.ly</code>). PNG or GIF only — no
                 SVG/WebP, and avoid spaces or query strings in the path.
                 </div>
               </details>
@@ -574,8 +574,8 @@ export default function AdminSignaturePage() {
                   maxWidth: '100%',
                 }}
               />
-              <div style={{ marginTop: '0.35rem', fontSize: '12px', color: '#666', maxWidth: '560px' }}>
-                Same rules as the logo URL: full <code style={{ fontSize: '11px' }}>https://…</code>, no
+              <div style={{ marginTop: '0.35rem', fontSize: '14px', color: 'var(--ws-muted)', maxWidth: '560px' }}>
+                Same rules as the logo URL: full <code style={{ fontSize: '14px' }}>https://…</code>, no
                 image-proxy, relative paths, or redirect links.
               </div>
             </label>
@@ -617,8 +617,8 @@ export default function AdminSignaturePage() {
             <fieldset
               style={{ border: '1px solid #e0e0e0', borderRadius: '6px', padding: '0.75rem' }}
             >
-              <legend style={{ fontSize: '13px', padding: '0 0.35rem' }}>Social</legend>
-              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '13px' }}>
+              <legend style={{ fontSize: '14px', padding: '0 0.35rem' }}>Social</legend>
+              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '14px' }}>
                 LinkedIn
                 <input
                   type="url"
@@ -628,7 +628,7 @@ export default function AdminSignaturePage() {
                   style={{ display: 'block', marginTop: '0.25rem', padding: '0.45rem', width: '100%' }}
                 />
               </label>
-              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '13px' }}>
+              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '14px' }}>
                 Facebook
                 <input
                   type="url"
@@ -638,7 +638,7 @@ export default function AdminSignaturePage() {
                   style={{ display: 'block', marginTop: '0.25rem', padding: '0.45rem', width: '100%' }}
                 />
               </label>
-              <label style={{ display: 'block', fontSize: '13px' }}>
+              <label style={{ display: 'block', fontSize: '14px' }}>
                 Instagram
                 <input
                   type="url"
@@ -658,10 +658,10 @@ export default function AdminSignaturePage() {
                 marginTop: '0.75rem',
               }}
             >
-              <legend style={{ fontSize: '13px', padding: '0 0.35rem' }}>
+              <legend style={{ fontSize: '14px', padding: '0 0.35rem' }}>
                 Design studios &amp; design center
               </legend>
-              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '13px' }}>
+              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '14px' }}>
                 Dallas
                 <input
                   type="text"
@@ -671,7 +671,7 @@ export default function AdminSignaturePage() {
                   style={{ display: 'block', marginTop: '0.25rem', padding: '0.45rem', width: '100%' }}
                 />
               </label>
-              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '13px' }}>
+              <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '14px' }}>
                 Boulder
                 <input
                   type="text"
@@ -681,7 +681,7 @@ export default function AdminSignaturePage() {
                   style={{ display: 'block', marginTop: '0.25rem', padding: '0.45rem', width: '100%' }}
                 />
               </label>
-              <label style={{ display: 'block', fontSize: '13px' }}>
+              <label style={{ display: 'block', fontSize: '14px' }}>
                 Design center / warehouse
                 <input
                   type="text"

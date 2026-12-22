@@ -437,7 +437,7 @@ export default function ResourcesManagement() {
         }
 
         .admin-table-desktop a {
-          color: var(--sbd-gold);
+          color: var(--ws-gold-ink);
           text-decoration: underline;
           word-break: break-all;
           display: inline-block;
@@ -464,7 +464,7 @@ export default function ResourcesManagement() {
         }
 
         .no-note {
-          color: var(--warm-grey-3);
+          color: var(--ws-muted);
           font-style: italic;
         }
 
@@ -502,13 +502,13 @@ export default function ResourcesManagement() {
         }
 
         .resource-card-value {
-          color: var(--warm-grey-3);
+          color: var(--ws-muted);
           font-size: 16px;
           word-wrap: break-word;
         }
 
         .resource-card-link {
-          color: var(--sbd-gold);
+          color: var(--ws-gold-ink);
           text-decoration: underline;
           word-break: break-all;
           font-size: 16px;
@@ -527,7 +527,7 @@ export default function ResourcesManagement() {
         }
 
         .resource-card-no-note {
-          color: var(--warm-grey-3);
+          color: var(--ws-muted);
           font-style: italic;
         }
 

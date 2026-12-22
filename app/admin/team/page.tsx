@@ -200,7 +200,7 @@ export default function TeamManagement() {
                     defaultValue={editingMember?.order || members.length + 1}
                     placeholder="1"
                   />
-                  <p style={{ fontSize: '14px', color: 'var(--warm-grey-3)', marginTop: '0.5rem' }}>
+                  <p style={{ fontSize: '14px', color: 'var(--ws-muted)', marginTop: '0.5rem' }}>
                     Setting order to 3 will place this team member 3rd and automatically shift others back.
                   </p>
                 </div>
@@ -256,7 +256,7 @@ export default function TeamManagement() {
                   </div>
                 )}
                 {!profileImageUrl && !editingMember?.profileImage && (
-                  <p style={{ fontSize: '14px', color: 'var(--warm-grey-3)', marginTop: '0.5rem' }}>
+                  <p style={{ fontSize: '14px', color: 'var(--ws-muted)', marginTop: '0.5rem' }}>
                     Upload a profile image for this team member
                   </p>
                 )}
@@ -584,7 +584,7 @@ export default function TeamManagement() {
         }
 
         .team-card-value {
-          color: var(--warm-grey-3);
+          color: var(--ws-muted);
           font-size: 16px;
         }
 

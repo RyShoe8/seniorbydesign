@@ -306,7 +306,7 @@ export default function HomepageManagement() {
                     defaultValue={editingPartner?.displayName || editingPartner?.name || ''}
                     placeholder="Company Name"
                   />
-                  <p style={{ fontSize: '14px', color: 'var(--warm-grey-3)', marginTop: '0.5rem' }}>
+                  <p style={{ fontSize: '14px', color: 'var(--ws-muted)', marginTop: '0.5rem' }}>
                     This is the file name/display name for the logo.
                   </p>
                 </div>
@@ -355,7 +355,7 @@ export default function HomepageManagement() {
                     defaultValue={editingPartner?.order || partners.length + 1}
                     placeholder="1"
                   />
-                  <p style={{ fontSize: '14px', color: 'var(--warm-grey-3)', marginTop: '0.5rem' }}>
+                  <p style={{ fontSize: '14px', color: 'var(--ws-muted)', marginTop: '0.5rem' }}>
                     Setting order to 3 will place this partner 3rd and automatically shift others back.
                   </p>
                 </div>
@@ -394,11 +394,11 @@ export default function HomepageManagement() {
                       />
                     </div>
                   )}
-                  <p className="testimonial-name" style={{ fontSize: '12px', marginBottom: '0.15rem', fontWeight: '600' }}>{partner.displayName || partner.name}</p>
-                  <p className="testimonial-details" style={{ fontSize: '11px', marginBottom: '0.15rem' }}>Order: {partner.order}</p>
+                  <p className="testimonial-name" style={{ fontSize: '14px', marginBottom: '0.15rem', fontWeight: '600' }}>{partner.displayName || partner.name}</p>
+                  <p className="testimonial-details" style={{ fontSize: '14px', marginBottom: '0.15rem' }}>Order: {partner.order}</p>
                   {partner.url && (
-                    <p className="testimonial-details" style={{ marginTop: '0.15rem', fontSize: '10px', wordBreak: 'break-all', lineHeight: '1.3' }}>
-                      <a href={partner.url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--sbd-gold)' }}>
+                    <p className="testimonial-details" style={{ marginTop: '0.15rem', fontSize: '14px', wordBreak: 'break-all', lineHeight: '1.3' }}>
+                      <a href={partner.url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--ws-gold-ink)' }}>
                         {partner.url.length > 25 ? partner.url.substring(0, 25) + '...' : partner.url}
                       </a>
                     </p>
@@ -747,7 +747,7 @@ export default function HomepageManagement() {
 
         .testimonial-details {
           font-size: 14px;
-          color: var(--warm-grey-3);
+          color: var(--ws-muted);
         }
 
         .testimonial-actions {
@@ -760,7 +760,7 @@ export default function HomepageManagement() {
 
         .btn-small {
           padding: 0.35rem 0.75rem;
-          font-size: 12px;
+          font-size: 14px;
         }
 
         .btn-danger {
@@ -775,7 +775,7 @@ export default function HomepageManagement() {
         .empty-state {
           grid-column: 1 / -1;
           text-align: center;
-          color: var(--warm-grey-3);
+          color: var(--ws-muted);
           padding: var(--spacing-lg);
         }
 

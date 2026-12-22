@@ -11,6 +11,7 @@ import { AdminFeedback } from "@/components/admin/AdminTools";
 import "./admin.css";
 import "@/components/admin/workspace-brand.css";
 import "@/components/brand/workspace-theme.css";
+import "@/components/admin/admin-readable.css";
 
 export default function AdminLayout({children}: {children: React.ReactNode}) {
   const {data: session, status} = useSession();

@@ -319,7 +319,7 @@ export default function PortfolioImageManagement() {
         }
 
         .back-link:hover {
-          color: var(--sbd-gold);
+          color: var(--ws-gold-ink);
         }
 
         .image-management-section {
@@ -375,7 +375,7 @@ export default function PortfolioImageManagement() {
 
         .empty-state {
           text-align: center;
-          color: var(--warm-grey-3);
+          color: var(--ws-muted);
           padding: var(--spacing-xl);
         }
 
@@ -431,7 +431,7 @@ export default function PortfolioImageManagement() {
 
         .image-alt {
           font-size: 14px;
-          color: var(--warm-grey-3);
+          color: var(--ws-muted);
           margin-bottom: var(--spacing-md);
           min-height: 40px;
         }

@@ -16,11 +16,11 @@ type TabKey = 'story' | 'hero' | DGChapterKey | 'cta';
 const PREVIEW_URL = '/v2/experience?draft=1';
 
 const subhead: CSSProperties = { margin: '1.75rem 0 0.75rem', color: 'var(--sbd-brown)' };
-const hint: CSSProperties = { margin: '0 0 1rem', fontSize: '14px', color: '#7c705e', lineHeight: 1.6 };
+const hint: CSSProperties = { margin: '0 0 1rem', fontSize: '14px', color: 'var(--ws-muted)', lineHeight: 1.6 };
 const card: CSSProperties = { padding: '1rem', border: '1px solid #e6dfd2', borderRadius: '8px', marginBottom: '0.75rem', background: '#fffdf8' };
 const smallBtn: CSSProperties = { minWidth: '40px', minHeight: '40px', padding: '0 0.6rem', border: '1px solid #ddd4c4', background: '#fffefa', borderRadius: '6px', cursor: 'pointer', color: '#554331', fontSize: '14px' };
 const removeBtn: CSSProperties = { ...smallBtn, border: '1px solid #ecc9cd', background: '#fbeaec', color: '#721c24' };
-const addBtn: CSSProperties = { minHeight: '44px', padding: '0.5rem 1rem', border: '1px dashed #b9ab94', background: 'transparent', borderRadius: '6px', cursor: 'pointer', fontSize: '0.85rem', color: '#554331' };
+const addBtn: CSSProperties = { minHeight: '44px', padding: '0.5rem 1rem', border: '1px dashed #b9ab94', background: 'transparent', borderRadius: '6px', cursor: 'pointer', fontSize: '14px', color: '#554331' };
 const grid2: CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0 1rem' };
 
 export default function DesignGuideAdmin() {
@@ -164,7 +164,7 @@ export default function DesignGuideAdmin() {
         <button className="btn" onClick={handleSeed} disabled={isSeeding}>
           {isSeeding ? 'Adding...' : 'Add starting content'}
         </button>
-        {saveMsg && <p style={{ marginTop: '1rem', color: 'var(--sbd-gold)' }}>{saveMsg}</p>}
+        {saveMsg && <p style={{ marginTop: '1rem', color: 'var(--ws-gold-ink)' }}>{saveMsg}</p>}
       </div>
     );
   }
@@ -226,7 +226,7 @@ export default function DesignGuideAdmin() {
 
       <div className="brochure-share-link" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', padding: '0.9rem 1rem', marginBottom: '1.25rem', background: '#fffdf8', border: '1px solid #e3d7c3', borderLeft: '3px solid var(--sbd-gold, #b08d57)', borderRadius: '4px' }}>
         <div style={{ flex: '1 1 260px', minWidth: 0 }}>
-          <div style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#806a4d' }}>Digital brochure link</div>
+          <div style={{ fontSize: '14px', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ws-muted)' }}>Digital brochure link</div>
           <a href={brochureLink} target="_blank" rel="noopener noreferrer" style={{ display: 'block', marginTop: '0.2rem', fontSize: '15px', color: '#593825', overflowWrap: 'anywhere' }}>
             {brochureLink}
           </a>
@@ -688,10 +688,10 @@ function Field({ label, help, children }: { label?: string; help?: string; child
   return (
     <div style={{ marginBottom: '0.75rem' }}>
       <label style={{ display: 'block' }}>
-        {label && <span style={{ display: 'block', marginBottom: '0.25rem', fontWeight: 500, fontSize: '0.85rem' }}>{label}</span>}
+        {label && <span style={{ display: 'block', marginBottom: '0.25rem', fontWeight: 500, fontSize: '14px' }}>{label}</span>}
         {children}
       </label>
-      {help && <p style={{ margin: '0.3rem 0 0', fontSize: '13px', color: '#7c705e' }}>{help}</p>}
+      {help && <p style={{ margin: '0.3rem 0 0', fontSize: '14px', color: 'var(--ws-muted)' }}>{help}</p>}
     </div>
   );
 }
@@ -703,7 +703,7 @@ function Toggle({ checked, onChange, label, help }: { checked: boolean; onChange
         <input type="checkbox" checked={!!checked} onChange={(e) => onChange(e.target.checked)} style={{ width: '20px', height: '20px' }} />
         {label}
       </label>
-      {help && <p style={{ fontSize: '14px', color: '#7c705e', margin: '0.25rem 0 0 28px' }}>{help}</p>}
+      {help && <p style={{ fontSize: '14px', color: 'var(--ws-muted)', margin: '0.25rem 0 0 28px' }}>{help}</p>}
     </div>
   );
 }
