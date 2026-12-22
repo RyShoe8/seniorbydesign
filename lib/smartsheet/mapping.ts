@@ -353,6 +353,8 @@ export function reconcile(options: {
       result.issues.push(error instanceof PortalError ? error.message : `${field.label} could not be read`);
       continue;
     }
+    // Matched QuickBooks invoices outrank the sheet's Status for payment. The sheet's value is only noted.
+    if (field.key === "payment" && project.quickbooks) { snapshot[field.key] = sheet; continue; }
     const portal = field.read(project, ctx);
     if (same(sheet, portal)) { snapshot[field.key] = sheet; continue; }
     const agreed = Object.prototype.hasOwnProperty.call(snapshot, field.key);

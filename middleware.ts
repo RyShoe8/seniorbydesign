@@ -9,7 +9,7 @@ export async function middleware(req: NextRequest) {
       return NextResponse.json({ error: "Invalid request origin" }, { status: 403 });
   }
   // These scheduled GET handlers independently verify dedicated bearer secrets.
-  if (req.method === "GET" && (path === "/api/portal/files/sync" || path === "/api/portal/notifications"))
+  if (req.method === "GET" && ["/api/portal/files/sync", "/api/portal/notifications", "/api/portal/quickbooks/sync"].includes(path))
     return NextResponse.next();
   const token = await getToken({ req });
   if (

@@ -130,6 +130,8 @@ export interface Project {
   filesFolderAuto?: boolean;
   /** Result of the last automatic check of that folder. Staff only. */
   filesSync?: { at: string; added: number; more: boolean; error: string; pending: { name: string; url: string; category: string; reason: string }[] };
+  /** Present while matched QuickBooks invoices decide the payment status: what they last set, and what was there before. */
+  quickbooks?: { payment: string; before: Pick<Project, "payment" | "paymentDetail"> };
   /** What clients were last emailed about: see lib/portal/client-updates.ts. */
   clientNotified?: { v?: number; stage: string; phase: string; note: string; payment?: string; order?: string; install?: string };
   /** Sheet rows for this project's quotes. Read-only reference, rebuilt on every sync. */
@@ -164,6 +166,7 @@ export interface ImportProject extends Omit<
   | "filesFolderAuto"
   | "filesSync"
   | "clientNotified"
+  | "quickbooks"
   | "sheetQuoteRows"
   | "spaces"
   | "operatorApproval"

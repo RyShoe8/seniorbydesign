@@ -87,6 +87,41 @@ Each project has a Photos tab, where SBD staff add spaces (any area, such as a d
 
 It needs no new settings: it uses the SharePoint and `PORTAL_FILES_READ_WRITE_TOKEN` settings above. The rules are in `lib/portal/spaces.ts` and the conversion is in `lib/portal/photo-files.ts`. Test them with `node --test tests/portal.photos.test.cjs`.
 
+## QuickBooks invoices
+
+Staff manage this at `/portal/quickbooks`. The portal reads invoices and customers from QuickBooks Online every 15 minutes and sets each project's payment status. It never creates or changes anything in QuickBooks. QuickBooks Desktop is not supported.
+
+Settings:
+
+- `QUICKBOOKS_CLIENT_ID` and `QUICKBOOKS_CLIENT_SECRET`: the production keys from SBD's app on developer.intuit.com. Without them the sync is off and nothing else changes. Replacing the secret means connecting again.
+- `CRON_SECRET`: already used by the file check. It lets the schedule in `vercel.json` call `/api/portal/quickbooks/sync`.
+- `QUICKBOOKS_ENVIRONMENT=sandbox` (optional): uses Intuit's test company. Leave it out for the real one.
+
+To connect: add the two keys and redeploy, enter the redirect address shown on the page (`https://seniorbydesign.com/api/portal/quickbooks/callback`) under the Intuit app's production Redirect URIs, then have an SBD administrator press "Connect QuickBooks" and a QuickBooks administrator approve it on Intuit's page. The saved sign-in is encrypted with the client secret.
+
+Matching:
+
+- An invoice links by itself only when it names both the client (the project's company or operator) and the community, and that fits exactly one project. Two projects that fit, including a longer name for the same client, are left for staff.
+- Names are read from the customer and its parents, the QuickBooks project, address lines, the message, the private note, custom fields and line descriptions. To change where names are looked for, edit `NAME_SOURCES` in `lib/quickbooks/match.ts`.
+- Staff can match, remove or set aside any invoice, and can use a choice for every invoice to the same QuickBooks customer. A person's choice is never changed by the matching.
+
+| Invoices on the project | Payment status |
+| --- | --- |
+| None sent yet, or only voided ones | Left as it is |
+| Sent, nothing paid | Deposit requested |
+| Some money received | Partially paid |
+| All paid, and all are deposit invoices | Deposit received |
+| All paid | Paid |
+| Any past its due date (Eastern time) | Overdue |
+
+- QuickBooks marks an invoice as sent only when it was emailed from QuickBooks. For one sent another way, staff press "Mark as sent". One with money received counts as sent.
+- A project with a sent invoice takes its payment from QuickBooks instead of the sheet's `Status`. The stage still shows the sheet's `Status` word for word. A payment status set by hand stands until an invoice changes. When a project's last invoice is removed, its earlier payment status comes back.
+- The first check covers invoices from the last 24 months and emails nobody. Later changes send the usual project emails, except Overdue.
+- Clients see the payment status only. Invoices are shown to staff.
+- A failed or empty answer from QuickBooks changes nothing and is shown on the page.
+
+Test it without contacting Intuit: `node --test tests/portal.quickbooks.test.cjs` and `node --test tests/portal.quickbooks.local.cjs`.
+
 ## Project emails
 
 This section replaces the "Notification delivery" note near the end of this file. Emails are sent through Brevo with the existing `BREVO_API_KEY` and sender settings, as soon as something happens.

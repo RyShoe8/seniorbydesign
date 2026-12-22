@@ -2,6 +2,7 @@ import { collections } from "@/lib/portal/db";
 import { failure, json, requirePortalActor } from "@/lib/portal/server";
 import { canRead, isStaff } from "@/lib/portal/policy";
 import { clientQuoteRow } from "@/lib/portal/requests";
+import { projectInvoices } from "@/lib/quickbooks/sync";
 import { sourcePath } from "@/lib/sharepoint/files";
 import { visibleSpaces } from "@/lib/portal/spaces";
 import { visibleDocuments } from "@/lib/portal/visibility";
@@ -30,14 +31,16 @@ export async function GET() {
       .find({ _id: { $in: orgIds } })
       .project({ _id: 1, name: 1, type: 1 })
       .toArray();
+    const invoices = isStaff(actor) ? await projectInvoices() : new Map();
     return json({
       actor,
       // Sync bookkeeping is internal and can hold staff-only values such as quoted amounts.
-      projects: projects.map(({ spaces, smartsheet, sheetQuoteRows, clientNotified, filesFolder, filesFolderAuto, filesSync, ...p }) => ({
+      projects: projects.map(({ spaces, smartsheet, sheetQuoteRows, clientNotified, quickbooks, filesFolder, filesFolderAuto, filesSync, ...p }) => ({
         ...p,
         spaces: visibleSpaces(spaces, isStaff(actor)),
         ...(sheetQuoteRows ? { sheetQuoteRows: isStaff(actor) ? sheetQuoteRows : sheetQuoteRows.map(clientQuoteRow) } : {}),
         ...(isStaff(actor) && smartsheet?.details ? { smartsheetDetails: smartsheet.details } : {}),
+        ...(isStaff(actor) && invoices.has(p._id) ? { invoices: invoices.get(p._id) } : {}),
         ...(isStaff(actor) && filesFolder ? { filesFolder } : {}),
         ...(isStaff(actor) && filesSync ? { filesSync } : {}),
         request: p.request ? (isStaff(actor) ? p.request : (({ quotedAmount, internalNotes, notes, ...request }) => request)(p.request)) : undefined,

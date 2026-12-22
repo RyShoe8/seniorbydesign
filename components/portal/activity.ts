@@ -3,6 +3,7 @@ const ACTIVITY_LABELS: Record<string, string> = {
   "project-created": "Project created",
   "project-updated": "Project updated",
   "smartsheet-sync": "Updated from Smartsheet",
+  "quickbooks-sync": "Payment updated from QuickBooks",
   import: "Imported",
   approve: "Quote approved",
   "request-changes": "Changes requested",
