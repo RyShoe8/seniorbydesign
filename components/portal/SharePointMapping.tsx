@@ -1,6 +1,5 @@
 export default function SharePointMapping() {
   return <section aria-label="SharePoint mapping">
-    <h2>How SharePoint files get into a project</h2>
     <p><strong>The linked SharePoint folder determines which project gets the files.</strong> A file’s name helps decide whether it appears under Presentations, Quotes, Contracts or Documents within that project.</p>
     <h3>1. Link the right folder to the project</h3>
     <ol>
@@ -10,7 +9,7 @@ export default function SharePointMapping() {
     </ol>
     <p>For example: if Southland is linked to its own SharePoint folder, files found there belong to Southland in the portal. Putting “Southland” in a filename somewhere else does not send it to Southland.</p>
     <p>If you leave the folder blank, the portal tries to find one using the project and client names. If it cannot find one clear match, you must link the folder yourself. You can also supply the folder through Smartsheet’s Portal Files Folder column, if that column is present.</p>
-    <p>To check the link, open the project’s <strong>Presentation</strong> section, expand <strong>SharePoint folder &amp; import options</strong>, and select <strong>Open project folder</strong>. Hover over a published file to see its exact source path when source tooltips are on.</p>
+    <p>To check the link, open the project’s <strong>Presentation</strong> section, expand <strong>SharePoint folder &amp; import options</strong>, and select <strong>Open project folder</strong>. Hover over a published file to see its exact source path when “Show where each field comes from” is on.</p>
     <p>Source library: <code>https://seniorbydesign.sharepoint.com/sites/SBDFiles/Shared Documents/Comm - Remodels</code></p>
     <h3>2. Add the files you want clients to see</h3>
     <p>You can use the subfolder names below to organize files inside the project folder. They are suggestions, not required names. The portal checks the filename and folders. Quotes, contracts and financial files need review even when filed with presentations.</p>
@@ -33,12 +32,5 @@ export default function SharePointMapping() {
     <h3>When will changes appear?</h3>
     <p>The portal checks every 30 minutes and after Smartsheet sends an update. Files are copied in batches, so a backlog or connection problem can take longer. Use <strong>Check for updates</strong> in the project’s Presentation or Documents section to check now. Files that need review appear to clients only after SBD publishes them.</p>
     <p>If you rely on automatic folder matching, a new project folder can take up to six hours to be discovered. Paste its exact link into Edit project details to avoid that wait. The folder must match the project and cannot be shared with another active project.</p>
-    <details><summary>Southland walkthrough for Gianna, Jackie and Tiffany</summary><ol>
-      <li>Open Southland and confirm its linked folder. Southland’s actual folder spelling still needs to be checked in SharePoint.</li>
-      <li>Open Contacts and invite the approved client addresses. Each person gets this project in addition to any access they already have.</li>
-      <li>Save a presentation in the linked folder, choose Check for updates, and hover over the imported file to confirm where it came from.</li>
-      <li>Replace that PDF, check again, and confirm the new copy and Earlier versions. Review and publish quotes and contracts separately.</li>
-      <li>Sign in with a separate client account and verify the assigned projects and shared files. Project-viewer invitations do not grant quote approval rights.</li>
-    </ol></details>
   </section>;
 }

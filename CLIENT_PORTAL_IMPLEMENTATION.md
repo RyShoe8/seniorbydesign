@@ -75,6 +75,8 @@ The rules are in `lib/sharepoint/files.ts` (sorting and versions) and `lib/share
 
 ## Before and after photos
 
+Each project page has six tabs: Overview, Quote & approval, Files, Photos, Order & payment, and People & history. Links made for the earlier tabs (`#approvals`, `#presentation`, `#payment`, `#activity`, `#quote-…`) still open the right one; the mapping is in `components/portal/sections.ts`.
+
 Each project has a Photos tab, where SBD staff add spaces (any area, such as a dining room or courtyard) with a before view and an after view.
 
 - A space is shown to clients as soon as it is saved with both photos. With only one, staff see it and clients don't.
@@ -129,7 +131,7 @@ To repeat: install `mongodb-memory-server` in a temporary prefix (`sbd-portal-te
 
 Actual email delivery, Microsoft guest document access, and configured-domain callbacks still require the intended isolated preview environment. The sign-in screen was visually inspected and login/reset routes returned successful HTTP responses; authenticated layouts still need browser review with preview test users.
 
-Notification delivery: configure `PORTAL_NOTIFICATION_SECRET` and comma-separated `PORTAL_NOTIFICATION_EMAILS`, then schedule GET `/api/portal/notifications` with the bearer secret. Pending/failed jobs appear for staff and failed jobs can be retried after checking provider delivery logs. A crashed sending job requires staff/provider reconciliation to avoid duplicate email. No scheduler or actual email delivery has been configured during development.
+Notification delivery: configure `PORTAL_NOTIFICATION_SECRET` and comma-separated `PORTAL_NOTIFICATION_EMAILS`, then schedule GET `/api/portal/notifications` with the bearer secret. Pending and failed jobs are not shown in the portal; GET `/api/portal/notification-jobs` lists them for signed-in staff, and POST with an `id` returns a failed one to pending after checking provider delivery logs. A crashed sending job requires staff/provider reconciliation to avoid duplicate email. No scheduler or actual email delivery has been configured during development.
 
 Import history includes guarded rollback; unchanged reimports preserve project versions. Project details, operator assignment, and archive state can be edited. The upload review includes editable company name/slug, operator name, project name, and payment fields, without modifying the original file; source JSON remains available for less common corrections. Organization names can be edited by SBD staff. Quote approval requires SBD to attest a stable revision link, which must be validated with the actual SharePoint document process. Imported source `Approved` is not evidence of a portal user approval.
 

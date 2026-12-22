@@ -80,12 +80,12 @@ test("client tables preserve structure but hide staff creation and private amoun
 test("approval queue opens Approvals while client quote decisions remain revision bound", () => {
   const queue = render(ApprovalQueue, { projects: [project], organizations });
   assert.match(queue, /\?from=approvals#approvals/);
-  const html = render(ProjectRequestsQuotes, { project, staff: false, actor, busy: false, workflow() {}, events: [], section: "approvals" });
-  assert.match(html, /Quote 747 Revision 2/);
-  assert.match(html, /<button disabled="">Approve quote/);
-  assert.match(html, /I have reviewed quote/);
+  const html = render(ProjectRequestsQuotes, { project, staff: false, actor, busy: false, workflow() {}, events: [] });
+  assert.match(html, /Quote 747<\/h3><p>Revision 2/);
+  assert.equal((html.match(/<p>Revision 2/g) || []).length, 1, "each quote is listed once");
+  assert.match(html, /<button>Approve quote<\/button>/);
   assert.doesNotMatch(html, /Publish new quote|Attach a quote document/);
-  const changed = render(ProjectRequestsQuotes, { project: { ...project, scopes: [{ ...project.scopes[0], changesRequested: true }] }, staff: false, actor, busy: false, workflow() {}, events: [], section: "approvals" });
+  const changed = render(ProjectRequestsQuotes, { project: { ...project, scopes: [{ ...project.scopes[0], changesRequested: true }] }, staff: false, actor, busy: false, workflow() {}, events: [] });
   assert.doesNotMatch(changed, />Approve quote<\/button>/);
 });
 
@@ -116,7 +116,9 @@ test("overview viewing scope filters cards and counts for companies and operator
   assert.match(all, /Other Community/);
   assert.match(all, /All organizations .*2 projects/);
   const empty = render(PortalPortfolio, { ...props, org: "company:empty" });
-  assert.match(empty, /No matching projects/);
+  assert.match(empty, /Nothing is waiting on your team/);
+  assert.doesNotMatch(all, /View project/, "staff overview leaves project cards to the Projects page");
+  assert.match(render(PortalPortfolio, { ...props, staff: false, org: "company:a" }), /View project/);
 });
 
 test("quote references remain visible without an entered amount for either audience", () => {
@@ -204,4 +206,44 @@ test("batch invitations validate and deduplicate emails and retain per-address f
   const results = await sendInviteBatch(["one@example.test", "two@example.test"], async email => { if (email.startsWith("one")) throw new Error("Delivery failed"); sent.push(email); });
   assert.deepEqual(results.map(result => result.sent), [false, true]);
   assert.deepEqual(sent, ["two@example.test"]);
+});
+
+test("development details stay off the screen", () => {
+  const read = file => fs.readFileSync(path.join(root, "components/portal", file), "utf8");
+  const files = fs.readdirSync(path.join(root, "components/portal")).filter(file => file.endsWith(".tsx"));
+  for (const file of files) assert.doesNotMatch(read(file), /title=\{smartsheetHint/, `${file} shows sync details as a browser tooltip`);
+  assert.doesNotMatch(files.map(read).join("\n"), /Pending notifications|SMARTSHEET_ACCESS_TOKEN|Permanent slug|Project ID:/);
+  const html = render(RequestPipeline, { projects: [project], organizations, staff: false, mode: "projects", onSaved() {} });
+  assert.doesNotMatch(html, /title="(Smartsheet|Portal)/);
+});
+test("clients don't see sync and import entries in project history", () => {
+  const { visibleEvents } = require("../lib/portal/visibility.ts");
+  const events = ["approve", "smartsheet-sync", "import", "import-rollback", "files-imported"].map(action => ({ action, note: "" }));
+  assert.deepEqual(visibleEvents(events, [], false).map(e => e.action), ["approve", "files-imported"]);
+  assert.equal(visibleEvents(events, [], true).length, events.length);
+});
+
+test("links from emails and bookmarks open the tab that now holds them", () => {
+  const { projectSections, sectionFromHash } = require("../components/portal/sections.ts");
+  const opens = { overview: "overview", quotes: "quotes", approvals: "quotes", presentation: "documents", documents: "documents", payment: "orders", orders: "orders", updates: "orders", photos: "photos", contacts: "contacts", team: "contacts", activity: "contacts", "": "overview", unknown: "overview" };
+  for (const [hash, section] of Object.entries(opens)) assert.equal(sectionFromHash(hash).section, section, hash);
+  assert.deepEqual(sectionFromHash("quote-747"), { section: "quotes", target: "quote-747" });
+  assert.equal(projectSections.length, 6);
+});
+test("portal questions use the portal's own window, not the browser's", () => {
+  const dir = path.join(root, "components/portal");
+  for (const file of fs.readdirSync(dir).filter(name => name.endsWith(".tsx")))
+    assert.doesNotMatch(fs.readFileSync(path.join(dir, file), "utf8"), /[^.\w](window\.)?(confirm|prompt|alert)\(/, file);
+});
+test("empty values stay blank in the projects list", () => {
+  const bare = { ...project, scopes: [], install: null, request: { ...project.request, quoteReference: undefined, quoteReferences: undefined, quotedAmount: undefined } };
+  const html = render(RequestPipeline, { projects: [bare], organizations, staff: false, mode: "projects", onSaved() {} });
+  assert.doesNotMatch(html, /No quote reference|Not requested|To be scheduled/);
+});
+test("the document library keeps projects closed until opened or searched", () => {
+  const second = { ...project, _id: "b", name: "Community B" };
+  const props = { view: "documents", staff: false, projects: [project, second], organizations, org: "", name: id => id, setSearch() {}, setOrg() {}, open() {}, navigate() {} };
+  assert.doesNotMatch(render(PortalPortfolio, { ...props, search: "" }), /<details[^>]* open/);
+  const found = render(PortalPortfolio, { ...props, search: "Community B" });
+  assert.match(found, /<details[^>]* open/); assert.doesNotMatch(found, /Community A/);
 });

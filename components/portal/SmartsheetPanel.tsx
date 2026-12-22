@@ -68,11 +68,9 @@ export default function SmartsheetPanel({ admin, onSynced }: { admin: boolean; o
   }
   return (
     <section className="portal-panel portal-smartsheet">
-      <label className="portal-source-toggle"><input type="checkbox" role="switch" checked={sourceHints} onChange={event => setSourceHints(event.target.checked)} /> Show data-source hover tooltips</label>
-      <p className="portal-muted">Saved for this browser. This changes hints only, not syncing.</p>
       {message && <p className="portal-alert" role="status">{message}</p>}
       {!status && !message && <p>Checking the connection…</p>}
-      {status && !status.configured && <p className="portal-alert">Smartsheet is not connected yet. Add SMARTSHEET_ACCESS_TOKEN to the site settings to read the sheet.</p>}
+      {status && !status.configured && <p className="portal-alert">Smartsheet is not connected yet. Your website administrator can connect it.</p>}
       {status?.sheet && <>
         <dl className="portal-project-stats">
           <div><dt>Sheet</dt><dd>{status.sheet.name}</dd></div>
@@ -88,7 +86,7 @@ export default function SmartsheetPanel({ admin, onSynced }: { admin: boolean; o
           {admin && !status.webhookActive && <button className="secondary" disabled={busy} onClick={() => act("connect-webhook", "Live updates are on.")}>Turn on live updates</button>}
           {admin && <button className="secondary" disabled={busy} onClick={syncFiles}>Sync files from SharePoint</button>}
         </div>
-        <p className="portal-muted">SharePoint files are checked every 30 minutes and after sheet updates when the Microsoft connection is configured and file syncing is enabled. Checks run in batches; changed files retain version history.</p>
+        <p className="portal-muted">SharePoint files are also checked every 30 minutes and after sheet updates.</p>
         {plan && <>
           <h2>Preview</h2>
           {plan.length === 0 ? <p>Everything already matches.</p> : <div className="portal-tracker-scroll"><table><thead><tr><th scope="col">Project</th><th scope="col">Action</th><th scope="col">Portal fields</th><th scope="col">Sheet cells</th><th scope="col">Needs attention</th></tr></thead>
@@ -98,13 +96,13 @@ export default function SmartsheetPanel({ admin, onSynced }: { admin: boolean; o
           <h2>Needs attention</h2>
           <ul>{status.issues.map((issue) => <li key={issue.rowId}><strong>{issue.project}</strong>: {issue.messages.join("; ")}</li>)}</ul>
         </>}
-        {status.statusChoices && <>
-          <h2>Sheet status choices</h2>
+        {status.statusChoices && <details>
+          <summary>Sheet status choices</summary>
           <p>New choices appear here automatically. Selecting one on a project row updates its displayed status; adding a dropdown choice alone does not change a project.</p>
           <ul>{status.statusChoices.map(choice => <li key={choice.value}><strong>{choice.value}</strong> — {choice.stage || (choice.known ? "Keeps the current progress stage" : "Displayed as written; progress stage needs mapping")}</li>)}</ul>
-        </>}
-        {status.report && <>
-          <h2>Field mapping</h2>
+        </details>}
+        {status.report && <details>
+          <summary>Which fields sync</summary>
           <p>{status.writesEnabled ? "Return syncing is enabled for supported fields." : "One-way syncing is active: Smartsheet to portal. Portal edits are not sent back to the sheet."} The directions below reflect the current setting. Fields missing from this sheet do not sync.</p>
           <p className="portal-muted">Some fields support return syncing when enabled, such as project name, phase, budget and install date. Status, ownership, visibility and notes stay sheet-controlled. Combined locations, simplified project types and assigned staff contact names cannot be reliably converted back into the original sheet cells.</p>
           <div className="portal-tracker-scroll"><table><thead><tr><th scope="col">Portal field</th><th scope="col">Smartsheet column</th><th scope="col">Active direction</th></tr></thead>
@@ -112,9 +110,13 @@ export default function SmartsheetPanel({ admin, onSynced }: { admin: boolean; o
               {status.report.fields.map((field) => <tr key={field.key}><td>{field.label}</td><td>{field.column || "Not on this sheet"}</td><td>{!field.column ? "Not syncing" : status.writesEnabled && !field.readOnly ? "Both ways" : "Sheet to portal"}</td></tr>)}
             </tbody></table></div>
           {status.report.reference.length > 0 && <p className="portal-muted">Shown to staff on each project for reference, never changed: {status.report.reference.join(", ")}</p>}
-        </>}
+        </details>}
       </>}
-      <SharePointMapping />
+      <details>
+        <summary>How SharePoint files get into a project</summary>
+        <SharePointMapping />
+      </details>
+      <label className="portal-source-toggle"><input type="checkbox" role="switch" checked={sourceHints} onChange={event => setSourceHints(event.target.checked)} /> Show where each field comes from when I point at it</label>
     </section>
   );
 }

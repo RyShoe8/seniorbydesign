@@ -3,9 +3,9 @@ import { useEffect, useState } from "react";
 const KEY = "sbd.portal.source-hints";
 const EVENT = "portal-source-hints-change";
 export function useSourceHints() {
-  const [enabled, setEnabled] = useState(true);
+  const [enabled, setEnabled] = useState(false);
   useEffect(() => {
-    const read = () => { try { setEnabled(localStorage.getItem(KEY) !== "off"); } catch { /* Storage may be unavailable. */ } };
+    const read = () => { try { setEnabled(localStorage.getItem(KEY) === "on"); } catch { /* Storage may be unavailable. */ } };
     const changed = (event: Event) => setEnabled((event as CustomEvent<boolean>).detail);
     read();
     window.addEventListener("storage", read);
