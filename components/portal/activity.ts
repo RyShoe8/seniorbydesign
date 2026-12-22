@@ -29,3 +29,5 @@ export const activityLabel = (action: string) => {
   const words = action.replaceAll("-", " ");
   return ACTIVITY_LABELS[action] || words.charAt(0).toUpperCase() + words.slice(1);
 };
+/** How SBD answered a client's report. */
+export const resolutionLabel = (resolution: string) => resolution === "declined" ? "Returned for correction" : resolution === "accepted" ? "Accepted" : resolution;

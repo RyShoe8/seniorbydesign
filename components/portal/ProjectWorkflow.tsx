@@ -14,7 +14,7 @@ export function ProjectProgress({ project, staff = false, showStats = true, show
     {showStats && <dl className="portal-project-stats">
       <div tabIndex={0} data-source={smartsheetHint("request.stage")}><dt>Stage</dt><dd>{projectPhase(project)}</dd></div>
       {project.request?.projectPhase && <div tabIndex={0} data-source={smartsheetHint("request.projectPhase")}><dt>Project phase</dt><dd>{project.request.projectPhase}</dd></div>}
-      <div tabIndex={0} data-source={smartsheetHint("approval")}><dt>Approval</dt><dd>{approvalState(project)}</dd></div>
+      {approvalState(project) !== "Not requested" && <div tabIndex={0} data-source={smartsheetHint("approval")}><dt>Approval</dt><dd>{approvalState(project)}</dd></div>}
       <div tabIndex={0} data-source={smartsheetHint("payment")}><dt>Payment</dt><dd>{paymentStatusText(project)}</dd></div>
       <div tabIndex={0} data-source={smartsheetHint("order")}><dt>Order</dt><dd>{orderStatusText(project)}</dd></div>
       <div tabIndex={0} data-source={smartsheetHint("install")}><dt>Estimated installation</dt><dd>{displayDate(projectInstall(project))}</dd></div>
@@ -33,14 +33,12 @@ export function ProjectOperations({ project, section, staff, canManage, busy, wo
   const [field, setField] = useState(payment ? "payment" : "order");
   const [action, setAction] = useState(payment ? "report-payment" : "report-delivery");
   return <section className="portal-panel" id={section}>
-    <h2>{payment ? "Payment" : "Order & Install"}</h2>
+    <h2>{payment ? "Payment" : "Order & installation"}</h2>
     <dl className="portal-request-summary">
       <div tabIndex={0} data-source={smartsheetHint(payment ? "payment" : "order")}><dt>{payment ? "Payment status" : "Order status"}</dt><dd><StatusBadge value={payment ? paymentStatusText(project) : orderStatusText(project)} /></dd></div>
-      <div tabIndex={0} data-source={smartsheetHint("request.stage")}><dt>Stage</dt><dd>{projectPhase(project)}</dd></div>
-      <div tabIndex={0} data-source={smartsheetHint(payment ? "approval" : "install")}><dt>{payment ? "Approval status" : "Estimated installation"}</dt><dd>{payment ? approvalState(project) : displayDate(projectInstall(project))}</dd></div>
-      <div tabIndex={0} data-source={smartsheetHint("request.assignedTo")}><dt>SBD owner</dt><dd>{project.request?.assignedTo || "Unassigned"}</dd></div>
+      {!payment && <div tabIndex={0} data-source={smartsheetHint("install")}><dt>Estimated installation</dt><dd>{displayDate(projectInstall(project))}</dd></div>}
     </dl>
-    <p>{staff ? "Confirm official project statuses below. Each change is recorded in the project activity." : "Send an update for SBD to review. SBD confirms the official payment, delivery, and installation status."}</p>
+    <p>{staff ? "Each change you confirm is recorded in the project history." : "Send an update for SBD to review. SBD confirms the official payment, delivery, and installation status."}</p>
     {canManage && <details><summary>{staff ? "Confirm a status update" : "Send an update to SBD"}</summary><form key={`${section}-${project.version}`} className="portal-request-form" onSubmit={e => {
       e.preventDefault(); const data = Object.fromEntries(new FormData(e.currentTarget));
       void workflow(staff ? "status" : action, { ...data, field: staff ? field : undefined });
@@ -58,4 +56,24 @@ export function ProjectOperations({ project, section, staff, canManage, busy, wo
       <button disabled={busy}>{staff ? "Confirm status update" : "Send update to SBD"}</button>
     </form></details>}
   </section>;
+}
+
+/** Answers something a client reported, right under it in the history. */
+export function ReportReply({ busy, send }: { busy: boolean; send: (resolution: "accepted" | "declined", note: string) => Promise<unknown> | undefined }) {
+  const [open, setOpen] = useState(false);
+  if (!open) return <button type="button" className="secondary" disabled={busy} onClick={() => setOpen(true)}>Reply</button>;
+  return <form className="portal-report-reply" onSubmit={event => {
+    event.preventDefault();
+    const choice = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    const note = String(new FormData(event.currentTarget).get("note") || "").trim();
+    if (note) void send(choice?.value === "declined" ? "declined" : "accepted", note);
+  }}>
+    <label>Your reply<textarea name="note" rows={3} required maxLength={2000} autoFocus /></label>
+    <small>This answers the report. If the official status should change too, update it under Order &amp; payment.</small>
+    <div className="portal-actions">
+      <button value="accepted" disabled={busy}>Accept</button>
+      <button value="declined" className="secondary" disabled={busy}>Return for correction</button>
+      <button type="button" className="portal-text-button" disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
+    </div>
+  </form>;
 }

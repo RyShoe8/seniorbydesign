@@ -3,8 +3,6 @@ import { smartsheetHint } from "@/lib/smartsheet/field-hints";
 import {
   PortalShell,
   PortalPortfolio,
-  StatusBadge,
-  displayDate,
   type DisplayProject,
 } from "./PortalWorkspace";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -17,13 +15,15 @@ import ProjectFiles from "./ProjectFiles";
 import PhotoSpaces from "./PhotoSpaces";
 import { ProjectPeople } from "./OrganizationDirectory";
 import SourceTooltip from "./SourceTooltip";
-import { activityLabel } from "./activity";
-import { QuoteRows } from "./ProjectWork";
+import { activityLabel, resolutionLabel } from "./activity";
+import { ask } from "./Ask";
+import FileIngest from "./FileIngest";
+import { projectSections, sectionFromHash } from "./sections";
 import Link from "next/link";
 
 import { ApprovalQueue } from "./PortalDirectories";
-import { ProjectProgress, ProjectOperations } from "./ProjectWorkflow";
-import { needsDecision, needsRevision, projectAction, projectInstall, projectPhase } from "@/lib/portal/requests";
+import { ProjectProgress, ProjectOperations, ReportReply } from "./ProjectWorkflow";
+import { needsDecision, needsRevision, projectAction } from "@/lib/portal/requests";
 import { signOut } from "next-auth/react";
 import type {
   Actor,
@@ -35,7 +35,8 @@ import "./portal.css";
 import "./portal-work.css";
 import "./organization-access.css";
 import "@/components/brand/workspace-theme.css";
-const projectSections = [["overview", "Overview"], ["quotes", "Quote"], ["approvals", "Approvals"], ["presentation", "Presentation"], ["payment", "Payment"], ["orders", "Order & install"], ["documents", "Documents"], ["photos", "Photos"], ["contacts", "Contacts"], ["activity", "History"]];
+import "./portal-hotel.css";
+
 
 type ViewProject = DisplayProject;
 type Preview = {
@@ -89,12 +90,13 @@ export default function PortalApp({
     [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false);
   const [detailOrigin, setDetailOrigin] = useState("projects");
-  const [detailSection, setDetailSection] = useState("overview");
+  const [detailSection, setDetailSection] = useState<string>("overview");
+  const [detailTarget, setDetailTarget] = useState("");
   useEffect(() => {
     const readSection = () => {
-      const hash = decodeURIComponent(window.location.hash.slice(1));
-      const section = hash.startsWith("quote-") ? "approvals" : hash === "updates" ? "orders" : hash === "team" ? "contacts" : hash;
-      setDetailSection(["overview", "quotes", "presentation", "approvals", "payment", "orders", "contacts", "documents", "photos", "activity"].includes(section) ? section : "overview");
+      const { section, target } = sectionFromHash(decodeURIComponent(window.location.hash.slice(1)));
+      setDetailSection(section);
+      setDetailTarget(target || "");
     };
     readSection();
     window.addEventListener("hashchange", readSection);
@@ -182,7 +184,7 @@ export default function PortalApp({
       finally { refreshing.current = false; }
     };
     const markDraft = (event: Event) => {
-      if ((event.target as HTMLElement)?.closest("form")) hasDraft.current = true;
+      if ((event.target as HTMLElement)?.closest("form:not([data-ask])")) hasDraft.current = true;
     };
     const onFocus = () => { void refresh(); };
     document.addEventListener("input", markDraft);
@@ -290,6 +292,10 @@ export default function PortalApp({
     }
   }
   const project = projects.find((p) => p._id === selected);
+  const shown = project?._id;
+  useEffect(() => {
+    if (shown && detailTarget) document.getElementById(detailTarget)?.scrollIntoView({ block: "start" });
+  }, [shown, detailSection, detailTarget]);
   const name = (id: string) =>
     organizations.find((o) => o._id === id)?.name || id.split(":")[1];
   const canManage = (id: string) =>
@@ -317,6 +323,7 @@ export default function PortalApp({
       }),
     );
   }
+  const staffNotes = [...new Set([project?.request?.internalNotes, project?.request?.notes].filter((note): note is string => Boolean(note)))];
   async function projectSaved(id: string) {
     await load();
     setDetailSection("overview");
@@ -496,7 +503,7 @@ export default function PortalApp({
             }}>
             {projectSections.map(([key, label]) => (
               <option key={key} value={key}>
-                {label}{key === "approvals" && (staff ? needsRevision(project) : needsDecision(project)) ? " (action needed)" : ""}
+                {label}{key === "quotes" && (staff ? needsRevision(project) : needsDecision(project)) ? " (action needed)" : ""}
               </option>
             ))}
           </select>
@@ -504,40 +511,50 @@ export default function PortalApp({
             <ProjectProgress project={project} staff={staff} showTimeline={false} />
           </div>
           <nav className="portal-detail-nav portal-project-tabs" aria-label="Project sections">
-            {projectSections.map(([key, label]) => <a key={key} href={`#${key}`} aria-current={detailSection === key ? "page" : undefined} className={detailSection === key ? "active" : ""} onClick={e => { e.preventDefault(); setDetailSection(key); window.history.pushState(null, "", `#${key}`); }}>{label}{key === "approvals" && (staff ? needsRevision(project) : needsDecision(project)) && <span className="portal-tab-dot"><span className="portal-sr-only"> (action needed)</span></span>}{key === "documents" && project.documents.filter(d => !d.historical && d.category !== "Presentations").length > 0 && <span className="portal-tab-count">{project.documents.filter(d => !d.historical && d.category !== "Presentations").length}</span>}</a>)}
+            {projectSections.map(([key, label]) => <a key={key} href={`#${key}`} aria-current={detailSection === key ? "page" : undefined} className={detailSection === key ? "active" : ""} onClick={e => { e.preventDefault(); setDetailSection(key); setDetailTarget(""); window.history.pushState(null, "", `#${key}`); }}>{label}{key === "quotes" && (staff ? needsRevision(project) : needsDecision(project)) && <span className="portal-tab-dot"><span className="portal-sr-only"> (action needed)</span></span>}{key === "documents" && project.documents.some(d => !d.historical) && <span className="portal-tab-count">{project.documents.filter(d => !d.historical).length}</span>}</a>)}
           </nav>
           <div hidden={detailSection !== "overview"}>
           <div className="portal-panel portal-project-context">
-            <h2>Overview</h2>
+            <h2 className="portal-sr-only">Overview</h2>
             <dl className="portal-project-facts">
-              <div tabIndex={0} data-source={smartsheetHint("address")}><dt>Address</dt><dd>{project.address || "Not provided"}</dd></div>
+              {project.address && <div tabIndex={0} data-source={smartsheetHint("address")}><dt>Address</dt><dd>{project.address}</dd></div>}
               <div tabIndex={0} data-source={smartsheetHint("company")}><dt>Client</dt><dd>{name(project.companyId)}</dd></div>
               <div tabIndex={0} data-source={smartsheetHint("operator")}><dt>Operator</dt><dd>{name(project.operatorId)}</dd></div>
-              <div tabIndex={0} data-source={smartsheetHint("request.type")}><dt>Project type</dt><dd>{project.request?.type || "Not recorded"}</dd></div>
-              <div tabIndex={0} data-source={smartsheetHint("request.assignedTo")}><dt>Project manager</dt><dd>{project.request?.assignedTo || "Unassigned"}</dd></div>
-              <div tabIndex={0} data-source={smartsheetHint("request.stage")}><dt>Stage</dt><dd>{projectPhase(project)}</dd></div>{project.request?.projectPhase && <div tabIndex={0} data-source={smartsheetHint("request.projectPhase")}><dt>Project phase</dt><dd>{project.request.projectPhase}</dd></div>}
-              <div className="portal-install-estimate" tabIndex={0} data-source={smartsheetHint("install")}><dt>Estimated installation</dt><dd>{displayDate(projectInstall(project))}<small>Subject to confirmation</small></dd></div>
+              {project.request?.assignedTo && <div tabIndex={0} data-source={smartsheetHint("request.assignedTo")}><dt>SBD project manager</dt><dd>{project.request.assignedTo}</dd></div>}
             </dl>
             {project.request?.clientNotes && <div className="portal-client-notes"><h3>Notes from SBD</h3><p>{project.request.clientNotes}</p></div>}
-            <QuoteRows project={project} staff={staff} />
-            {staff && project.request?.internalNotes && <div className="portal-internal-notes"><h3>SBD notes <small>Staff only</small></h3><p>{project.request.internalNotes}</p></div>}
+            {staff && staffNotes.length > 0 && <div className="portal-internal-notes"><h3>SBD notes <small>Staff only</small></h3>{staffNotes.map(note => <p key={note}>{note}</p>)}</div>}
             {staff && project.smartsheetDetails && <details className="portal-sheet-details"><summary>All Smartsheet details ({Object.keys(project.smartsheetDetails).length})</summary><dl>{Object.entries(project.smartsheetDetails).map(([title, value]) => <div key={title}><dt>{title}</dt><dd>{value}</dd></div>)}</dl></details>}
             <ProjectProgress project={project} showStats={false} />
           </div>
           </div>
-          {(detailSection === "quotes" || detailSection === "approvals") && <ProjectRequestsQuotes section={detailSection} project={project} staff={staff} actor={actor} busy={busy} workflow={workflow} events={events} />}
-          {(detailSection === "documents" || detailSection === "presentation") && <ProjectFiles project={project} presentation={detailSection === "presentation"} admin={actor?.role === "admin"} staff={staff} onChanged={load} />}
+          {detailSection === "quotes" && <ProjectRequestsQuotes project={project} staff={staff} actor={actor} busy={busy} workflow={workflow} events={events} />}
+          {detailSection === "documents" && <>
+            <ProjectFiles project={project} presentation admin={actor?.role === "admin"} staff={staff} onChanged={load} tools={false} />
+            <ProjectFiles project={project} presentation={false} admin={actor?.role === "admin"} staff={staff} onChanged={load} tools={false} />
+            {actor?.role === "admin" && <section className="portal-panel"><FileIngest key={project._id} project={project} onChanged={load} /></section>}
+          </>}
           {detailSection === "photos" && <PhotoSpaces key={project._id} project={project} staff={staff} onChanged={load} />}
-          {(detailSection === "payment" || detailSection === "orders") && <ProjectOperations key={`${project._id}-${detailSection}`} project={project} section={detailSection} staff={staff} canManage={!!(staff || canManage(project.companyId) || canManage(project.operatorId))} busy={busy} workflow={workflow} />}
-          {detailSection === "contacts" && <section className="portal-panel" id="contacts"><h2>Contacts</h2>{canAccessAccountTeam && <ProjectPeople key={project._id} {...directory} project={project} />}<dl className="portal-request-summary"><div><dt>Primary contact</dt><dd>{project.request?.contactName || "Not recorded"}</dd></div><div><dt>Contact email</dt><dd>{project.request?.contactEmail || "Not recorded"}</dd></div><div tabIndex={0} data-source={smartsheetHint("company")}><dt>Client</dt><dd>{name(project.companyId)}</dd></div><div tabIndex={0} data-source={smartsheetHint("operator")}><dt>Operator</dt><dd>{name(project.operatorId)}</dd></div><div tabIndex={0} data-source={smartsheetHint("request.assignedTo")}><dt>SBD owner</dt><dd>{project.request?.assignedTo || "Unassigned"}</dd></div><div><dt>Operator approval authority</dt><dd>{project.operatorApproval ? "Enabled" : "Company administrators only"}</dd></div></dl>
+          {detailSection === "orders" && (["orders", "payment"] as const).map(section => <ProjectOperations key={`${project._id}-${section}`} project={project} section={section} staff={staff} canManage={!!(staff || canManage(project.companyId) || canManage(project.operatorId))} busy={busy} workflow={workflow} />)}
+          {detailSection === "contacts" && <section className="portal-panel" id="contacts"><h2>People</h2>{canAccessAccountTeam && <ProjectPeople key={project._id} {...directory} project={project} />}
+              <dl className="portal-request-summary">
+                {project.request?.contactName && <div><dt>Primary contact</dt><dd>{project.request.contactName}</dd></div>}
+                {project.request?.contactEmail && <div><dt>Contact email</dt><dd><a href={`mailto:${project.request.contactEmail}`}>{project.request.contactEmail}</a></dd></div>}
+                <div><dt>Who can approve quotes</dt><dd>{project.operatorApproval ? "Company and operator administrators" : "Company administrators"}</dd></div>
+              </dl>
               {staff && (
                 <button
                   className="secondary"
                   disabled={busy}
-                  onClick={() => {
-                    const note = prompt(
-                      "Reason for changing operator approval authority",
-                    );
+                  onClick={async () => {
+                    const note = await ask({
+                      title: project.operatorApproval ? "Remove operator approval?" : "Let the operator approve quotes?",
+                      detail: project.operatorApproval
+                        ? "Only company administrators will be able to approve quotes on this project."
+                        : "Operator administrators will be able to approve quotes on this project, as well as company administrators.",
+                      confirm: project.operatorApproval ? "Remove approval" : "Grant approval",
+                      reply: { label: "Reason, kept in the project history" },
+                    });
                     if (note)
                       workflow("operator-authority", {
                         value: !project.operatorApproval,
@@ -550,9 +567,9 @@ export default function PortalApp({
                 </button>
               )}
           </section>}
-          {staff && project.request?.notes && <div className="portal-internal-notes"><h3>SBD notes <small>Staff only</small></h3><p>{project.request.notes}</p></div>}
-          <section className="portal-panel" id="activity" hidden={detailSection !== "activity"}>
-            <h2>Project activity</h2>
+          <section className="portal-panel" id="activity" hidden={detailSection !== "contacts"}>
+            <h2>History</h2>
+            {!events.length && <p className="portal-empty-copy">Updates to this project will appear here.</p>}
             {events.map((e) => (
               <div className="portal-row" key={e._id}>
                 <div>
@@ -560,7 +577,7 @@ export default function PortalApp({
                   <p>{e.note}</p>
                   <small>
                     {e.email} · {new Date(e.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
-                    {e.resolution ? ` · ${e.resolution}` : ""}
+                    {e.resolution ? ` · ${resolutionLabel(e.resolution)}` : ""}
                   </small>
                 </div>
                 {staff &&
@@ -572,30 +589,7 @@ export default function PortalApp({
                     "request-install",
                     "request-changes",
                   ].includes(e.action) && (
-                    <div className="portal-actions">
-                      {["accepted", "declined"].map((resolution) => (
-                        <button
-                          key={resolution}
-                          disabled={busy}
-                          className="secondary"
-                          onClick={() => {
-                            const note = prompt(
-                              "Response (update the official status separately if needed)",
-                            );
-                            if (note)
-                              workflow("resolve-report", {
-                                requestId: e._id,
-                                resolution,
-                                note,
-                              });
-                          }}
-                        >
-                          {resolution === "accepted"
-                            ? "Accept report"
-                            : "Return for correction"}
-                        </button>
-                      ))}
-                    </div>
+                    <ReportReply busy={busy} send={(resolution, note) => workflow("resolve-report", { requestId: e._id, resolution, note })} />
                   )}
               </div>
             ))}
@@ -784,11 +778,13 @@ export default function PortalApp({
                 <button
                   className="secondary"
                   disabled={busy}
-                  onClick={() => {
+                  onClick={async () => {
                     if (
-                      confirm(
-                        "Restore project data from before this import? New projects will be archived. This is not possible if any project has changed since.",
-                      )
+                      await ask({
+                        title: "Undo this import?",
+                        detail: "Project data goes back to how it was before this import, and projects it added are archived. This is not possible if any project has changed since.",
+                        confirm: "Undo import",
+                      })
                     )
                       run(() =>
                         api("imports", { action: "rollback", id: h._id }),

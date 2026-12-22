@@ -1,4 +1,5 @@
 "use client";
+import { ask } from "./Ask";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Organization, Membership } from "@/lib/portal/types";
@@ -481,7 +482,7 @@ function People(props: Group) {
             <button
               className="secondary"
               onClick={async () => {
-                if (!confirm("Revoke the invitation for " + i.email + "?"))
+                if (!(await ask({ title: "Revoke this invitation?", detail: `${i.email} will no longer be able to use it.`, confirm: "Revoke invitation" })))
                   return;
                 try {
                   await send({
@@ -651,8 +652,8 @@ export default function OrganizationDirectory(props: Props) {
         {staff && org.active && (
           <button
             className="secondary"
-            onClick={() => {
-              const name = prompt("Organization name", org.name);
+            onClick={async () => {
+              const name = await ask({ title: "Rename organization", confirm: "Save name", reply: { label: "Organization name", value: org.name, maxLength: 200 } });
               if (name) void change({ action: "rename", name });
             }}
           >
@@ -781,17 +782,13 @@ export default function OrganizationDirectory(props: Props) {
                         projects, check the owner group in Smartsheet.
                       </p>
                       <button
-                        onClick={() => {
+                        onClick={async () => {
                           if (
-                            confirm(
-                              "Move " +
-                                candidate.name +
-                                " from " +
-                                previous?.name +
-                                " to " +
-                                org.name +
-                                "?",
-                            )
+                            await ask({
+                              title: "Move this project?",
+                              detail: `${candidate.name} moves from ${previous?.name} to ${org.name}.`,
+                              confirm: "Move project",
+                            })
                           )
                             void change({
                               action: "assign",

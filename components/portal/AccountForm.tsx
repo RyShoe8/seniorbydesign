@@ -7,6 +7,7 @@ import PasswordInput from "./PasswordInput";
 import "./portal.css";
 import "./portal-work.css";
 import "@/components/brand/workspace-theme.css";
+import "./portal-hotel.css";
 export default function AccountForm({
   mode,
 }: {

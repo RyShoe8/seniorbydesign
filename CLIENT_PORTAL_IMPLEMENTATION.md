@@ -75,6 +75,8 @@ The rules are in `lib/sharepoint/files.ts` (sorting and versions) and `lib/share
 
 ## Before and after photos
 
+Each project page has six tabs: Overview, Quote & approval, Files, Photos, Order & payment, and People & history. Links made for the earlier tabs (`#approvals`, `#presentation`, `#payment`, `#activity`, `#quote-…`) still open the right one; the mapping is in `components/portal/sections.ts`.
+
 Each project has a Photos tab, where SBD staff add spaces (any area, such as a dining room or courtyard) with a before view and an after view.
 
 - A space is shown to clients as soon as it is saved with both photos. With only one, staff see it and clients don't.

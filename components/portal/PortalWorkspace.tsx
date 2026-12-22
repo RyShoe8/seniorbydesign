@@ -4,6 +4,7 @@ import { smartsheetHint } from "@/lib/smartsheet/field-hints";
 import Link from "next/link";
 import { projectAction, projectInstall, orderStatusText, paymentStatusText } from "@/lib/portal/requests";
 import { ProjectSteps, QuickFind, WaitingBadge, WorkQueue } from "./ProjectWork";
+import { AskHost } from "./Ask";
 import Image from "next/image";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Project, Organization, SheetQuoteRow } from "@/lib/portal/types";
@@ -220,11 +221,6 @@ export function PortalShell({
         <div className="portal-sidebar-bottom">
           <div className="portal-concierge">
             <span className="portal-eyebrow">THOUGHTFULLY CONNECTED</span>
-            <p>
-              Every detail.
-              <br />
-              All in one place.
-            </p>
             <span>Your partnership with SBD.</span>
           </div>
           {staff && (
@@ -284,6 +280,7 @@ export function PortalShell({
         </header>
         <main id="portal-content" className="portal-content">
           {children}
+          <AskHost />
           <footer className="portal-footer">
             <span>SENIOR BY DESIGN</span>
             <span>Thoughtful spaces. Lasting partnerships.</span>
@@ -343,9 +340,13 @@ export function PortalPortfolio({
             : p.order === filter)),
   );
   const overview = view === "overview";
+  const libraries = view !== "documents" ? [] : scopeProjects
+    .map((p) => ({ project: p, docs: p.documents.filter((d) => `${d.name} ${d.category} ${p.name} ${p.location}`.toLowerCase().includes(search.toLowerCase())) }))
+    .filter(({ docs }) => docs.length);
+  const welcomeName = org ? name(org) : organizations.find(o => o.type === "company")?.name || "your workspace";
   const headings: Record<string, [string, string]> = {
     overview: [
-      staff ? "What needs attention" : `Welcome, ${org ? name(org) : organizations.find(o => o.type === "company")?.name || "your workspace"}`,
+      "What needs attention",
       staff ? "Who is holding each project, and the next move." : "What we need from you, and where everything stands.",
     ],
     projects: [
@@ -362,13 +363,16 @@ export function PortalPortfolio({
     ],
     documents: [
       "Your document library",
-      "Current documents and earlier revisions, organized by project.",
+      "Open a project to see its files, or search across all of them.",
     ],
   };
   const [title, description] = headings[view] || headings.projects;
   return (
     <>
-      <div className="portal-page-heading">
+      {overview && !staff ? <header className="portal-welcome">
+        <div className="portal-welcome-copy"><span className="portal-eyebrow">YOUR CLIENT PORTAL</span><h1>Welcome, <em>{welcomeName}</em></h1><p>{description}</p></div>
+        <div className="portal-welcome-photo"><Image src="/images/senior-living-newsletter-hero-design-sbd.jpg" alt="" fill priority sizes="(max-width: 760px) 100vw, 640px" /></div>
+      </header> : <div className="portal-page-heading">
         <div>
           <span className="portal-eyebrow">
             {overview ? (staff ? "TODAY" : "YOUR PROJECTS") : "PROJECT WORKSPACE"}
@@ -392,7 +396,7 @@ export function PortalPortfolio({
           </select>
           <small role="status"><span>{org ? name(org) : "All organizations"} · </span>{scopeProjects.length} {scopeProjects.length === 1 ? "project" : "projects"}</small>
         </label>}
-      </div>
+      </div>}
       {overview && <WorkQueue projects={scopeProjects} staff={staff} name={name} organizationId={org} />}
       {overview && (
         <section className="portal-section-card portal-upcoming">
@@ -417,7 +421,7 @@ export function PortalPortfolio({
           )}
         </section>
       )}
-      {(overview || view === "projects") && (
+      {((overview && !staff) || view === "projects") && (
         <section className="portal-project-section">
           <div className="portal-section-title">
             <div>
@@ -473,7 +477,7 @@ export function PortalPortfolio({
                 </p>
                 <ProjectSteps project={p} />
                 <p className="portal-card-next-step">{projectAction(p, staff).label}</p>
-                <p className="portal-card-install" data-source={smartsheetHint("install")}>Estimated install: {displayDate(projectInstall(p))}</p>
+                {projectInstall(p) && <p className="portal-card-install" data-source={smartsheetHint("install")}>Estimated install: {displayDate(projectInstall(p))}</p>}
                 <Link
                   className="portal-project-open"
                   href={`/portal/projects/${encodeURIComponent(p._id)}?from=overview${org ? `&organization=${encodeURIComponent(org)}` : ""}`}
@@ -543,26 +547,16 @@ export function PortalPortfolio({
               onChange={(e) => setSearch(e.target.value)}
             />
           </label>
-          {scopeProjects.map((p) => {
-            const docs = p.documents.filter((d) =>
-              `${d.name} ${p.name}`
-                .toLowerCase()
-                .includes(search.toLowerCase()),
-            );
-            return docs.length ? (
-              <section className="portal-section-card" key={p._id}>
-                <div className="portal-section-title">
-                  <div>
-                    <span className="portal-eyebrow">{p.location}</span>
-                    <h2 data-source={smartsheetHint("name")}>{p.name}</h2>
-                  </div>
-                  <button
-                    className="portal-text-button"
-                    onClick={() => open(p._id)}
-                  >
-                    Project details <PortalIcon name="arrow" size={16} />
-                  </button>
-                </div>
+          {!libraries.length && <p className="portal-empty-copy">{search ? "No documents match your search." : "Documents will appear here as they are added to your projects."}</p>}
+          {libraries.map(({ project: p, docs }) => (
+              <details className="portal-library-project" key={`${p._id}-${search ? "found" : "all"}`} open={Boolean(search) || libraries.length === 1}>
+                <summary>
+                  <span className="portal-row-main">
+                    <strong data-source={smartsheetHint("name")}>{p.name}</strong>
+                    <span>{p.location}</span>
+                  </span>
+                  <span className="portal-library-count">{docs.filter((d) => !d.historical).length} {docs.filter((d) => !d.historical).length === 1 ? "file" : "files"}</span>
+                </summary>
                 {docs
                   .filter((d) => !d.historical)
                   .map((d) => (
@@ -608,9 +602,11 @@ export function PortalPortfolio({
                       ))}
                   </details>
                 )}
-              </section>
-            ) : null;
-          })}
+                <button className="portal-text-button" onClick={() => open(p._id)}>
+                  Open project <PortalIcon name="arrow" size={16} />
+                </button>
+              </details>
+          ))}
         </>
       )}
     </>
