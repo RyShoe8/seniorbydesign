@@ -166,6 +166,8 @@ export interface SourceProject {
   request?: { sheetStatus?: string; quoteReference?: string };
   scopes: { quote: string }[];
   sheetSource?: SheetSource;
+  /** Matched QuickBooks invoices. One that went out decides the payment status. */
+  invoices?: { state: string }[];
   sheetQuoteRows?: (Place & { quote: string; install?: string })[];
 }
 export interface SourceDescription { title: string; text: string; links: { label: string; url: string }[] }
@@ -191,6 +193,8 @@ export function describeSource(source: string, project?: SourceProject, quoteRow
   }
   let key = source.slice(PREFIX.length);
   if (quoteRow) return fromCell(FIELD_HINTS[key]?.columns || [key], quoteRow);
+  if (key === "payment" && project?.invoices?.some((invoice) => !["draft", "void"].includes(invoice.state)))
+    return { title: "QuickBooks", text: "Set from this project's QuickBooks invoices. A status confirmed by hand stays until an invoice changes.", links: [] };
   // The stage people read is the sheet's Status, word for word, whenever there is one.
   if (key === "request.stage" && project?.request?.sheetStatus) key = "request.sheetStatus";
   if (key === "projectInstall") {

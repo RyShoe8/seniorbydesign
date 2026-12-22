@@ -22,7 +22,7 @@ export function visibleEvents<E extends Pick<WorkflowEvent, "action" | "note"> &
   return events.filter((event) => {
     if (["document-hidden", "document-shown", "remove-quote-file", "restore-quote-file"].includes(event.action)) return false;
     // Sync and import entries list internal field names, not anything a client can use.
-    if (event.action === "smartsheet-sync" || event.action === "import" || event.action === "import-rollback") return false;
+    if (event.action === "smartsheet-sync" || event.action === "quickbooks-sync" || event.action === "import" || event.action === "import-rollback") return false;
     // Photo edits can name a space the client can't see yet.
     if (event.action === "space-saved" || event.action === "space-removed") return false;
     if (event.document && ids.has(event.document.id)) return false;

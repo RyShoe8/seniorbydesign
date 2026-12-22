@@ -11,6 +11,7 @@ import { ProjectRequestsQuotes, RequestPipeline } from "./RequestsQuotes";
 import { ProjectEditor } from "./ProjectEditor";
 import OrganizationDirectory from "./OrganizationDirectory";
 import SmartsheetPanel from "./SmartsheetPanel";
+import QuickBooksPanel from "./QuickBooksPanel";
 import ProjectFiles from "./ProjectFiles";
 import PhotoSpaces from "./PhotoSpaces";
 import { ProjectPeople } from "./OrganizationDirectory";
@@ -341,6 +342,7 @@ export default function PortalApp({
 
           ["create", "Add new"],
           ["smartsheet", "Smartsheet sync"],
+          ["quickbooks", "QuickBooks invoices"],
         ]
       : []),
   ];
@@ -382,7 +384,7 @@ export default function PortalApp({
         approvals: projects.filter((p) => !p.archived && (staff ? needsRevision(p) : needsDecision(p))).length,
       }}
     >
-      {((staff && ["create", "smartsheet"].includes(tab)) || (tab === "organizations" && canAccessAccountTeam)) && (
+      {((staff && ["create", "smartsheet", "quickbooks"].includes(tab)) || (tab === "organizations" && canAccessAccountTeam)) && (
         <div className="portal-page-heading">
           <div>
             {staff && <span className="portal-eyebrow">WORKSPACE MANAGEMENT</span>}
@@ -392,12 +394,15 @@ export default function PortalApp({
                 ? "Create a project, a client company or an operator."
                 : tab === "smartsheet"
                   ? "Keep project details in step between this portal and Smartsheet."
+                : tab === "quickbooks"
+                  ? "Payment statuses update by themselves as invoices are sent and paid."
                 : "Manage projects and choose who can see them."}
             </p>
           </div>
         </div>
       )}
       {staff && tab === "smartsheet" && <SmartsheetPanel admin={actor?.role === "admin"} onSynced={load} />}
+      {staff && tab === "quickbooks" && <QuickBooksPanel admin={actor?.role === "admin"} onChanged={load} />}
       {staff && tab === "create" && (
         <nav className="portal-create-choices" aria-label="What to add">
           {[

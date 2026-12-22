@@ -1,5 +1,6 @@
 "use client";
 import type { DisplaySpace } from "@/lib/portal/spaces";
+import type { ShownInvoice } from "@/lib/quickbooks/sync";
 import { smartsheetHint, type SheetSource } from "@/lib/smartsheet/field-hints";
 import Link from "next/link";
 import { projectAction, projectInstall, orderStatusText, paymentStatusText } from "@/lib/portal/requests";
@@ -9,7 +10,9 @@ import Image from "next/image";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Project, Organization, SheetQuoteRow } from "@/lib/portal/types";
 
-export type DisplayProject = Omit<Project, "documents" | "spaces" | "smartsheet" | "sheetQuoteRows"> & {
+export type DisplayProject = Omit<Project, "documents" | "spaces" | "smartsheet" | "sheetQuoteRows" | "quickbooks"> & {
+  /** QuickBooks invoices matched to this project. Staff only. */
+  invoices?: ShownInvoice[];
   documents: (Omit<Project["documents"][number], "url"> & { sourceLocation?: string })[];
   spaces?: DisplaySpace[];
   smartsheetDetails?: Record<string, string>;
@@ -214,7 +217,7 @@ export function PortalShell({
                 setMenu(false);
               }}
             >
-              <PortalIcon name={key === "requests" ? "approvals" : key === "remodels" ? "projects" : key === "contacts" ? "members" : key === "smartsheet" ? "sync" : key} />
+              <PortalIcon name={key === "requests" ? "approvals" : key === "remodels" ? "projects" : key === "contacts" ? "members" : key === "smartsheet" ? "sync" : key === "quickbooks" ? "documents" : key} />
               <span>{label}</span>
               {badges[key] > 0 && <span className="portal-nav-badge"><span className="portal-sr-only">, waiting: </span>{badges[key]}</span>}
             </Link>

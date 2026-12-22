@@ -16,7 +16,7 @@ export function requestStage(project: Pick<Project, "scopes" | "request"> & { do
   return project.request?.stage || (scopes.length ? "Quote in Progress" : "New Request");
 }
 
-export type WorkflowProject = Pick<Project, "scopes" | "request" | "payment" | "order" | "install"> & { documents: { id: string; category: string; historical: boolean }[] };
+export type WorkflowProject = Pick<Project, "scopes" | "request" | "payment" | "paymentDetail" | "order" | "install"> & { documents: { id: string; category: string; historical: boolean }[] };
 export function currentScopes(project: Pick<Project, "scopes" | "request">) {
   const references = project.request?.quoteReferences;
   return references ? project.scopes.filter(scope => references.includes(scope.quote)) : project.scopes;
@@ -92,6 +92,7 @@ export function projectAction(project: WorkflowProject, staff: boolean): { owner
   if (scopes.length && ["Scoping", "Quote in Progress", "Quote Sent", "Awaiting Approval"].includes(phase))
     return says("sbd", "quotes", "Quote approved. Move the project to its next stage", "Quote approved. SBD will be in touch about next steps", "See quote");
   if (CLIENT_PHASES.includes(phase)) {
+    if (phase === "Awaiting Deposit" && ["Paid", "Deposit received"].includes(paymentLabel(project))) return says("sbd", "orders", "Payment received: start ordering", "SBD has your payment and is preparing your order", staff ? "Update order" : "See progress");
     if (phase === "Awaiting Deposit") return says("client", "payment", "Waiting for the client's deposit", "Your deposit is the next step", "See payment");
     if (phase === "Presentation") return says("client", "presentation", "Waiting for the client to review the presentation", "Please review your design presentation", staff ? "See presentation" : "Review presentation");
     // The sheet can say a quote is out before anything has been sent here, so there is nothing for the client to open yet.

@@ -235,6 +235,8 @@ class Browser {
     await db.collection("portalMemberships").deleteOne({ _id: scopedId });
     assert.equal((await other.request("/api/portal/files/sync")).status, 401);
     assert.equal((await other.request("/api/portal/notifications")).status, 401);
+    assert.equal((await other.request("/api/portal/quickbooks/sync")).status, 401);
+    assert.equal((await other.request("/api/portal/quickbooks")).status, 403);
     console.log("PASS project viewer directory privacy and scheduler authentication");
     const action = async (b, action, extra = {}) =>
       b.request("/api/portal/workflow", {
