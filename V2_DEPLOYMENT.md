@@ -1,9 +1,31 @@
-# V2 deployment
+# V2 deployment and verification
 
-Public design and builder-driven brochure are isolated under /v2 and /v2/experience. Existing public pages/components remain at their original routes. The brochure uses the same designGuideContent collection and admin builder, including all text/image fields, ordering, contact data, and existing-content switches. Both hero CTA labels and destinations follow the builder. Admin preview opens /v2/experience.
+V2 serves the public site at `/`. Edit the public routes under `app` and their shared presentation in `components/v2`. Next permanently redirects `/v2` and descendants to the corresponding public URL. The brochure lives at `/experience`. A builder preview opens `/experience?draft=1` and reads the unsaved draft from that browser. Confirm the saved version in a separate browser context.
 
-/v2 (including descendants), /portal, and /account return X-Robots-Tag: noindex, nofollow, noarchive. V2 pages also emit noindex metadata; robots.txt excludes these paths. V2 is absent from the sitemap. This is indexing control, not access control. Portal authentication still applies at /portal.
+Keep `/portal` and `/account` out of search results. Preserve the middleware and database checks on private routes. The portal overview now renders viewer-specific data on the server. Never put these responses in a shared cache. Set the appropriate admin and portal origins for the environment. Check the actual host used in account and invitation links.
 
-Until the clients subdomain is available, invitation origins fall back to the configured NEXTAUTH_URL if the specific SBD origin variables are absent. Set SBD_PORTAL_ORIGIN when the clients subdomain is ready. Existing MongoDB/Brevo configuration remains in use.
+## Before rollout
 
-Validation: optimized production build, TypeScript, portal policy tests, and HTTP checks of legacy/V2 headers, metadata and navigation. Browser rendering verification was unavailable because local browser access is disabled. The existing portal setup script supports a read-only audit followed by --apply for indexes/account normalization; production execution requires the production environment and has not been performed locally.
+1. Use a staging database and test identities. Check sign-in, role revocation, directory scope, mobile navigation, and the two journeys in [the audit](docs/v2-audit.md).
+2. For existing deployments, review the index on `portalWorkflowEvents` for pending reports with your database owner. The standalone Mongo shell command below only creates the supporting index. The broader setup script's `--apply` also changes accounts and invalidates sessions. It is unnecessary for this index alone.
+
+   ```js
+   db.getSiblingDB("seniorbydesign").portalWorkflowEvents.createIndex(
+     { action: 1, resolution: 1, projectId: 1 }
+   )
+   ```
+
+3. Use a nonproduction sheet, mailbox and document store for provider checks. Preview the mapping before syncing. Confirm Portal Visible, exact Status, client notes, project phase, owner, quote references and installation dates. Inspect both sides after a simultaneous change. Verify webhook delivery, file retrieval and a single test notification. Keep the existing writes setting unless an operator explicitly enables it.
+4. Check V2 redirects, indexable canonicals, brochure draft, the journal editor, public forms and the map with the deployment's keys. Compare production p75 timings by device and project count. Retain the previous application release for rollback. No data rewrite is required for this change.
+
+For local tests use the locked dependencies and a disposable MongoDB replica set. Local integration tests expect additional test tools outside the application dependencies.
+
+```sh
+npm ci
+npm install --prefix /tmp/sbd-portal-test-tools mongodb-memory-server
+node --test tests/*.test.cjs tests/portal.{notifications,smartsheet,staff,visibility}.local.cjs
+npm run test:portal:integration
+npm run build
+```
+
+Set `SBD_TEST_MODULES` to the external node_modules directory to override the default. Run the build with local development origins, a test secret and a local MongoDB URI. Next dev may add its generated types directory to tsconfig.json.
