@@ -14,6 +14,8 @@ interface Status {
   issues: { rowId: number; project: string; messages: string[] }[];
   linked?: number;
   unticked?: number;
+  /** Linked projects the portal hides, by name. */
+  untickedNames?: string[];
   coverage?: Coverage;
   leftovers?: Leftover[];
   statusChoices?: { value: string; stage: string | null; known: boolean }[];
@@ -46,7 +48,7 @@ export default function SmartsheetPanel({ admin, onSynced }: { admin: boolean; o
       if (data.plan) setResult(data);
       // Shown at once: the reload below reads the whole sheet and can take a few seconds.
       if (typeof extra.enabled === "boolean") setStatus(current => current && { ...current, writesEnabled: extra.enabled as boolean });
-      setMessage(done);
+      setMessage(data.warning || done);
       await load();
       if (action === "sync") await onSynced?.();
     } catch (error) {
@@ -113,10 +115,11 @@ export default function SmartsheetPanel({ admin, onSynced }: { admin: boolean; o
         {result && <SyncResults result={result} />}
         {!result && status.issues.length > 0 && <>
           <h3>Needs attention</h3>
+          <p className="portal-muted">Found by the last update{status.lastSyncAt ? `, ${new Date(status.lastSyncAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}` : ""}. {admin ? "Choose Update now to check again." : "An SBD administrator can choose Update now to check again."}</p>
           <ul>{status.issues.map((issue) => <li key={issue.rowId}><strong>{issue.project}</strong>: {issue.messages.join("; ")}</li>)}</ul>
         </>}
       </section>}
-      {status?.leftovers && <Leftovers items={status.leftovers} admin={admin} busy={busy} onRemove={(chosen) => act("remove-leftovers", `${chosen.length} project${chosen.length === 1 ? " was" : "s were"} removed.`, { projects: chosen.map(({ id, version }) => ({ id, version })) })} />}
+      {status?.configured && status.leftovers && <Leftovers items={status.leftovers} unticked={status.untickedNames || []} admin={admin} busy={busy} onRemove={(chosen) => act("remove-leftovers", `${chosen.length} project${chosen.length === 1 ? " was" : "s were"} removed.`, { projects: chosen.map(({ id, version }) => ({ id, version })) })} />}
       <section className="portal-panel" aria-labelledby="sync-help-title">
         <h2 id="sync-help-title">How it works</h2>
         {status?.sheet && <>

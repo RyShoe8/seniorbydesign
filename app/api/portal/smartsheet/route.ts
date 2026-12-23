@@ -27,8 +27,11 @@ export async function POST(request: Request) {
       return json({ success: true });
     }
     if (data.action === "remove-leftovers") {
-      await removeLeftovers(data.projects, actor);
-      return json({ success: true });
+      const { attached } = await removeLeftovers(data.projects, actor);
+      // The removed project's quote rows become projects now, rather than at the next sheet change.
+      if (!attached) return json({ success: true });
+      try { return json(await syncSheet()); }
+      catch { return json({ success: true, warning: "The project was removed, but the sheet could not be read. Choose Update now to bring its rows in." }); }
     }
     if (data.action === "connect-webhook") {
       await connectWebhook();

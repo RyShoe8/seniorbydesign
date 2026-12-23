@@ -1,6 +1,6 @@
-// Projects that were never on the Smartsheet, or no longer are: usually test data from when the portal was set up.
+// Projects with no Smartsheet row of their own: usually test data from when the portal was set up.
 import { collections, transaction } from "./db";
-import { PortalError, showsInPortal } from "./policy";
+import { PortalError } from "./policy";
 import type { Actor, Project } from "./types";
 
 export interface Leftover {
@@ -13,14 +13,16 @@ export interface Leftover {
   changes: number;
   /** Client accounts given access to this project by name. */
   people: number;
+  /** Sheet rows shown on this project because it holds their quote number. Once it is removed, each becomes its own project. */
+  rows: { name: string; quote: string }[];
 }
-const offSheet = { smartsheet: { $exists: false }, "sheetQuoteRows.0": { $exists: false } };
+const noRow = { smartsheet: { $exists: false } };
 const AUTOMATIC = ["import", "import-rollback", "smartsheet-sync", "quickbooks-sync", "project-created", "files-imported"];
 
 export async function leftoverProjects(): Promise<Leftover[]> {
   if (!process.env.SMARTSHEET_ACCESS_TOKEN) return [];
   const c = await collections();
-  const projects = await c.projects.find(offSheet).sort({ name: 1 }).toArray();
+  const projects = await c.projects.find(noRow).sort({ name: 1 }).toArray();
   if (!projects.length) return [];
   const ids = projects.map((project) => project._id);
   const [organizations, events, members, invoices] = await Promise.all([
@@ -43,26 +45,32 @@ export async function leftoverProjects(): Promise<Leftover[]> {
       invoices: invoices.filter((invoice) => invoice.projectId === project._id).length,
       changes: history.filter((event) => !AUTOMATIC.includes(event.action)).length,
       people: members.filter((member) => member.projectIds?.includes(project._id)).length,
+      rows: (project.sheetQuoteRows || []).map((row) => ({ name: row.name, quote: row.quote })),
     };
   });
 }
 
 /**
  * Takes chosen leftovers out of the portal. Each is moved whole to `portalRemovedProjects`, and its files and
- * history stay where they are, so a mistake can be undone. A project that is on the sheet is refused.
+ * history stay where they are, so a mistake can be undone. A project with its own sheet row is refused. Quote
+ * rows attached to a removed project are not touched: the next sheet update makes each one its own project.
  */
 export async function removeLeftovers(chosen: unknown, actor: Actor) {
   if (!process.env.SMARTSHEET_ACCESS_TOKEN) throw new PortalError("Smartsheet is not connected", 409);
   if (!Array.isArray(chosen) || !chosen.length || chosen.length > 200) throw new PortalError("Choose the projects to remove");
   const c = await collections();
   const removed = c.db.collection<Project & { removedAt: Date; removedBy: string }>("portalRemovedProjects");
+  let attached = false;
   await transaction(async (session) => {
+    attached = false;
     for (const item of chosen as { id?: unknown; version?: unknown }[]) {
       const project = await c.projects.findOne({ _id: String(item?.id ?? "") }, { session });
-      if (!project || project.version !== item.version || showsInPortal(project) || project.smartsheet)
+      if (!project || project.version !== item.version || project.smartsheet)
         throw new PortalError("A project on this list has changed. Nothing was removed. Check the refreshed list and try again.", 409);
       await removed.replaceOne({ _id: project._id }, { ...project, removedAt: new Date(), removedBy: actor.email }, { upsert: true, session });
       await c.projects.deleteOne({ _id: project._id, version: project.version }, { session });
+      attached ||= Boolean(project.sheetQuoteRows?.length);
     }
   });
+  return { attached };
 }
