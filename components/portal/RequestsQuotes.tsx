@@ -102,7 +102,7 @@ export function RequestPipeline({ projects, organizations, staff, mode = "reques
             return <tr key={p._id} data-source-project={p._id}>
               <td data-label="Project">{clients.length > 1 && <small data-source={smartsheetHint("company")}>{name(p.companyId)}</small>}<Link className="portal-tracker-project" data-source={smartsheetHint("name")} href={href}>{titleOf(p)}</Link><small><span data-source={smartsheetHint("location")}>{place}</span>{references && <>{place && " · "}<span data-source={smartsheetHint("quotes")}>Quote {references}</span></>}</small>{p.archived && <StatusBadge value="Archived" />}</td>
               <td data-label="State">{stateOf(p) && <abbr title={STATES[stateOf(p)]} data-source={smartsheetHint("state")}>{stateOf(p)}</abbr>}</td>
-              <td data-label="Where it is">{editing ? <div className="portal-edit-fields"><span>Stage</span><QuickStage project={p} onChanged={onChanged} /><span>Phase</span><QuickPhase project={p} onChanged={onChanged} /><span>Order</span><QuickOrder project={p} onChanged={onChanged} /></div> : <><strong className="portal-stage-name">{projectPhase(p)}</strong><ProjectSteps project={p} showLabel={false} /></>}</td>
+              <td data-label="Where it is">{editing ? <div className="portal-edit-fields"><span>Stage</span><QuickStage project={p} onChanged={onChanged} /><span>Phase</span><QuickPhase project={p} onChanged={onChanged} /><span>Order</span><QuickOrder project={p} onChanged={onChanged} /></div> : <><strong className="portal-stage-name" data-source={smartsheetHint("request.stage")}>{projectPhase(p)}</strong><ProjectSteps project={p} showLabel={false} /></>}</td>
               <td data-label="What happens next"><WaitingBadge project={p} staff={staff} /><p data-source="Portal: Next step is calculated from the project stage and quote approvals.">{next.label}</p>{mine && <Link className="portal-link secondary" href={`${href}#${next.section}`}>{next.cta}<span className="portal-sr-only"> for {titleOf(p)}</span></Link>}</td>
               <td data-label="Install date">{editing ? <QuickInstall project={p} onChanged={onChanged} /> : projectInstall(p) && <span data-source={smartsheetHint("projectInstall")}>{displayDate(projectInstall(p))}</span>}</td>
             </tr>;
@@ -201,7 +201,7 @@ export function ProjectRequestsQuotes({ project, staff, actor, busy, workflow, e
     <QuoteHistory project={project} events={events} staff={staff} />
     <details className="portal-quote-background"><summary>What was requested{project.sheetQuoteRows?.length ? " and quote details" : ""}</summary>
       <dl className="portal-request-summary">
-        <div tabIndex={0} data-source={smartsheetHint("request.summary")}><dt>What was requested</dt><dd>{summary || "No description has been entered."}</dd></div>
+        <div tabIndex={0} data-source={smartsheetHint("requested")}><dt>What was requested</dt><dd>{summary || "No description has been entered."}</dd></div>
         {reference && <div tabIndex={0} data-source={smartsheetHint("request.quoteReference")}><dt>Quote number</dt><dd>{reference}</dd></div>}
         {staff ? request?.quotedAmount !== undefined && <div tabIndex={0} data-source={smartsheetHint("request.quotedAmount")}><dt>Approved budget <small>Staff only</small></dt><dd>{amount(request.quotedAmount)}</dd></div>
           : (project.scopes.length > 0 || reference) && <div><dt>Quoted amount</dt><dd>Available upon request</dd></div>}

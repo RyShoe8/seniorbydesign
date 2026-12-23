@@ -7,7 +7,7 @@ import {
   displayDate,
   type DisplayProject,
 } from "./PortalWorkspace";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ProjectRequestsQuotes, RequestPipeline } from "./RequestsQuotes";
 import { ProjectEditor } from "./ProjectEditor";
@@ -509,7 +509,7 @@ export default function PortalApp({
           <div className="portal-work-heading portal-detail-title">
             <div>
               <h1 data-source={smartsheetHint("name")}>{titleOf(project)}</h1>
-              <p><span data-source={smartsheetHint("company")}>{name(project.companyId)}</span> · <span data-source={smartsheetHint("location")}>{placeOf(project)}</span> · <span data-source={smartsheetHint("type")}>{project.request?.type || "Project"}</span></p>
+              <p><span data-source={smartsheetHint("company")}>{name(project.companyId)}</span> · <span data-source={smartsheetHint("place")}>{placeOf(project)}</span> · <span data-source={smartsheetHint("type")}>{project.request?.type || "Project"}</span></p>
             </div>
             {staff && <ProjectEditor project={project} organizations={organizations} onSaved={projectSaved} />}
           </div>
@@ -530,13 +530,14 @@ export default function PortalApp({
             const count = (total: number, one: string) => `${total} ${one}${total === 1 ? "" : "s"}`;
             const known = (value: string) => value === "Awaiting Confirmation" ? "" : value;
             const asks = projectAction(project, staff).owner === (staff ? "sbd" : "client");
-            const status: Record<ProjectSection, string> = {
+            const orderParts = [["payment", known(paymentLabel(project))], ["order", known(orderLabel(project))], ["projectInstall", orderLabel(project) !== "Installed" && projectInstall(project) && `Estimated install ${displayDate(projectInstall(project))}`]].filter(([, text]) => text) as [string, string][];
+            const status: Record<ProjectSection, ReactNode> = {
               quotes: (staff && unsent && !quotesStatus(project, staff) ? `${count(unsent, "file")} ready to send` : quotesStatus(project, staff)) || "None sent yet",
               documents: staff && toApprove ? `${count(toApprove, "file")} to approve` : files ? count(files, "file") : "None yet",
-              orders: [known(paymentLabel(project)), known(orderLabel(project)), orderLabel(project) !== "Installed" && projectInstall(project) && `Estimated install ${displayDate(projectInstall(project))}`].filter(Boolean).join(" · ") || "Not started yet",
+              orders: orderParts.length ? orderParts.map(([field, text], index) => <Fragment key={field}>{index > 0 && " · "}<span data-source={smartsheetHint(field)}>{text}</span></Fragment>) : "Not started yet",
               photos: project.spaces?.length ? count(project.spaces.length, "space") : "None yet",
-              contacts: project.request?.assignedTo ? `SBD project manager: ${project.request.assignedTo}` : "",
-              overview: name(project.operatorId),
+              contacts: project.request?.assignedTo ? <span data-source={smartsheetHint("request.assignedTo")}>SBD project manager: {project.request.assignedTo}</span> : "",
+              overview: <span data-source={smartsheetHint("operator")}>{name(project.operatorId)}</span>,
             };
             const attention = (key === "quotes" && (staff ? needsRevision(project) : needsDecision(project))) || (key === "documents" && staff && toApprove > 0);
             // A link opens its own part. Otherwise staff start on the next job's part, and clients on their files.

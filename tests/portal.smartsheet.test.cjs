@@ -347,3 +347,31 @@ test("a project whose row is not ticked is hidden from staff and clients, and ca
   const on = reconcile({ project: off.project, snapshot: off.snapshot, row: sheetRow(after()), columns, ctx });
   assert.equal(on.project.archived, false);
 });
+test("contract and bill of lading tooltips name their own cells", () => {
+  const project = staffView({ "FFE Contract Executed": "2026-11-02", "BOL Complete Date": "2026-12-01" });
+  assert.equal(hint("contractSigned", project).title, "FFE Contract Executed, row 45");
+  assert.equal(hint("bolFinal", project).title, "BOL Complete Date, row 45");
+  assert.match(hint("contractSigned", staffView()).text, /cell is blank/);
+  assert.equal(hint("truckLoaded", project).title, "Set in the portal");
+});
+test("a cell the portal cannot use is quoted, not called blank or missing", () => {
+  for (const [key, title, value] of [["contractSigned", "FFE Contract Executed", "N/A"], ["contractSigned", "FFE Contract Executed", "Week 40"], ["install", "SBD install week", "TBD"]]) {
+    const { title: cell, text } = hint(key, staffView({ [title]: value }));
+    assert.equal(cell, `${title}, row 45`);
+    assert.ok(text.includes(`“${value}”`), text);
+  }
+});
+test("place and state name the cell they are shown from", () => {
+  const { projectState } = require("../lib/portal/names.ts");
+  const shown = (values) => { const project = staffView(values); return { ...project, state: projectState(project) }; };
+  assert.equal(hint("state", shown({})).title, "State, row 45");
+  const named = shown({ "Community Name": "MI - Southland", City: "", State: "" });
+  assert.equal(hint("state", named).title, "Community Name, row 45");
+  assert.equal(hint("place", named).title, "Community Name, row 45");
+  assert.equal(hint("place", shown({})).title, "City + State, row 45");
+});
+test("the request's tooltip matches what the page shows", () => {
+  assert.equal(hint("requested", staffView()).title, "Nothing entered");
+  assert.equal(hint("requested", staffView({ "Portal Summary": "Finish board" })).title, "Portal Summary, row 45");
+  assert.equal(hint("requested", staffView({}, p => { p.request.summary = "Typed"; })).title, "Set in the portal");
+});

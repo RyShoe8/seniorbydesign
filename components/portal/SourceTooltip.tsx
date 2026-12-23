@@ -43,8 +43,17 @@ export default function SourceTooltip({ projects }: { projects: DisplayProject[]
       active = null; setHint(null);
     };
     const hide = () => { stopWaiting(); close(); };
-    // Scrolling moves the field away from its hint, but must not cancel one that is about to show.
-    const scrolled = () => { if (active) hide(); };
+    const place = (x: number, y: number) => {
+      const above = y > window.innerHeight - 200;
+      return { x: Math.max(12, Math.min(x, window.innerWidth - 312)), y: above ? y - 10 : y + 14, above };
+    };
+    const under = (target: HTMLElement) => { const rect = target.getBoundingClientRect(); return [rect.left, Math.min(rect.bottom, window.innerHeight - 12)] as const; };
+    const scrolled = () => {
+      if (!active) return; // Nothing open; a hint about to show still may.
+      // Moving by keyboard scrolls the page to the field, so that hint follows it instead of closing.
+      if (active === document.activeElement || inside(document.activeElement)) { const at = place(...under(active)); setHint((open) => open && { ...open, ...at }); }
+      else hide();
+    };
     // Closes only the open hint; the next field may already be counting down.
     const hideSoon = () => { clearTimeout(hideTimer); hideTimer = setTimeout(close, HIDE_DELAY); };
     const show = (target: HTMLElement, x: number, y: number) => {
@@ -55,10 +64,9 @@ export default function SourceTooltip({ projects }: { projects: DisplayProject[]
       target.setAttribute("aria-describedby", [previous, ID].filter(Boolean).join(" "));
       const id = target.closest<HTMLElement>("[data-source-project]")?.dataset.sourceProject;
       const row = target.closest<HTMLElement>("[data-source-row]")?.dataset.sourceRow;
-      const above = y > window.innerHeight - 200;
       setHint({
         ...describeSource(target.dataset.source!, latest.current.find((project) => project._id === id), row ? Number(row) : undefined),
-        x: Math.max(12, Math.min(x, window.innerWidth - 312)), y: above ? y - 10 : y + 14, above,
+        ...place(x, y),
         // An open dialog covers the rest of the page, so its hints have to sit inside it.
         host: target.closest("dialog") || document.body,
       });
@@ -98,8 +106,7 @@ export default function SourceTooltip({ projects }: { projects: DisplayProject[]
       const target = field(event);
       // Typing in a form should not be covered by hints, so inputs show theirs on hover only.
       if (!target || !target.matches(":focus-visible") || target.matches("input, select, textarea")) return;
-      const rect = target.getBoundingClientRect();
-      show(target, rect.left, Math.min(rect.bottom, window.innerHeight - 12));
+      show(target, ...under(target));
     };
     const blur = (event: FocusEvent) => { if (!inside(event.relatedTarget)) hide(); };
     const keys = (event: KeyboardEvent) => {
