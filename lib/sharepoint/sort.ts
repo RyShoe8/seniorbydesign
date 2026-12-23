@@ -7,9 +7,14 @@
  */
 import type { Project } from "../portal/types";
 import { classifyFile } from "./files";
+import { documentFamily } from "./match";
 
 export interface SortProject { id: string; name: string; quotes: string[] }
-export interface Suggestion { projectId: string | null; reason: string }
+export interface Suggestion {
+  projectId: string | null; reason: string;
+  /** Projects the file can't belong to because it names only another care type, and why. */
+  notFor?: { ids: string[]; reason: string };
+}
 
 const DATES = /\b\d{1,2}[.\-/]\d{1,2}[.\-/]\d{2,4}\b|\b\d{6,8}\b/g;
 const numbersIn = (text: string) => (text.replace(/_/g, " ").replace(DATES, " ").match(/(?<!\d)\d{3,}(?!\d)/g) || []);
@@ -38,6 +43,27 @@ function tokens(text: string) {
 }
 const nameWords = (name: string) => [...new Set(parts(name.replace(/^\s*[A-Z]{2}\s*-\s*/, "")))].filter((word) => !PLAIN.has(word) && !/^\d+$/.test(word));
 
+const CARE = ["al", "mc", "il"];
+/** The care types a text names. AL and IL are also states, so they are ignored where a project's name starts with that state. */
+const careIn = (text: string, states: string[]) => parts(text).filter((word) => CARE.includes(word) && !states.includes(word));
+const quoted = (word: string, name: string) => {
+  const written = name.split(/[^A-Za-z0-9]+/).find((part) => parts(part)[0] === word);
+  return `“${word === "ffe" ? "FF&E" : word.length <= 2 ? word.toUpperCase() : written || word}”`;
+};
+
+/**
+ * Files with the same key are versions of one document. A quote's versions are often named differently, so only its
+ * number and any words that aren't in a project's name count. Null for files the portal can't put in a category.
+ */
+export function versionKey(name: string, category: string, projects: SortProject[]) {
+  if (!category) return null;
+  const family = documentFamily(name.replace(/_/g, " "));
+  if (category !== "Quotes") return `${category}:${family}`;
+  const known = new Set(projects.flatMap((project) => parts(project.name)));
+  const words = family.split(" ").filter((word) => !PLAIN.has(word) && !known.has(parts(word)[0]));
+  return words.some((word) => /^\d{3,}$/.test(word)) ? `Quotes:${words.sort().join(" ")}` : `Quotes:${family}`;
+}
+
 /** `path` is the file's place inside the shared folder, such as "Quotes/Quote 747.pdf". */
 export function suggestProject(path: string, projects: SortProject[]): Suggestion {
   const steps = path.split("/"), file = steps.pop()!, folders = steps.join("/");
@@ -56,18 +82,28 @@ export function suggestProject(path: string, projects: SortProject[]): Suggestio
   // Only words that tell the projects apart.
   const telling = names.map((own, index) => own.filter((word) => !names.every((other, at) => at === index || other.includes(word))));
   const inFile = tokens(file), inFolder = tokens(folders);
-  const scores = telling.map((own) => {
+  // "AL" in a file's name rules out a project that is only MC, and the other way round.
+  const states = projects.map((project) => /^\s*([A-Z]{2})\s*-/.exec(project.name)?.[1].toLowerCase() || "");
+  const named = careIn(file, states), care = named.length ? named : careIn(folders, states);
+  const out = projects.filter((project) => {
+    const own = careIn(project.name.replace(/^\s*[A-Z]{2}\s*-/, ""), []);
+    return care.length > 0 && own.length > 0 && !own.some((type) => care.includes(type));
+  });
+  const notFor = out.length ? { notFor: { ids: out.map((project) => project.id), reason: `${[...new Set(care)].map((type) => quoted(type, "")).join(" and ")} in the ${named.length ? "name" : "folder"}` } } : {};
+  const scores = telling.map((own, index) => {
+    if (out.includes(projects[index])) return { hits: [], score: 0 };
     const hits = own.filter((word) => inFile.has(word) || inFolder.has(word));
     return { hits, score: hits.reduce((sum, word) => sum + (WEAK.has(word) ? 1 : 3), 0) };
   });
   const best = Math.max(...scores.map((entry) => entry.score)), winners = scores.filter((entry) => entry.score === best);
   if (best > 0 && winners.length === 1) {
-    const { hits } = winners[0], word = hits.find((hit) => !WEAK.has(hit)) || hits[0];
-    return { projectId: projects[scores.indexOf(winners[0])].id, reason: `“${word.length <= 2 ? word.toUpperCase() : word[0].toUpperCase() + word.slice(1)}” in the ${inFile.has(word) ? "name" : "folder"}` };
+    const { hits } = winners[0], project = projects[scores.indexOf(winners[0])];
+    const places = [hits.some((hit) => inFile.has(hit)) && "name", hits.some((hit) => !inFile.has(hit)) && "folder"].filter(Boolean).join(" and ");
+    return { projectId: project.id, reason: `${hits.map((hit) => quoted(hit, project.name)).join(" and ")} in the ${places}`, ...notFor };
   }
-  if (best > 0) return { projectId: null, reason: "Fits more than one project" };
+  if (best > 0) return { projectId: null, reason: "Fits more than one project", ...notFor };
   // Nothing sets it apart, so it most likely belongs to the community's main project, if there is just one.
-  const main = projects.filter((_, index) => !telling[index].length);
-  if (main.length === 1) return { projectId: main[0].id, reason: "Nothing in the name points to another project" };
-  return { projectId: null, reason: "Nothing in the name points to one project" };
+  const main = projects.filter((project, index) => !telling[index].length && !out.includes(project));
+  if (main.length === 1) return { projectId: main[0].id, reason: "Nothing in the name points to another project", ...notFor };
+  return { projectId: null, reason: "Nothing in the name points to one project", ...notFor };
 }

@@ -48,7 +48,7 @@ export async function GET() {
         ...(isStaff(actor) && invoices.has(p._id) ? { invoices: invoices.get(p._id) } : {}),
         ...(isStaff(actor) && smartsheet ? { sheetSource: sheetSource({ ...p, smartsheet, filesFolder }, orgName) } : {}),
         ...(isStaff(actor) && filesFolder ? { filesFolder } : {}),
-        ...(isStaff(actor) && filesSync ? { filesSync: { at: filesSync.at, added: filesSync.added, more: filesSync.more, error: filesSync.error, waiting: filesSync.waiting || 0 } } : {}),
+        ...(isStaff(actor) && filesSync ? { filesSync: { at: filesSync.at, added: filesSync.added, more: filesSync.more, error: filesSync.error, waiting: filesSync.waiting || 0, shared: filesSync.shared === true } } : {}),
         request: p.request ? (isStaff(actor) ? p.request : (({ quotedAmount, internalNotes, notes, ...request }) => request)(p.request)) : undefined,
         // Where a file came from and where its bytes are kept stay on the server; files open through /api/portal/documents.
         // Documents SBD has hidden are left out for clients entirely.

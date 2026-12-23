@@ -133,7 +133,7 @@ export interface Project {
   /** True when the portal found the folder itself; a folder set by a person or the sheet is never replaced. */
   filesFolderAuto?: boolean;
   /** Result of the last automatic check of that folder. Staff only. */
-  filesSync?: { at: string; added: number; more: boolean; error: string; /** Files in a shared folder that staff have not decided yet. */ waiting?: number };
+  filesSync?: { at: string; added: number; more: boolean; error: string; /** Files in a shared folder that staff have not decided yet. */ waiting?: number; /** The folder is shared with other projects of the same client. */ shared?: boolean };
   /** When staff last approved or rejected files from a shared folder. Newer than `filesSync.at` means the folder is due a check. */
   filesDecidedAt?: string;
   /** Present while matched QuickBooks invoices decide the payment status: what they last set, and what was there before. */

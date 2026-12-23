@@ -5,6 +5,8 @@ import type { Actor, Project } from "./types";
 
 export interface Leftover {
   id: string; version: number; name: string; client: string;
+  /** Archived projects are left out of the projects list unless staff ask to include them. */
+  archived: boolean;
   /** How the project got into the portal. */
   origin: "import" | "typed" | "sheet" | "unknown";
   addedAt: string | null; addedBy: string;
@@ -37,6 +39,7 @@ export async function leftoverProjects(): Promise<Leftover[]> {
     return {
       id: project._id, version: project.version, name: project.name,
       client: organizations.find((org) => org._id === project.companyId)?.name || "",
+      archived: project.archived,
       origin: was("smartsheet-sync") ? "sheet" : was("import") ? "import" : was("project-created") ? "typed" : "unknown",
       addedAt: first ? first.at.toISOString() : null, addedBy: first?.email || "",
       files: project.documents.filter((document) => !document.historical).length,

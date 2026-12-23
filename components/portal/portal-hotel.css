@@ -306,6 +306,12 @@
 @media (max-width: 760px) { .portal-workspace .portal-quote-history li { grid-template-columns: 1fr; } }
 /* Files waiting in a shared SharePoint folder */
 .portal-workspace .portal-shared-folder { margin-top: 26px; }
+.portal-workspace .portal-rejected-folder { position: relative; padding: 10px 0; border-top: 1px solid var(--h-line); }
+.portal-workspace .portal-rejected-folder > details { margin: 0; padding: 0; border: 0; }
+.portal-workspace .portal-rejected-folder > details > summary { min-height: 46px; margin: 0; padding: 11px 170px 11px 0; overflow-wrap: anywhere; }
+.portal-workspace .portal-rejected-folder > details > ul { margin: 10px 0 0; }
+.portal-workspace .portal-rejected-folder > button { position: absolute; top: 10px; right: 0; }
+.portal-workspace .portal-approved-folders ul { margin: 6px 0 0; padding-left: 20px; }
 .portal-workspace .portal-shared-folder .portal-section-title { align-items: center; }
 .portal-workspace .portal-shared-folder h3 { margin: 0; overflow-wrap: break-word; min-width: 0; }
 @media (max-width: 640px) {

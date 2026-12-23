@@ -32,7 +32,8 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const actor = await requirePortalActor(true), data = await body(request, 300000);
-    if (data.choice !== "approved" && data.choice !== "rejected") throw new PortalError("Choose approve or reject");
+    const choice = (["approved", "rejected", "restore", "ask"] as const).find((known) => known === data.choice);
+    if (!choice) throw new PortalError("Choose approve or reject");
     const project = await load(String(data.projectId || ""));
     if (!project.filesFolder) throw new PortalError("This project has no SharePoint folder yet", 409);
     const root = await checkedProjectFolder(project, project.filesFolder);
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
       return paths.map((path) => { requireInside(root, sourceUrl(String(path))); return { path: String(path).replace(/\/+$/, ""), kind }; });
     });
     if (!items.length || items.length > 500) throw new PortalError("Choose the files to decide");
-    await decideFiles(project._id, root, await folderIndex(), items, data.choice, actor);
+    await decideFiles(project._id, root, await folderIndex(), items, choice, actor);
     return json({ success: true });
   } catch (error) { return failure(error); }
 }
