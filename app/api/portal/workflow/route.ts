@@ -28,16 +28,30 @@ export async function GET(request: Request) {
     const project = await c.projects.findOne({ _id: id });
     if (!project || !canRead(actor, project))
       throw new PortalError("Project not found", 404);
-    const events = await c.events
-      .find({ projectId: id })
-      .sort({ at: -1 })
-      .limit(100)
-      .toArray();
+    // The latest activity, plus every quote decision and sheet status change however long ago: file syncs would push them out.
+    const [recent, decisions] = await Promise.all([
+      c.events.find({ projectId: id }).sort({ at: -1 }).limit(100).toArray(),
+      c.events.find({
+        projectId: id,
+        $or: [
+          { action: { $in: ["submit-request", "send-quote", "add-quote", "bind-quote", "approve", "request-changes", "reopen"] } },
+          { action: "smartsheet-sync", before: { $ne: null }, $expr: { $ne: ["$before.request.sheetStatus", "$after.request.sheetStatus"] } },
+        ],
+      }).sort({ at: -1 }).limit(200).toArray(),
+    ]);
+    const seen = new Set(recent.map((event) => event._id));
+    const events = [...recent, ...decisions.filter((event) => !seen.has(event._id))];
+    const sheetStatus = (event: WorkflowEvent) => {
+      if (event.action !== "smartsheet-sync" || !event.before) return undefined;
+      const [before, after] = [event.before, event.after].map((state) => (state as { request?: { sheetStatus?: string } } | undefined)?.request?.sheetStatus);
+      return after !== before ? after : undefined;
+    };
     // Never expose raw import snapshots or source URLs through the activity feed.
     // Clients don't see entries about documents SBD has hidden.
     return json(
       visibleEvents(events, project.documents, isStaff(actor)).map(
-        ({ _id, action, email, at, note, quote, revision, resolution }) => ({
+        ({ _id, action, email, at, note, quote, revision, resolution, ...event }) => ({
+          ...(sheetStatus({ action, ...event } as WorkflowEvent) ? { sheetStatus: sheetStatus({ action, ...event } as WorkflowEvent) } : {}),
           _id,
           action,
           email,
