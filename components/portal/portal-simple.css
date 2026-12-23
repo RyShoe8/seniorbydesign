@@ -87,6 +87,7 @@
 .portal-workspace .portal-part-body > #quotes > .portal-section-title:first-child { display: none; }
 .portal-workspace .portal-part-body .portal-panel > h3 { margin: 0 0 14px; font: 600 22px/1.25 var(--font-heading), Georgia, serif; color: var(--h-ink); }
 
+.portal-workspace .portal-part-body .portal-panel > h2 { margin: 0 0 14px; font-size: 22px; font-weight: 600 !important; }
 .portal-workspace .portal-part-body .portal-files-heading { margin: 0 0 8px; } .portal-workspace .portal-part-body .portal-files-heading h2 { font-size: 22px; font-weight: 600 !important; margin: 0; }
 .portal-workspace .portal-part-body .portal-files-heading p { margin: 4px 0 0; font-size: 15px; }
 .portal-workspace .portal-part-body .portal-project-files .portal-file-list { display: block; margin: 0; } .portal-workspace .portal-part-body .portal-project-files .portal-file-card { margin: 0; padding: 12px 0; background: none; border: 0; border-top: 1px solid var(--h-line); }
@@ -95,7 +96,7 @@
 .portal-edit-fields { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; align-items: center; } .portal-edit-fields > span:nth-child(odd) { font-size: 14px; color: var(--h-muted); }
 .portal-workspace .portal-simple-tracker .portal-quick-field :is(select, input) { padding: 6px 8px; background: #fff; border: 1px solid var(--h-gold); font-size: 14px; }
 .portal-workspace details.portal-library-project:not([open]) { margin: 0; padding: 0; } .portal-workspace .portal-library-project > summary { margin: 0; padding: 14px 4px; }
-.portal-list-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; margin-bottom: 22px; }
+.portal-list-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; margin-bottom: 22px; }
 .portal-list-tools[hidden] { display: none; }
 .portal-workspace .portal-list-tools > label:not(.portal-archive-filter) { display: grid; gap: 6px; margin: 0; font-size: 14px; color: var(--h-muted); }
 .portal-workspace .portal-list-tools .portal-list-search { flex: 1 1 300px; }
@@ -131,4 +132,20 @@
   .portal-workspace .portal-list-tools > :is(label, button) { flex: 1 1 100%; width: 100%; }
   .portal-workspace .portal-edit-list { margin: 0; }
   .portal-manager { width: 100%; }
+}
+
+/* However many steps a project has, the filter fits them. */
+.portal-workspace .portal-pipeline { grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); }
+@media (max-width: 760px) { .portal-workspace .portal-pipeline { grid-template-columns: repeat(4, minmax(0, 1fr)); } .portal-workspace .portal-pipeline button:first-child { grid-row: auto; } }
+@media (max-width: 760px) {
+  /* A project is four short lines on a phone; the words explain themselves without a label above each. */
+  .portal-workspace .portal-simple-tracker tr { display: grid; gap: 8px; padding: 16px 0; }
+  .portal-workspace .portal-simple-tracker td { padding: 0; }
+  .portal-workspace .portal-simple-tracker td::before { display: none; }
+  .portal-workspace .portal-simple-tracker td[data-label="State"] { display: none; }
+  .portal-workspace .portal-simple-tracker td[data-label="Install date"]:not(:empty)::before { content: "Install date: "; display: inline; }
+  .portal-workspace .portal-simple-tracker .portal-steps-bar { max-width: none; }
+  .portal-workspace .portal-simple-tracker td p { margin: 2px 0 8px; }
+  .portal-workspace .portal-part-body .portal-project-files .portal-file-card { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+  .portal-workspace .portal-part-body .portal-project-files .portal-file-card:has(button) { flex-wrap: wrap; }
 }

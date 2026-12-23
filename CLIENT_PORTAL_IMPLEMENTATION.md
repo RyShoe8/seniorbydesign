@@ -77,15 +77,23 @@ How it behaves:
 - The portal asks Microsoft every minute what changed in the library (its "delta" list) and reads only the project folders those changes are in. That is about four small requests a minute when nothing changed. Every folder is also re-read every 6 hours in case something was missed, a few are read after each sheet sync, and an administrator can press "Check for updates" on a project's files. Only one scheduled check runs at a time, each copies up to 12 files, and the rest follow in the next minutes. If Microsoft asks the portal to slow down, it waits as long as it was told. The progress is kept in the `portalFileIndex` collection. A one-minute schedule needs a paid Vercel plan. Test it with `node --test tests/portal.filesync.local.cjs`.
 - Quotes come in with the other files; the quotes page has no check of its own. Only projects that are on the sheet and not hidden are checked.
 - Presentations and project documents (floor plans, drawings, specifications) are saved automatically. A file is sorted by its own name first, then its folder.
-- Newly scanned quotes, contracts, internal and unclassified files sync hidden. Staff can use Show to clients in Documents. Use Add file to replace a shared copy of these files. Quotes are listed on the project's Quote & approval tab instead: see "Quotes" below.
+- Newly scanned quotes, contracts, internal and unclassified files sync hidden. Staff can use Show to clients in Documents. Use Add file to replace a shared copy of these files. Quotes are listed on the project's Quotes section instead: see "Quotes" below.
 - Versions: a changed file becomes the next version and the earlier one stays under "Earlier revisions". An unchanged file is skipped without being downloaded. A quote already sent to a client is never replaced automatically: the changed file joins the list of quote files to send.
 - Limits: 100 MB per file, and a few files per run so a large folder is brought in over several checks.
 
 The rules are in `lib/sharepoint/files.ts` (sorting and versions) and `lib/sharepoint/auto.ts` (the automatic check). Test them with `node --test tests/portal.files.test.cjs`, and shared folders with `node --test tests/portal.shared-files.local.cjs`.
 
+## The first page
+
+`components/portal/Home.tsx` holds the work itself. Clients can open and approve a quote, ask for changes, open a presentation or say a payment was sent without leaving it. Staff see one list per job, such as "Schedule the installation", with the control for it on each row. The controls are in `components/portal/NextStep.tsx`, which the project page uses too. Whose turn it is still comes only from `projectAction` in `lib/portal/requests.ts`.
+
+Orders already placed with an install date still ahead are left off the staff list and shown under "Next installations". They come back once the date has passed.
+
+There is no separate Approvals page. `/portal/approvals` opens the first page.
+
 ## Quotes
 
-Everything happens on a project's Quote & approval tab.
+Everything happens on a project's Quotes section.
 
 1. "Quote files" lists every quote found in the project's SharePoint folder or uploaded there, newest first. A file is a quote when its name or folder says "quote" or "proposal". Only SBD staff see the list.
 2. "Send to client" asks for the quote number and what it covers, both filled in where they can be worked out, then shares the file and emails the clients who can approve it. Using the number of an existing quote sends the file as its next revision. "Remove" takes a file off the list without touching SharePoint, and can be undone.
@@ -101,9 +109,9 @@ The rules are in `lib/portal/quotes.ts`. Test them with `node --test tests/porta
 
 ## Before and after photos
 
-Each project page has six tabs: Overview, Quote & approval, Files, Photos, Order & payment, and People & history. Links made for the earlier tabs (`#approvals`, `#presentation`, `#payment`, `#activity`, `#quote-…`) still open the right one; the mapping is in `components/portal/sections.ts`.
+Each project page is one page with six sections that open and close: Quotes, Files, Order & payment, Before & after photos, People & history, and Project details. A closed section still shows its status. Above them is the next step, with its buttons, and the project's progress. Links made for earlier tabs (`#approvals`, `#presentation`, `#payment`, `#activity`, `#quote-…`) still open the right section; the mapping is in `components/portal/sections.ts`.
 
-Each project has a Photos tab, where SBD staff add spaces (any area, such as a dining room or courtyard) with a before view and an after view.
+Each project has a Before & after photos section, where SBD staff add spaces (any area, such as a dining room or courtyard) with a before view and an after view.
 
 - A space is shown to clients as soon as it is saved with both photos. With only one, staff see it and clients don't.
 - "SharePoint" shows the photos in the project's linked folder and copies only the one chosen. The automatic file check still skips photo folders, so nothing is published on its own.

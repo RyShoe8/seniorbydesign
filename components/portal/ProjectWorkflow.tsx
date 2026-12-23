@@ -26,7 +26,7 @@ export function ProjectOperations({ project, section, staff, canManage, busy, wo
       <ul>{project.invoices.map(invoice => <li key={invoice.id}><strong>Invoice {invoice.number}</strong>: {invoiceLabel(invoice)}, {money(invoice.total)}{invoice.balance > 0 && invoice.balance < invoice.total ? ` (${money(invoice.balance)} owed)` : ""}</li>)}</ul>
       <p>These set the payment status. A status you confirm by hand stays until an invoice changes. <Link href="/portal/quickbooks">Manage invoices</Link></p>
     </div>}
-    {!staff && canManage && <TellSBD project={project} kinds={payment ? ["report-payment"] : ["report-delivery", "delivery-issue", "request-install"]} busy={busy} act={(_, action, data) => workflow(action, data)} />}
+    {!staff && canManage && <TellSBD project={project} kinds={payment ? ["report-payment"] : [...(project.order === "Awaiting Confirmation" ? [] : ["report-delivery", "delivery-issue"] as const), "request-install"]} busy={busy} act={(_, action, data) => workflow(action, data)} />}
   </section>;
 }
 
