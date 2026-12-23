@@ -2,7 +2,7 @@
 import { useState } from "react";
 import type { Actor } from "@/lib/portal/types";
 import { decidingScopes, orderLabel, paymentReceived, projectAction, projectInstall, projectStage, quoteReady, quoteWord, reached } from "@/lib/portal/requests";
-import { quoteFiles } from "@/lib/portal/quotes";
+import { quoteFiles, quotesSkipped } from "@/lib/portal/quotes";
 import { titleOf } from "@/lib/portal/names";
 import { ask } from "./Ask";
 import type { DisplayProject } from "./PortalWorkspace";
@@ -13,6 +13,9 @@ import { SendQuote } from "./QuoteFiles";
 type Scope = DisplayProject["scopes"][number];
 /** Sends one workflow action for a project. */
 export type Act = (project: DisplayProject, action: string, data?: Record<string, unknown>) => Promise<unknown> | undefined;
+
+/** What to say once something is done, and how to take it back when that is possible. */
+export type Done = (message: string, undo?: { project: string; action: string; data: Record<string, unknown> }) => void;
 
 const fileHref = (project: DisplayProject, id: string) =>
   `/api/portal/documents?project=${encodeURIComponent(project._id)}&document=${encodeURIComponent(id)}`;
@@ -86,8 +89,10 @@ export function canDoHere(project: DisplayProject, staff: boolean) {
   if (staff) return section === "orders" || (["quotes", "approvals"].includes(section) && quoteFiles(project).ready.length > 0);
   return section === "orders" || section === "approvals" || (section === "presentation" && latestPresentations(project).length > 0);
 }
+/** Nothing for staff to do for now: the order is on track, or they skipped every quote file that was waiting. */
+export const offToDo = (project: DisplayProject) => onTrack(project) || (projectAction(project, true).section === "quotes" && quotesSkipped(project));
 /** Ordered, with an install date still ahead: nothing to do until something changes or the date arrives. */
-export function onTrack(project: DisplayProject) {
+function onTrack(project: DisplayProject) {
   const install = projectInstall(project);
   // While ordering, a final bill of lading means the truck is next, whatever the install date.
   if (projectStage(project) === "Awaiting Deposit" || (projectStage(project) !== "Installation Planning" && reached(project, "bolFinal"))) return false;
@@ -99,7 +104,7 @@ const latestPresentations = (project: DisplayProject) => project.documents.filte
 /** The controls for a project's next step, so it can be done where it is read. Nothing is drawn when there is nothing to do here. */
 export default function NextStep({ project, staff, actor, busy, act, onChanged, onDone }: {
   project: DisplayProject; staff: boolean; actor: Actor | null; busy: boolean; act: Act; onChanged: () => Promise<void> | void;
-  /** Says what happened at the top of the page: once done, the project usually leaves the list it was on. */ onDone: (message: string) => void;
+  /** Says what happened at the top of the page: once done, the project usually leaves the list it was on. */ onDone: Done;
 }) {
   const [sending, setSending] = useState<DisplayProject["documents"][number] | null>(null);
   const { section } = projectAction(project, staff);
@@ -124,10 +129,20 @@ export default function NextStep({ project, staff, actor, busy, act, onChanged, 
     {reached(project, "bolFinal") ? dated("truckLoaded", "Truck loaded on") : <div><span>Order</span><QuickOrder project={project} onChanged={saved} /></div>}
     <div><span>Install date</span><QuickInstall project={project} onChanged={saved} /></div>
   </div>;
+  const { ready } = quoteFiles(project);
+  const skip = async (file: DisplayProject["documents"][number]) => {
+    if (await act(project, "remove-quote-file", { documentId: file.id }) === false) return;
+    const last = ready.length === 1 && section === "quotes";
+    onDone(`${file.name} was skipped. Nothing was sent to the client.${last ? ` ${titleOf(project)} is off the to-do list until another quote file arrives.` : ""}`,
+      { project: project._id, action: "restore-quote-file", data: { documentId: file.id } });
+  };
   return <>
-    <ul className="portal-do-files">{quoteFiles(project).ready.slice(0, 2).map((file) => <li key={file.id}>
+    <ul className="portal-do-files">{ready.slice(0, 2).map((file) => <li key={file.id}>
       <a href={fileHref(project, file.id)} target="_blank" rel="noopener noreferrer">{file.name}<span className="portal-sr-only"> (opens in a new tab)</span></a>
-      <button type="button" disabled={busy} onClick={() => setSending(file)}>Send to client<span className="portal-sr-only">: {file.name}</span></button>
+      <span className="portal-do-file-actions">
+        <button type="button" className="secondary" disabled={busy} onClick={() => void skip(file)}>Skip<span className="portal-sr-only">: {file.name}</span></button>
+        <button type="button" disabled={busy} onClick={() => setSending(file)}>Send to client<span className="portal-sr-only">: {file.name}</span></button>
+      </span>
     </li>)}</ul>
     {dialog}
   </>;

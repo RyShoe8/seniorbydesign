@@ -6,12 +6,12 @@ import type { Actor } from "@/lib/portal/types";
 import { placeOf, titleOf } from "@/lib/portal/names";
 import { pipelineGroupIndex, projectAction, projectInstall } from "@/lib/portal/requests";
 import { smartsheetHint } from "@/lib/smartsheet/field-hints";
-import NextStep, { canDoHere, onTrack, type Act } from "./NextStep";
+import NextStep, { canDoHere, offToDo, type Act, type Done } from "./NextStep";
 import { displayDate, type DisplayProject } from "./PortalWorkspace";
 import { ProjectSteps } from "./ProjectWork";
 import { ManagerPicker, managedBy, useManager } from "./ManagerPicker";
 
-type Props = { projects: DisplayProject[]; staff: boolean; actor: Actor | null; name: (id: string) => string; busy: boolean; act: Act; onChanged: () => Promise<void> | void; onDone: (message: string) => void };
+type Props = { projects: DisplayProject[]; staff: boolean; actor: Actor | null; name: (id: string) => string; busy: boolean; act: Act; onChanged: () => Promise<void> | void; onDone: Done };
 const href = (project: DisplayProject, section = "") => `/portal/projects/${encodeURIComponent(project._id)}?from=overview${section ? `#${section}` : ""}`;
 const finished = (project: DisplayProject) => projectAction(project, false).owner === "none";
 const soonest = (a: DisplayProject, b: DisplayProject) =>
@@ -65,7 +65,7 @@ function StaffHome({ projects, actor, name, busy, act, onChanged, onDone }: Prop
   const [manager, setManager] = useManager();
   const active = projects.filter((p) => !p.archived);
   const open = active.filter((p) => managedBy(p, manager, active));
-  const yours = open.filter((p) => projectAction(p, true).owner === "sbd" && !onTrack(p));
+  const yours = open.filter((p) => projectAction(p, true).owner === "sbd" && !offToDo(p));
   const theirs = open.filter((p) => projectAction(p, true).owner === "client").sort(soonest);
   // The same job on several projects is quicker to do in one go. Revisions come first, then the work closest to installing.
   const jobs = [...new Set(yours.map((p) => projectAction(p, true).label))]

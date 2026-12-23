@@ -13,7 +13,7 @@ const ACTIVITY_LABELS: Record<string, string> = {
   "add-quote-document": "Quote document attached",
   "bind-quote": "Revised quote published",
   "send-quote": "Quote sent to client",
-  "remove-quote-file": "Quote file removed from the list",
+  "remove-quote-file": "Quote file skipped",
   "restore-quote-file": "Quote file put back on the list",
   "files-imported": "Files added",
   "document-hidden": "Document hidden from clients",

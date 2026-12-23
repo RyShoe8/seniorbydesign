@@ -147,9 +147,10 @@ test("Requests & Quotes: SBD/client workflow, revision safety, isolation and pri
     assert.equal((await action(customer, "remove-quote-file", { documentId: "doc2" })).status, 403);
     ok(await action(staff, "remove-quote-file", { documentId: "doc2" }));
     assert.equal((await current()).documents.find(d => d.id === "doc2").removed, true);
+    assert.equal((await current()).documents.find(d => d.id === "doc2").skipped, true);
     ok(await action(staff, "restore-quote-file", { documentId: "doc2" }));
     const revision2 = (await current()).documents.find(d => d.id === "doc2");
-    assert.equal(revision2.removed, undefined);
+    assert.equal(revision2.removed, undefined); assert.equal(revision2.skipped, undefined);
     const staleVersion = (await current()).version, before = (await current()).scopes[0].revision;
     ok(await action(staff, "send-quote", { quote: "747", code: "MC", documentId: "doc2", note: "Fabric change addressed" }));
     assert.equal((await current()).scopes[0].revision, before + 1);

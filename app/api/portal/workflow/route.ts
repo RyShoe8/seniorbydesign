@@ -179,7 +179,7 @@ export async function POST(request: Request) {
         }
         Object.assign(scope, { ...(kind ? { kind } : {}), documentId: doc.id, revisionConfirmed: true, approval: "Needs Approval", changesRequested: false });
         delete doc.hidden;
-        delete doc.removed;
+        delete doc.removed; delete doc.skipped;
         if (project.request) {
           if (project.request.quoteReferences && !project.request.quoteReferences.includes(quote)) project.request.quoteReferences.push(quote);
           // A project on the sheet takes its stage from the sheet's Status.
@@ -191,8 +191,8 @@ export async function POST(request: Request) {
         if (!staff) throw new PortalError("Only SBD can change the list of quote files", 403);
         const doc = quoteFiles(project)[action === "remove-quote-file" ? "ready" : "removed"].find((d) => d.id === data.documentId);
         if (!doc) throw new PortalError("This quote file is no longer on the list. Refresh and try again.", 409);
-        if (action === "remove-quote-file") Object.assign(doc, { removed: true, hidden: true });
-        else delete doc.removed;
+        if (action === "remove-quote-file") Object.assign(doc, { removed: true, hidden: true, skipped: true });
+        else { delete doc.removed; delete doc.skipped; }
         event.note = doc.name; event.document = { ...doc };
       } else if (
         ["approve", "request-changes", "reopen"].includes(action)

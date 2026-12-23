@@ -26,7 +26,7 @@ import SharedFiles from "./SharedFiles";
 import { projectSections, sectionFromHash, type ProjectSection } from "./sections";
 import Section from "./ProjectSection";
 import Home from "./Home";
-import NextStep, { canDoHere, onTrack, type Act } from "./NextStep";
+import NextStep, { canDoHere, offToDo, type Act, type Done } from "./NextStep";
 import { quoteFiles, quotesStatus } from "@/lib/portal/quotes";
 import Link from "next/link";
 
@@ -99,6 +99,7 @@ export default function PortalApp({
     [org, setOrg] = useState(""),
     [message, setMessage] = useState(""),
     [notice, setNotice] = useState(""),
+    [undo, setUndo] = useState<Parameters<Done>[1]>(),
     [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false);
   const [detailOrigin, setDetailOrigin] = useState("projects");
@@ -228,6 +229,7 @@ export default function PortalApp({
     setBusy(true);
     setMessage("");
     setNotice("");
+    setUndo(undefined);
     try {
       await fn();
       await load();
@@ -339,6 +341,7 @@ export default function PortalApp({
     }
   }, [loading, tab, canAccessAccountTeam, router]);
   const done: Record<string, string> = {
+    "restore-quote-file": "The quote file is back on the list.",
     approve: "Quote approved. SBD has been told.",
     "request-changes": "Your changes were sent to SBD.",
   };
@@ -351,6 +354,8 @@ export default function PortalApp({
         action,
         ...extra,
       }), done[action]);
+  const finished: Done = (message, takeBack) => { setNotice(message); setUndo(takeBack); };
+  const undone = undo && projects.find((p) => p._id === undo.project);
   const workflow = (action: string, extra: Record<string, unknown> = {}) => project ? act(project, action, extra) : undefined;
   const staffNotes = [...new Set([project?.request?.internalNotes, project?.request?.notes].filter((note): note is string => Boolean(note)))];
   async function projectSaved(id: string) {
@@ -409,7 +414,7 @@ export default function PortalApp({
       projects={projects}
       name={name}
       badges={{
-        overview: projects.filter((p) => !p.archived && projectAction(p, staff).owner === (staff ? "sbd" : "client") && !(staff && onTrack(p))).length,
+        overview: projects.filter((p) => !p.archived && projectAction(p, staff).owner === (staff ? "sbd" : "client") && !(staff && offToDo(p))).length,
       }}
     >
       {((staff && ["create", "smartsheet", "quickbooks"].includes(tab)) || (tab === "organizations" && canAccessAccountTeam)) && (
@@ -480,7 +485,7 @@ export default function PortalApp({
           })()}
         </section>
       )}
-      {notice && <p className="portal-notice" role="status">{notice}</p>}
+      {notice && <p className="portal-notice" role="status">{notice}{undo && undone && <> <button type="button" className="portal-text-button" disabled={busy} onClick={() => void act(undone, undo.action, undo.data)}>Undo</button></>}</p>}
       {message && (
         <div className="portal-alert portal-status-message" role="status">
           <span>{message}</span>
@@ -493,7 +498,7 @@ export default function PortalApp({
       {loading && tab !== "account" && <p>Loading your workspace…</p>}
       {!loading && org && ["overview", "projects", "remodels", "requests", "orders"].includes(tab) && <p className="portal-alert" role="status">Viewing {name(org)} · {scopedProjects.filter(p => !p.archived).length} projects <button className="secondary" onClick={() => changeOrganization("")}>View all projects</button></p>}
       {!loading && !selected && ["requests", "orders", "projects", "remodels"].includes(tab) && <RequestPipeline key={tab} mode={tab as "requests" | "orders" | "projects" | "remodels"} projects={scopedProjects} organizations={organizations} organizationId={org} staff={staff} onSaved={projectSaved} onChanged={load} />}
-      {!loading && tab === "overview" && <Home projects={scopedProjects} staff={staff} actor={actor} name={name} busy={busy} act={act} onChanged={load} onDone={setNotice} />}
+      {!loading && tab === "overview" && <Home projects={scopedProjects} staff={staff} actor={actor} name={name} busy={busy} act={act} onChanged={load} onDone={finished} />}
       {!loading && !selected && tab === "documents" && <FileLibrary staff={staff} projects={projects} organizations={organizations} search={search} setSearch={setSearch} org={org} setOrg={changeOrganization} />}
       {!loading && selected && !project && <div className="portal-panel"><h2>Project unavailable</h2><p>This project could not be found or you do not have access.</p><button onClick={() => navigate("projects")}>Back to projects</button></div>}
       {project && tab === "projects" && (
@@ -513,7 +518,7 @@ export default function PortalApp({
             return <div className={`portal-next owner-${next.owner}`}>
               <WaitingBadge project={project} staff={staff} />
               <p className="portal-next-label">{next.label}</p>
-              {here ? <NextStep project={project} staff={staff} actor={actor} busy={busy} act={act} onChanged={load} onDone={setNotice} />
+              {here ? <NextStep project={project} staff={staff} actor={actor} busy={busy} act={act} onChanged={load} onDone={finished} />
                 : staff && next.owner !== "none" && <a className="portal-link" href={`#${next.section}`}>{next.cta}</a>}
             </div>;
           })()}

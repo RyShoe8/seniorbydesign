@@ -53,7 +53,7 @@ export function SendQuote({ project, file, onSent, onClose }: { project: Display
   </dialog>;
 }
 
-/** Staff only: every quote file found for the project that has not been sent, with upload, send and remove. */
+/** Staff only: every quote file found for the project that has not been sent, with upload, send and skip. */
 export default function QuoteFiles({ project, onChanged }: { project: DisplayProject; onChanged: () => Promise<void> | void }) {
   const [sending, setSending] = useState<QuoteFile | null>(null);
   const [working, setWorking] = useState(""), [message, setMessage] = useState(""), [problem, setProblem] = useState("");
@@ -82,7 +82,7 @@ export default function QuoteFiles({ project, onChanged }: { project: DisplayPro
       {file.removed
         ? <button type="button" className="secondary" disabled={!!working} onClick={() => run("Working…", async () => { await act(project, "restore-quote-file", { documentId: file.id }); return `${file.name} is back on the list.`; })}>Put back<span className="portal-sr-only"> {file.name}</span></button>
         : <>
-          <button type="button" className="portal-text-button" disabled={!!working} onClick={() => run("Working…", async () => { await act(project, "remove-quote-file", { documentId: file.id }); return `${file.name} was removed from this list. The file is still in SharePoint.`.replace(file.sharepointPending ? " The file is still in SharePoint." : "", ""); })}>Remove<span className="portal-sr-only"> {file.name}</span></button>
+          <button type="button" className="portal-text-button" disabled={!!working} onClick={() => run("Working…", async () => { await act(project, "remove-quote-file", { documentId: file.id }); return `${file.name} was skipped. Nothing was sent, and the file is still in SharePoint.`.replace(file.sharepointPending ? ", and the file is still in SharePoint" : "", ""); })}>Skip<span className="portal-sr-only"> {file.name}</span></button>
           <button type="button" disabled={!!working} onClick={() => setSending(file)}>Send to client<span className="portal-sr-only">: {file.name}</span></button>
         </>}
     </div>
@@ -100,7 +100,7 @@ export default function QuoteFiles({ project, onChanged }: { project: DisplayPro
     {project.filesSync?.error && !problem && <p className="portal-quote-notice">{project.filesSync.error}</p>}
     {!!project.filesSync?.waiting && <p className="portal-quote-notice">{project.filesSync.waiting === 1 ? "1 file is" : `${project.filesSync.waiting} files are`} waiting for approval, because this project shares its SharePoint folder. Approve the ones for this project under Files.</p>}
     {ready.length ? <ul className="portal-file-list">{ready.map(row)}</ul> : <div className="portal-files-empty"><strong>No quote files waiting to be sent</strong><p>Save the quote in the project&apos;s SharePoint folder with &quot;Quote&quot; in its name and it will appear here in a minute or two, or upload it now.</p></div>}
-    {removed.length > 0 && <details className="portal-file-history"><summary>Removed files ({removed.length})</summary><ul className="portal-file-list">{removed.map(row)}</ul></details>}
+    {removed.length > 0 && <details className="portal-file-history"><summary>Skipped files ({removed.length})</summary><ul className="portal-file-list">{removed.map(row)}</ul></details>}
     {sending && <SendQuote key={sending.id} project={project} file={sending} onClose={() => setSending(null)} onSent={async text => { await onChanged(); setMessage(text); setProblem(""); }} />}
   </section>;
 }
