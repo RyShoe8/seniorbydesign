@@ -48,7 +48,7 @@ export default function SmartsheetPanel({ admin, onSynced }: { admin: boolean; o
       if (data.plan) setResult(data);
       // Shown at once: the reload below reads the whole sheet and can take a few seconds.
       if (typeof extra.enabled === "boolean") setStatus(current => current && { ...current, writesEnabled: extra.enabled as boolean });
-      setMessage(done);
+      setMessage(data.warning || done);
       await load();
       if (action === "sync") await onSynced?.();
     } catch (error) {

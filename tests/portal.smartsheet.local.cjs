@@ -260,6 +260,33 @@ test("sync against the sheet's real shape", async (t) => {
     assert.ok(!(await sheetStatus()).untickedNames.includes("GA - The Phoenix"));
   });
 
+  await t.test("removing an imported project turns each of its quote rows into its own project", async () => {
+    const { leftoverProjects, removeLeftovers } = require("../lib/portal/leftovers.ts");
+    const admin = { id: "a", email: "admin@example.test", role: "admin", memberships: [] };
+    const { removedAt, removedBy, ...imported } = await c.db.collection("portalRemovedProjects").findOne({ _id: "existing" });
+    await c.projects.insertOne(imported);
+    sheet.rows.push(makeRow(8, { "Owner Group": "099-Legend Living", "Community Name": "TX - The Community - MC", "Portal Visible": true, "Quote No": 900, "Project Phase": "8. Procurement" }));
+    sheet.rows.push(makeRow(9, { "Owner Group": "099-Legend Living", "Community Name": "TX - The Community - AL", "Portal Visible": true, "Quote No": 901 }));
+    await syncSheet();
+    const [item] = (await leftoverProjects()).filter((entry) => entry.id === "existing");
+    assert.deepEqual(item.rows, [{ name: "TX - The Community - MC", quote: "900" }, { name: "TX - The Community - AL", quote: "901" }]);
+    const held = await c.projects.findOne({ _id: "existing" }), writes = writesTo().length, mail = await c.db.collection("portalNotifications").countDocuments();
+    assert.deepEqual(await removeLeftovers([{ id: "existing", version: item.version }], admin), { attached: true });
+    await syncSheet();
+    const made = await c.projects.find({ name: /^TX - The Community/ }).sort({ name: 1 }).toArray();
+    assert.deepEqual(made.map((p) => [p.name, p.smartsheet.rowId, p.request.quoteReference, p.companyId, p.archived]), [
+      ["TX - The Community - AL", 9, "901", "company:legendliving", false], ["TX - The Community - MC", 8, "900", "company:legendliving", false],
+    ]);
+    const copy = await c.db.collection("portalRemovedProjects").findOne({ _id: "existing" });
+    assert.deepEqual([copy.scopes, copy.documents, copy.sheetQuoteRows], [held.scopes, held.documents, held.sheetQuoteRows], "quotes, approvals and files are in the kept copy");
+    assert.equal(writesTo().length, writes, "nothing is written to the sheet");
+    assert.equal(await c.db.collection("portalNotifications").countDocuments(), mail, "nobody is emailed");
+    await syncSheet();
+    assert.equal(await c.projects.countDocuments({ name: /^TX - The Community/ }), 2, "a later update adds nothing");
+    sheet.rows.splice(-2, 2);
+    await c.projects.deleteMany({ name: /^TX - The Community/ });
+  });
+
   await t.test("a row removed from the sheet unlinks the project and keeps it", async () => {
     const [removed] = sheet.rows.splice(2, 1);
     await syncSheet();
