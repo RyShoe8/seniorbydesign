@@ -19,6 +19,7 @@ import SourceTooltip from "./SourceTooltip";
 import { activityLabel, resolutionLabel } from "./activity";
 import { ask } from "./Ask";
 import FileIngest from "./FileIngest";
+import SharedFiles from "./SharedFiles";
 import { projectSections, sectionFromHash } from "./sections";
 import Link from "next/link";
 
@@ -542,6 +543,7 @@ export default function PortalApp({
           </div>
           {detailSection === "quotes" && <ProjectRequestsQuotes project={project} staff={staff} actor={actor} busy={busy} workflow={workflow} events={events} onChanged={load} />}
           {detailSection === "documents" && <>
+            {staff && <SharedFiles key={project._id} project={project} onChanged={load} />}
             <ProjectFiles project={project} presentation admin={actor?.role === "admin"} staff={staff} onChanged={load} tools={false} />
             <ProjectFiles project={project} presentation={false} admin={actor?.role === "admin"} staff={staff} onChanged={load} tools={false} />
             {actor?.role === "admin" && <section className="portal-panel"><FileIngest key={project._id} project={project} onChanged={load} /></section>}

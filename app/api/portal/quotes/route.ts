@@ -8,6 +8,7 @@ import { checkedProjectFolder } from "@/lib/sharepoint/auto";
 import { safeFileName, saveQuoteFile } from "@/lib/sharepoint/client";
 import { sourceUrl } from "@/lib/sharepoint/files";
 import { ingestFile } from "@/lib/sharepoint/ingest";
+import { approveOwnFile } from "@/lib/sharepoint/shared";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -53,6 +54,7 @@ export async function POST(request: Request) {
           url, name: saved ? decodeURIComponent(url.split("/").pop()!) : name, category: "Quotes", hidden: true, family: `private:${url}`,
           sourceModified: new Date().toISOString(), sharepointPending: !saved,
         }, bytes, actor, saved?.sourceItemId, saved?.eTag);
+        if (saved) await approveOwnFile(projectId, saved.url, actor);
         return json({ savedToSharePoint: Boolean(saved), problem });
       } finally { await upload.discard().catch(() => {}); }
     }
@@ -69,6 +71,7 @@ export async function POST(request: Request) {
         $set: Object.fromEntries(Object.entries(changes).map(([key, value]) => [`documents.$.${key}`, value])),
         $unset: { "documents.$.sharepointPending": "" }, $inc: { version: 1 },
       });
+      await approveOwnFile(projectId, saved.url, actor);
       return json({ savedToSharePoint: true });
     }
     throw new PortalError("Unknown quote action");

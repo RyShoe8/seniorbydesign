@@ -45,6 +45,7 @@ export function portalCoverage(projects: CoverageProject[], now = new Date()): C
 }
 function filesProblem({ filesFolder, filesSync }: CoverageProject, onSheet: boolean, now: Date) {
   if (filesSync?.error) return filesSync.error;
+  if (filesSync?.waiting) return `${filesSync.waiting} file${filesSync.waiting === 1 ? "" : "s"} from a shared folder to approve or reject, under Files`;
   if (!onSheet) return "Not checked automatically, because no Smartsheet row is linked";
   if (!filesSync) return "Not checked yet";
   if (!filesFolder) return "No SharePoint folder found";

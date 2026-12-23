@@ -92,6 +92,7 @@ export default function QuoteFiles({ project, onChanged }: { project: DisplayPro
     {message && <p role="status" className="portal-alert">{message}</p>}
     {problem && <p role="alert" className="portal-alert">{problem}</p>}
     {project.filesSync?.error && !problem && <p className="portal-quote-notice">{project.filesSync.error}</p>}
+    {!!project.filesSync?.waiting && <p className="portal-quote-notice">{project.filesSync.waiting === 1 ? "1 file is" : `${project.filesSync.waiting} files are`} waiting for approval, because this project shares its SharePoint folder. Approve quotes for this project under Files.</p>}
     {ready.length ? <ul className="portal-file-list">{ready.map(row)}</ul> : <div className="portal-files-empty"><strong>No quote files waiting to be sent</strong><p>Save the quote in the project&apos;s SharePoint folder with &quot;Quote&quot; in its name and it will appear here in a minute or two, or upload it now.</p></div>}
     {removed.length > 0 && <details className="portal-file-history"><summary>Removed files ({removed.length})</summary><ul className="portal-file-list">{removed.map(row)}</ul></details>}
     {sending && <SendQuote key={sending.id} project={project} file={sending} onClose={() => setSending(null)} onSent={async text => { await onChanged(); setMessage(text); setProblem(""); }} />}
