@@ -1,9 +1,10 @@
 "use client";
+import { placeOf, searchName, titleOf } from "@/lib/portal/names";
 import { columnHint, smartsheetHint } from "@/lib/smartsheet/field-hints";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { orderLabel, orderStages, orderStatusText, pipelineGroupIndex, pipelineGroups, projectAction, projectPhases, requestStages, stageLabel } from "@/lib/portal/requests";
+import { orderLabel, orderStages, orderStatusText, pipelineGroupIndex, pipelineGroups, projectAction, projectPhases, requestStages, sheetText, stageLabel } from "@/lib/portal/requests";
 import { displayDate, type DisplayProject } from "./PortalWorkspace";
 
 const projectHref = (project: DisplayProject, from: string, organizationId = "", section = "") =>
@@ -46,7 +47,7 @@ export function WorkQueue({ projects, staff, name, organizationId = "" }: {
       <li key={project._id} data-source-project={project._id}>
         <Link href={projectHref(project, "overview", organizationId, action.section)} className="portal-queue-row">
           <span className="portal-row-main">
-            <strong data-source={smartsheetHint("name")}>{project.name}</strong>
+            <strong data-source={smartsheetHint("name")}>{titleOf(project)}</strong>
             <span>{action.label}{staff ? ` · ${name(project.companyId)}` : ""}</span>
           </span>
           <span className="portal-queue-cta">{action.cta} →</span>
@@ -114,13 +115,13 @@ export function QuickField({ project, field, label, value, type, options, placeh
       await onChanged?.();
     }
   };
-  const aria = `${label} for ${project.name}`;
+  const aria = `${label} for ${titleOf(project)}`;
   return (
     <span className="portal-quick-field">
       {type === "select" ? (
         <select data-source={smartsheetHint(field)} aria-label={aria} value={value} disabled={state === "saving"} onChange={(event) => save(event.target.value)}>
           {placeholder !== undefined && <option value="">{placeholder}</option>}
-          {options?.map((option) => <option key={option}>{option}</option>)}
+          {options?.map((option) => <option key={option} value={option}>{field === "phase" ? sheetText(option) : option}</option>)}
         </select>
       ) : (
         <input data-source={smartsheetHint(field)} type="date" aria-label={aria} defaultValue={value} key={value} disabled={state === "saving"} onBlur={(event) => save(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} />
@@ -131,8 +132,8 @@ export function QuickField({ project, field, label, value, type, options, placeh
 }
 
 export function QuickStage({ project, onChanged }: { project: DisplayProject; onChanged?: () => Promise<void> | void }) {
-  // Linked to Smartsheet: the Status is set on the sheet and shown here exactly as written there.
-  if (project.request?.sheetStatus) return <span className="portal-sheet-stage" data-source={smartsheetHint("request.sheetStatus")}><strong>{project.request.sheetStatus}</strong><small>From Smartsheet</small></span>;
+  // Linked to Smartsheet: the Status is set on the sheet and only shown here.
+  if (project.request?.sheetStatus) return <span className="portal-sheet-stage" data-source={smartsheetHint("request.sheetStatus")}><strong>{stageLabel(project)}</strong><small>From Smartsheet</small></span>;
   return <QuickField project={project} field="stage" label="Stage" type="select" value={project.request?.stage || ""} options={requestStages} placeholder={project.request?.stage ? undefined : "Set stage"} onChanged={onChanged} />;
 }
 export function QuickPhase({ project, onChanged }: { project: DisplayProject; onChanged?: () => Promise<void> | void }) {
@@ -157,11 +158,11 @@ export function QuoteRows({ project, staff }: { project: DisplayProject; staff: 
       <h3 id="quote-rows-title">Quote details</h3>
       {rows.map((row, index) => (
         <article key={`${row.quote}-${index}`} data-source-row={row.rowId}>
-          <h4><span data-source={smartsheetHint("name")}>{row.name}</span> <small data-source={smartsheetHint("request.quoteReference")}>Quote {row.quote}</small></h4>
+          <h4><span data-source={smartsheetHint("name")}>{row.title ?? row.name}</span> <small data-source={smartsheetHint("request.quoteReference")}>Quote {row.quote}</small></h4>
           <dl>
-            {row.projectPhase && <div tabIndex={0} data-source={smartsheetHint("request.projectPhase")}><dt>Phase</dt><dd>{row.projectPhase}</dd></div>}
+            {row.projectPhase && <div tabIndex={0} data-source={smartsheetHint("request.projectPhase")}><dt>Phase</dt><dd>{sheetText(row.projectPhase)}</dd></div>}
             <div tabIndex={0} data-source={smartsheetHint("install")}><dt>Estimated installation</dt><dd>{displayDate(row.install || null)}</dd></div>
-            {(row.status || (staff && row.details?.Status)) && <div tabIndex={0} data-source={smartsheetHint("request.sheetStatus")}><dt>Status</dt><dd>{row.status || row.details?.Status}</dd></div>}
+            {(row.status || (staff && row.details?.Status)) && <div tabIndex={0} data-source={smartsheetHint("request.sheetStatus")}><dt>Status</dt><dd>{sheetText(row.status || row.details?.Status)}</dd></div>}
             {staff && row.details?.["Assigned to"] && <div tabIndex={0} data-source={smartsheetHint("request.assignedTo")}><dt>SBD owner</dt><dd>{row.details["Assigned to"]}</dd></div>}
             {staff && row.details?.["Approved Budget"] && <div tabIndex={0} data-source={smartsheetHint("request.quotedAmount")}><dt>Approved budget</dt><dd>{row.details["Approved Budget"]}</dd></div>}
           </dl>
@@ -193,7 +194,7 @@ export function QuickFind({ projects, name }: { projects: DisplayProject[]; name
   }, []);
   const term = query.trim().toLowerCase();
   const results = term
-    ? projects.filter((p) => !p.archived && `${p.name} ${p.location} ${name(p.companyId)} ${p.scopes.map((s) => s.quote).join(" ")} ${p.request?.quoteReference || ""}`.toLowerCase().includes(term)).slice(0, 8)
+    ? projects.filter((p) => !p.archived && `${searchName(p)} ${name(p.companyId)} ${p.scopes.map((s) => s.quote).join(" ")} ${p.request?.quoteReference || ""}`.toLowerCase().includes(term)).slice(0, 8)
     : [];
   const go = (project: DisplayProject) => {
     setQuery(""); setOpen(false); input.current?.blur();
@@ -230,7 +231,7 @@ export function QuickFind({ projects, name }: { projects: DisplayProject[]; name
           {results.map((project, index) => (
             <li key={project._id} id={`portal-find-${project._id}`} role="option" aria-selected={index === active}>
               <button type="button" className={`portal-find-result ${index === active ? "active" : ""}`} tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={() => go(project)}>
-                <strong>{project.name}</strong><span>{name(project.companyId)} · {project.location}</span>
+                <strong>{titleOf(project)}</strong><span>{name(project.companyId)} · {placeOf(project)}</span>
               </button>
             </li>
           ))}

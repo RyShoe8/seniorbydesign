@@ -1,4 +1,5 @@
 "use client";
+import { placeOf, stateOf, STATES, titleOf } from "@/lib/portal/names";
 import { columnHint, smartsheetHint } from "@/lib/smartsheet/field-hints";
 import {
   PortalShell,
@@ -372,7 +373,7 @@ export default function PortalApp({
       tab={selected ? detailOrigin : tab}
       title={
         project
-          ? project.name
+          ? titleOf(project)
           : navigation.find((n) => n[0] === tab)?.[1] || "Overview"
       }
       email={actor?.email || ""}
@@ -504,8 +505,8 @@ export default function PortalApp({
           </button>
           <div className="portal-work-heading portal-detail-title">
             <div>
-              <h1 data-source={smartsheetHint("name")}>{project.name}</h1>
-              <p><span data-source={smartsheetHint("company")}>{name(project.companyId)}</span> · <span data-source={smartsheetHint("location")}>{project.location}</span> · <span data-source={smartsheetHint("type")}>{project.request?.type || "Project"}</span></p>
+              <h1 data-source={smartsheetHint("name")}>{titleOf(project)}</h1>
+              <p><span data-source={smartsheetHint("company")}>{name(project.companyId)}</span> · <span data-source={smartsheetHint("location")}>{placeOf(project)}</span> · <span data-source={smartsheetHint("type")}>{project.request?.type || "Project"}</span></p>
             </div>
             {staff && <ProjectEditor project={project} organizations={organizations} onSaved={projectSaved} />}
           </div>
@@ -532,6 +533,7 @@ export default function PortalApp({
             <dl className="portal-project-facts">
               {project.address && <div tabIndex={0} data-source={smartsheetHint("address")}><dt>Address</dt><dd>{project.address}</dd></div>}
               <div tabIndex={0} data-source={smartsheetHint("company")}><dt>Client</dt><dd>{name(project.companyId)}</dd></div>
+              {stateOf(project) && <div tabIndex={0} data-source={smartsheetHint("state")}><dt>State</dt><dd>{STATES[stateOf(project)]}</dd></div>}
               <div tabIndex={0} data-source={smartsheetHint("operator")}><dt>Operator</dt><dd>{name(project.operatorId)}</dd></div>
               {project.request?.assignedTo && <div tabIndex={0} data-source={smartsheetHint("request.assignedTo")}><dt>SBD project manager</dt><dd>{project.request.assignedTo}</dd></div>}
             </dl>

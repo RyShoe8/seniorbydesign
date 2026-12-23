@@ -1,3 +1,5 @@
+import { splitLocation } from "../portal/names";
+
 /** Browser-safe column metadata. Verified against FIELD_MAP by the Smartsheet tests. */
 export const FIELD_HINTS: Record<string, { columns: string[]; pullOnly: boolean }> = {
   "name": {
@@ -162,6 +164,11 @@ export interface SheetSource {
 }
 type Place = { rowId?: number; rowNumber?: number; rowUrl?: string };
 export interface SourceProject {
+  name?: string;
+  /** The name as the portal shows it, when that differs from the sheet's. */
+  title?: string;
+  state?: string;
+  location?: string;
   install?: string | null;
   request?: { sheetStatus?: string; quoteReference?: string };
   scopes: { quote: string }[];
@@ -197,6 +204,8 @@ export function describeSource(source: string, project?: SourceProject, quoteRow
     return { title: "QuickBooks", text: "Set from this project's QuickBooks invoices. A status confirmed by hand stays until an invoice changes.", links: [] };
   // The stage people read is the sheet's Status, word for word, whenever there is one.
   if (key === "request.stage" && project?.request?.sheetStatus) key = "request.sheetStatus";
+  // A project's state is taken from the front of its name, or from its location when the name has none.
+  if (key === "state") key = splitLocation(project?.location).state === project?.state ? "location" : "name";
   if (key === "projectInstall") {
     key = "install";
     // With no date of its own, a project shows the soonest one from its quote rows.
@@ -223,7 +232,9 @@ export function describeSource(source: string, project?: SourceProject, quoteRow
   const { state, columns } = sheet.fields[key] || { state: "missing" as const, columns: mapping.columns };
   const cell = cellName(columns, sheet, key === "location" ? " + " : " or ");
   switch (state) {
-    case "sheet": return fromCell(columns, sheet, key === "archived" ? "Read from this Smartsheet cell. Unticked there means archived here." : undefined);
+    case "sheet": return fromCell(columns, sheet, key === "archived" ? "Read from this Smartsheet cell. Unticked there means archived here."
+      : key === "name" && project.title && project.title !== project.name ? `The sheet says “${project.name}”. The portal shows its state separately and tidies the name.`
+      : key === "request.sheetStatus" && project.request?.sheetStatus ? `The sheet says “${project.request.sheetStatus}”.` : undefined);
     case "empty": return fromCell(columns, sheet, "This Smartsheet cell is blank.");
     case "changed": return inPortal(`Smartsheet has a different value in ${cell}.`, [sheet]);
     case "blank":

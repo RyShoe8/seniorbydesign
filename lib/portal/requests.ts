@@ -21,12 +21,28 @@ export function currentScopes(project: Pick<Project, "scopes" | "request">) {
   const references = project.request?.quoteReferences;
   return references ? project.scopes.filter(scope => references.includes(scope.quote)) : project.scopes;
 }
+/** The sheet's shorthand spelled out. Anything not listed only loses its number and gets even spacing. */
+const SHEET_WORDS: Record<string, string> = {
+  "ntq need to quote": "Need to quote", "quoted pend approval": "Quoted / Pending approval", "invoiced np": "Invoiced / Not paid",
+  "ord paid": "Ordered / Paid", rush: "Rush", "prep for install": "Preparing for install", "ffe pres": "FF&E presentation",
+  "design dev": "Design development", "contract doc": "Contract documents", "const admin": "Construction administration",
+};
 /**
- * The stage people read. On a project linked to Smartsheet it is the sheet's Status, word for word,
- * so the portal and the sheet always say the same thing. Other projects show the stage set in the portal.
+ * A Status or Project Phase from the sheet as people read it: "4. Quoted/ Pend Approval" is shown as
+ * "Quoted / Pending approval". For display only. The stored text drives the sheet's automations and the
+ * portal's stage and payment, so it must stay as the sheet has it.
  */
-export function stageLabel(project: Pick<Project, "request">) {
+export function sheetText(value = "") {
+  const text = value.trim().replace(/^\d+\s*\.\s*/, "");
+  return SHEET_WORDS[text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()] || text.replace(/\s*\/\s*/g, " / ");
+}
+/** The sheet's Status exactly as written, or the stage set in the portal for a project with no sheet row. */
+export function recordedStage(project: Pick<Project, "request">) {
   return project.request?.sheetStatus?.trim() || project.request?.stage || "";
+}
+/** The stage people read. On a project linked to Smartsheet it says what the sheet's Status says. */
+export function stageLabel(project: Pick<Project, "request">) {
+  return sheetText(recordedStage(project));
 }
 export function projectPhase(project: Pick<Project, "request">) {
   return stageLabel(project) || "Not recorded";

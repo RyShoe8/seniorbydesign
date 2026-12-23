@@ -1,6 +1,6 @@
 // Quote files and where each quote stands. Safe to use in the browser.
 import type { PortalDocument, Project, Scope } from "./types";
-import { currentScopes, quoteReady } from "./requests";
+import { currentScopes, quoteReady, sheetText } from "./requests";
 
 export const careTypes = [
   { code: "ALL", label: "Whole project" },
@@ -76,7 +76,7 @@ export function quoteHistory(project: Parameters<typeof quoteReady>[0] & Pick<Pr
     } else if (event.action === "reopen") add({ ...base, title: `SBD asked ${toClient} to review quote ${quote} again`, note: event.note, with: "client" });
     else if (event.action === "request-changes") add({ ...base, title: `${client} asked for changes to quote ${quote}`, note: event.note, with: "sbd" });
     else if (event.action === "approve") add({ ...base, title: `${client} approved quote ${quote}`, with: "sbd" });
-    else if (event.sheetStatus) add({ id: event._id, at: event.at, title: `Smartsheet status changed to \u201c${event.sheetStatus}\u201d`, sheet: true });
+    else if (event.sheetStatus) add({ id: event._id, at: event.at, title: `Smartsheet status changed to \u201c${sheetText(event.sheetStatus)}\u201d`, sheet: true });
   }
   // Quotes sent or approved before the portal kept a history.
   for (const scope of project.scopes) {

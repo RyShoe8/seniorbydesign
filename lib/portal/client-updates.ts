@@ -1,6 +1,6 @@
 import { collections, transaction } from "./db";
-import { clientEmailsOn, deliverSafely, longDate, projectClients, queueEmails } from "./notifications";
-import { orderStatusText, paymentStatusText, stageLabel } from "./requests";
+import { clientEmailsOn, deliverSafely, longDate, projectClients, projectName, queueEmails } from "./notifications";
+import { orderStatusText, paymentStatusText, recordedStage, sheetText } from "./requests";
 import { isComplete } from "./spaces";
 import { sharepointConfigured } from "../sharepoint/client";
 import type { Project } from "./types";
@@ -12,8 +12,8 @@ export type ClientNotified = NonNullable<Project["clientNotified"]>;
 
 export const clientView = (project: Pick<Project, "request" | "payment" | "paymentDetail" | "order" | "orderDetail" | "install">): Required<ClientNotified> => ({
   v: VIEW,
-  // The same words the client sees: the sheet's Status on linked projects.
-  stage: stageLabel(project),
+  // Kept as the sheet has it, so rewording how a status is shown never looks like a change to announce.
+  stage: recordedStage(project),
   phase: project.request?.projectPhase || "",
   note: (project.request?.clientNotes || "").trim(),
   payment: paymentStatusText(project),
@@ -24,8 +24,8 @@ export const clientView = (project: Pick<Project, "request" | "payment" | "payme
 /** The changes a client should hear about. Anything not recorded last time is only noted, never announced. */
 export function clientChanges(prior: ClientNotified, now: Required<ClientNotified>) {
   const lines: string[] = [];
-  if (now.stage && now.stage !== prior.stage) lines.push(`Status: ${now.stage}`);
-  if (now.phase && now.phase !== prior.phase) lines.push(`Project phase: ${now.phase}`);
+  if (now.stage && now.stage !== prior.stage) lines.push(`Status: ${sheetText(now.stage)}`);
+  if (now.phase && now.phase !== prior.phase) lines.push(`Project phase: ${sheetText(now.phase)}`);
   // A late payment is a conversation for a person to have, not an automatic email.
   if (prior.payment !== undefined && now.payment !== prior.payment && now.payment !== "Overdue") lines.push(`Payment: ${now.payment}`);
   if (prior.order !== undefined && now.order !== prior.order) lines.push(`Order: ${now.order}`);
@@ -52,6 +52,7 @@ export async function announceProject(projectId: string, { quiet = false } = {})
     const { lines, note } = prior ? clientChanges(prior, now) : { lines: [], note: "" };
     const tell = !quiet && !project.archived && clientEmailsOn() && (lines.length || note);
     const to = tell ? (await projectClients(project)).map((client) => client.email) : [];
+    const title = await projectName(project);
     const queued = await transaction(async (session) => {
       // Only one of two overlapping saves announces a change.
       const claimed = await c.projects.updateOne(
@@ -60,7 +61,7 @@ export async function announceProject(projectId: string, { quiet = false } = {})
       );
       if (!claimed.matchedCount || !to.length) return [];
       return queueEmails([{ projectId, action: "project-update", audience: "client", to, notice: {
-        subject: `Update on ${project.name}`, heading: `An update on ${project.name}`,
+        subject: `Update on ${title}`, heading: `An update on ${title}`,
         intro: "Senior By Design has updated your project. Here is what changed.",
         ...(lines.length ? { listTitle: "What changed", list: lines } : {}),
         ...(note ? { note: `A note from SBD: ${note}` } : {}),
@@ -121,12 +122,13 @@ export async function announceSharedItems(until = Infinity, now = new Date()) {
       const settled = new Date(now.getTime() - QUIET_MINUTES * 60_000).toISOString();
       if (!fresh.length || fresh.some((item) => item.at > settled)) continue;
       const to = clientEmailsOn() ? (await projectClients(project)).map((client) => client.email) : [];
+      const title = await projectName(project);
       const extra = fresh.length - MAX_LISTED;
       await transaction(async (session) => {
         const claimed = await store.updateOne({ _id: project._id, ids: prior }, { $set: { ids: [...prior, ...fresh.map((item) => item.id)] } }, { session });
         if (!claimed.matchedCount || !to.length) return;
         await queueEmails([{ projectId: project._id, action: "shared-items", audience: "client", to, notice: {
-          subject: `New in your portal: ${project.name}`, heading: `New for ${project.name}`,
+          subject: `New in your portal: ${title}`, heading: `New for ${title}`,
           intro: "Senior By Design has added to your project. You can open everything below in your portal.",
           listTitle: "What's new",
           list: [...fresh.slice(0, MAX_LISTED).map((item) => item.line), ...(extra > 0 ? [`And ${extra} more`] : [])],
