@@ -46,7 +46,7 @@ export async function POST(request: Request) {
         const root = await folderOf(project);
         const contentHash = createHash("sha256").update(bytes).digest("hex");
         const same = project.documents.find((doc) => doc.category === "Quotes" && !doc.historical && doc.contentHash === contentHash);
-        if (same) throw new PortalError(same.removed ? `This file is already here as ${same.name}, under removed files. Put it back instead.` : `This file is already here as ${same.name}.`, 409);
+        if (same) throw new PortalError(same.removed ? `This file is already here as ${same.name}, under skipped files. Put it back instead.` : `This file is already here as ${same.name}.`, 409);
         const { saved, problem } = await trySave(root, name, bytes);
         const url = saved?.url || sourceUrl(`${root}/${name}`);
         // Read again: saving to SharePoint takes long enough for someone else to change the project.

@@ -13,7 +13,7 @@ for (const extension of [".ts", ".tsx"]) require.extensions[extension] = (module
   module._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText, filename);
 };
 const { decidingScopes, finallyApproved, missingBeforeRelease, pipelineGroups, pipelineGroupIndex, projectAction, projectStage, projectWorkflow, stageLabel } = require("../lib/portal/requests.ts");
-const { guessKind, quoteHistory, quotesStatus } = require("../lib/portal/quotes.ts");
+const { guessKind, quoteHistory, quotesSkipped, quotesStatus } = require("../lib/portal/quotes.ts");
 const { operationalFields, quickUpdate } = require("../lib/portal/project-fields.ts");
 const { clientChanges, clientView } = require("../lib/portal/client-updates.ts");
 const { visibleEvents } = require("../lib/portal/visibility.ts");
@@ -139,4 +139,13 @@ test("contract and bill of lading come from the sheet, and clearing the cell cle
   // A date typed in the portal survives a blank cell.
   const typed = read(project({ milestones: { contractSigned: "2026-12-01" } }), { name: "Phoenix" }, null, null);
   assert.equal(typed.project.milestones.contractSigned, "2026-12-01");
+});
+
+test("a project has nothing to send once staff skip its last quote file, until another arrives", () => {
+  const skipped = { ...doc("d1"), removed: true, skipped: true }, turnedDown = { ...doc("d2"), removed: true };
+  assert.equal(quotesSkipped(project({ documents: [skipped, doc("d2")] })), false, "one file is still waiting");
+  assert.equal(quotesSkipped(project({ documents: [skipped, turnedDown] })), true);
+  assert.equal(quotesSkipped(project({ documents: [turnedDown] })), false, "a file from another project in a shared folder isn't a decision about this quote");
+  assert.equal(quotesSkipped(project({ documents: [] })), false);
+  assert.equal(quotesSkipped(project({ documents: [skipped, doc("d3")] })), false, "a new file brings it back");
 });

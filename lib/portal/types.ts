@@ -70,6 +70,8 @@ export interface PortalDocument {
   hidden?: boolean;
   /** A quote file SBD took off the list of quotes to send. Staff can put it back. */
   removed?: boolean;
+  /** Staff chose not to send this quote file, rather than it being turned down for a shared folder. */
+  skipped?: boolean;
   /** It was already hidden from clients when it was taken out of the project, so it stays hidden if it is brought back. */
   hiddenBefore?: boolean;
   /** Uploaded in the portal but not saved to the project's SharePoint folder yet. */

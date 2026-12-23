@@ -270,7 +270,7 @@ test("file tools ignore old SharePoint review queues and keep manual import avai
     assert.match(html, presentation ? /Add presentation/ : /Add file/);
   }
 });
-test("staff see unsent quote files with send and remove; clients see only their own decision", () => {
+test("staff see unsent quote files with send and skip; clients see only their own decision", () => {
   const data = { ...project, documents: [...project.documents,
     { id: "new", name: "Quote 748 AL.pdf", category: "Quotes", historical: false, hidden: true },
     { id: "gone", name: "Quote old.pdf", category: "Quotes", historical: false, hidden: true, removed: true },
@@ -279,7 +279,7 @@ test("staff see unsent quote files with send and remove; clients see only their 
   const staff = render(ProjectRequestsQuotes, { project: data, staff: true, actor: null, busy: false, workflow() {}, events: [] });
   assert.match(staff, /Waiting on client/);
   assert.equal((staff.match(/>Send to client</g) || []).length, 2);
-  assert.match(staff, /Removed files \(1\)/); assert.match(staff, /Save to SharePoint/); assert.match(staff, /Upload quote/);
+  assert.match(staff, /Skipped files \(1\)/); assert.match(staff, /Save to SharePoint/); assert.match(staff, /Upload quote/);
   assert.match(staff, /Approved budget/); assert.doesNotMatch(staff, />Approve quote</);
   const client = render(ProjectRequestsQuotes, { project, staff: false, actor, busy: false, workflow() {}, events: [] });
   assert.match(client, /Waiting for your approval/); assert.doesNotMatch(client, /SharePoint|\$42,000/);
