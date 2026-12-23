@@ -7,8 +7,8 @@ import { createHash } from "crypto";
 import { collections, transaction } from "../portal/db";
 import { PortalError, showsInPortal } from "../portal/policy";
 import type { Actor, PortalDocument, Project } from "../portal/types";
-import { newerFile, sameAddress, sourcePath, versionsOf, type ScannedFile } from "./files";
-import { matchFolder, type FolderEntry } from "./match";
+import { newerFile, newerVersion, sameAddress, sourcePath, versionsOf, type ScannedFile } from "./files";
+import { matchFolder, revisionNumber, type FolderEntry } from "./match";
 import { sortProject, suggestProject, versionKey, type Suggestion } from "./sort";
 
 export interface FileChoice {
@@ -18,8 +18,12 @@ export interface FileChoice {
 }
 /** "restore" takes back rejections; "ask" takes back a folder's approval, so new files in it wait again. */
 export type Decision = "approved" | "rejected" | "restore" | "ask";
-/** "older" files are earlier versions, or second copies, of another file on the list. Nobody has to decide them. */
-export type FileState = "waiting" | "older" | "elsewhere" | "approved" | "rejected";
+/**
+ * Staff only have to look at "waiting" files, which look like this project's, and "misplaced" ones, which are in this
+ * project but look like another's. "unsure" files could be anyone's, "older" ones are earlier versions or second copies
+ * of another file, and "elsewhere" ones look like another project's. Those three can be left alone.
+ */
+export type FileState = "waiting" | "misplaced" | "unsure" | "older" | "elsewhere" | "approved" | "rejected";
 const lower = (path: string) => path.replace(/\/+$/, "").toLowerCase();
 const choiceId = (projectId: string, path: string) => createHash("sha256").update(`${projectId}\n${lower(path)}`).digest("hex");
 const choiceStore = async () => (await collections()).db.collection<FileChoice>("portalFileChoices");
@@ -49,7 +53,7 @@ export function choiceFor(choices: FileChoice[], projectId: string, path: string
 
 export interface SortedFile {
   path: string; name: string; folder: string; category: string; state: FileState;
-  /** A copy is already in this project. */
+  /** This file is the current version of a document in this project. */
   here: boolean; suggestion: Suggestion; by?: string;
   /** For an "older" file, the one to use instead. */
   instead?: { name: string; folder: string; copy: boolean; approved: boolean };
@@ -59,12 +63,16 @@ export function sortFiles(project: Project, sharing: Project[], files: ScannedFi
   const sorted = files.map((file): SortedFile => {
     const path = sourcePath(file.url), inside = path.slice(root.length + 1);
     const suggestion = suggestProject(inside, candidates), found = choiceFor(choices, project._id, path), choice = found?.choice === "waiting" ? undefined : found;
-    const here = project.documents.some((doc) => sameAddress(doc.url, file.url)), mine = suggestion.projectId === project._id;
+    const copies = project.documents.filter((doc) => sameAddress(doc.url, file.url)), mine = suggestion.projectId === project._id;
+    const here = copies.some((doc) => !doc.historical && !doc.removed);
+    // A quote the client was sent can't be taken out, so it is never offered.
+    const sent = copies.some((doc) => versionsOf(project.documents, doc).some((version) => project.scopes.some((scope) => scope.documentId === version.id)));
+    const others = suggestion.projectId ? !mine : Boolean(suggestion.fits && !suggestion.fits.includes(project._id)) || Boolean(suggestion.notFor?.ids.includes(project._id));
     const taken = sharing.some((other) => other._id !== project._id && choiceFor(choices, other._id, path)?.choice === "approved");
     const state: FileState = choice ? choice.choice as "approved" | "rejected"
       // Alone in its folder, a project gets every file. A copy that was already here and fits here stays.
-      : sharing.length < 2 || (here && mine) ? "approved"
-      : here || mine || (!suggestion.projectId && !taken && !suggestion.notFor?.ids.includes(project._id)) ? "waiting" : "elsewhere";
+      : sharing.length < 2 || (copies.length > 0 && mine) ? "approved"
+      : mine ? "waiting" : here ? (others && !sent ? "misplaced" : "unsure") : others || taken ? "elsewhere" : "unsure";
     return { path, name: file.name, folder: inside.split("/").slice(0, -1).join("/"), category: file.category, state, here, suggestion, ...(choice ? { by: choice.by } : {}) };
   });
   // The same file saved in two folders is asked about once: the copy already decided, or else the first by folder.
@@ -75,9 +83,16 @@ export function sortFiles(project: Project, sharing: Project[], files: ScannedFi
     .sort((a, b) => decided(a) - decided(b) || sorted[a].path.localeCompare(sorted[b].path))[0]);
   const keys = files.map((file) => versionKey(file.name, file.category, candidates));
   const usable = all.filter((at) => sorted[keeper[at]].state !== "rejected");
+  // A file with no category replaces another only when its name has a revision number, and never one that has a category.
+  const replaces = (other: number, at: number) => Boolean(files[other].category) || (!files[at].category && revisionNumber(files[other].name) !== null);
+  // Documents already in this project count too, wherever they came from.
+  const current = project.documents.filter((doc) => !doc.historical && !doc.removed && doc.category !== "Quotes")
+    .map((doc) => ({ name: doc.name, key: versionKey(doc.name, doc.category, candidates), rev: doc.sourceRev, modified: doc.sourceModified }));
   return sorted.map((file, at) => {
-    if (file.state !== "waiting" || file.here) return file;
-    const newest = usable.filter((other) => keys[at] && keys[other] === keys[at]).reduce((best, other) => newerFile(files[other], files[best]) ? other : best, at);
+    if (!["waiting", "unsure"].includes(file.state) || file.here) return file;
+    const inProject = current.find((doc) => doc.key === keys[at] && newerVersion(doc, files[at]) && (files[at].category || doc.rev !== undefined || revisionNumber(doc.name) !== null));
+    if (inProject) return { ...file, state: "older", instead: { name: inProject.name, folder: "", copy: false, approved: true } };
+    const newest = usable.filter((other) => other === at || (keys[other] === keys[at] && replaces(other, at))).reduce((best, other) => newerFile(files[other], files[best]) ? other : best, at);
     const copy = keeper[at] !== at, instead = copy ? keeper[at] : keeper[newest];
     if (instead === at) return file;
     const { name, folder, state } = sorted[instead];
@@ -85,7 +100,7 @@ export function sortFiles(project: Project, sharing: Project[], files: ScannedFi
   });
 }
 
-/** Keeps only the files a project may take, and counts the ones staff still have to decide. */
+/** Keeps only the files a project may take, and counts the suggestions staff still have to decide. */
 export async function approvedFiles(project: Project, root: string, scanned: ScannedFile[], index: FolderEntry[]) {
   const sharing = await sharingProjects(project, root, index);
   if (sharing.length > 1) await (await folderStore()).updateOne({ _id: lower(root) }, { $set: { at: new Date(), files: scanned } }, { upsert: true });
@@ -126,12 +141,14 @@ function applyToCopies(project: Project, choices: FileChoice[], changed: { path:
     if (choice === "rejected" && !doc.removed) {
       const sent = project.scopes.find((scope) => scope.documentId && versions.some((version) => version.id === scope.documentId));
       if (sent) throw new PortalError(`${doc.name} was sent to the client as quote ${sent.quote}, so it can't be rejected here. Nothing was changed.`, 409);
-      for (const version of versions) Object.assign(version, { hidden: true, removed: true });
+      // Remembered, so bringing it back never shows clients something staff had hidden.
+      for (const version of versions) Object.assign(version, { ...(version.hidden ? { hiddenBefore: true } : {}), hidden: true, removed: true });
       touched = true;
     } else if (choice !== "rejected" && doc.removed) {
       for (const version of versions) {
         delete version.removed;
-        if (["Presentations", "Documents"].includes(version.category)) delete version.hidden;
+        if (["Presentations", "Documents"].includes(version.category) && !version.hiddenBefore) delete version.hidden;
+        delete version.hiddenBefore;
       }
       touched = true;
     }

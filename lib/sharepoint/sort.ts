@@ -12,6 +12,8 @@ import { documentFamily } from "./match";
 export interface SortProject { id: string; name: string; quotes: string[] }
 export interface Suggestion {
   projectId: string | null; reason: string;
+  /** When several projects fit equally well, which ones. */
+  fits?: string[];
   /** Projects the file can't belong to because it names only another care type, and why. */
   notFor?: { ids: string[]; reason: string };
 }
@@ -53,12 +55,12 @@ const quoted = (word: string, name: string) => {
 
 /**
  * Files with the same key are versions of one document. A quote's versions are often named differently, so only its
- * number and any words that aren't in a project's name count. Null for files the portal can't put in a category.
+ * number and any words that aren't in a project's name count. Files the portal can't put in a category count as
+ * documents: "DESIGN PLANS REV.1" is a version of a document only when it is saved in a folder such as Share External.
  */
 export function versionKey(name: string, category: string, projects: SortProject[]) {
-  if (!category) return null;
   const family = documentFamily(name.replace(/_/g, " "));
-  if (category !== "Quotes") return `${category}:${family}`;
+  if (category !== "Quotes") return `${category || "Documents"}:${family}`;
   const known = new Set(projects.flatMap((project) => parts(project.name)));
   const words = family.split(" ").filter((word) => !PLAIN.has(word) && !known.has(parts(word)[0]));
   return words.some((word) => /^\d{3,}$/.test(word)) ? `Quotes:${words.sort().join(" ")}` : `Quotes:${family}`;
@@ -73,7 +75,7 @@ export function suggestProject(path: string, projects: SortProject[]): Suggestio
       return owners.length === 1 ? [{ number, id: owners[0].id }] : [];
     });
     if (new Set(found.map((entry) => entry.id)).size === 1) return { projectId: found[0].id, reason: `Quote ${found[0].number} in the ${where}` };
-    if (found.length) return { projectId: null, reason: "Names quotes from more than one project" };
+    if (found.length) return { projectId: null, reason: "Names quotes from more than one project", fits: [...new Set(found.map((entry) => entry.id))] };
   }
   const unknown = classifyFile(file, folders).category === "Quotes" && /(?:quote|proposal)\D{0,4}(\d{3,})/i.exec(file.replace(/_/g, " ").replace(DATES, " "))?.[1];
   if (unknown) return { projectId: null, reason: `Quote ${unknown} is not on any of these projects` };
@@ -101,7 +103,7 @@ export function suggestProject(path: string, projects: SortProject[]): Suggestio
     const places = [hits.some((hit) => inFile.has(hit)) && "name", hits.some((hit) => !inFile.has(hit)) && "folder"].filter(Boolean).join(" and ");
     return { projectId: project.id, reason: `${hits.map((hit) => quoted(hit, project.name)).join(" and ")} in the ${places}`, ...notFor };
   }
-  if (best > 0) return { projectId: null, reason: "Fits more than one project", ...notFor };
+  if (best > 0) return { projectId: null, reason: "Fits more than one project", fits: projects.filter((_, index) => scores[index].score === best).map((project) => project.id), ...notFor };
   // Nothing sets it apart, so it most likely belongs to the community's main project, if there is just one.
   const main = projects.filter((project, index) => !telling[index].length && !out.includes(project));
   if (main.length === 1) return { projectId: main[0].id, reason: "Nothing in the name points to another project", ...notFor };

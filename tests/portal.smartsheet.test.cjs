@@ -319,6 +319,9 @@ test("coverage counts projects clients can see, and says why the rest are not co
   assert.deepEqual([result.files.covered, result.files.empty], [2, 1]);
   assert.deepEqual(result.files.gaps.map((gap) => gap.name), ["C", "D", "E"]);
   assert.equal(result.files.gaps[0].reason, "No folder");
+  const shared = (waiting) => portalCoverage([{ ...base, _id: "s", name: "S", smartsheet: { rowId: 6 }, filesFolder: "f", filesSync: { ...ok, shared: true, waiting }, documents: [] }], now).files;
+  assert.match(shared(2).gaps[0].reason, /^2 files suggested/);
+  assert.deepEqual([shared(0).covered, shared(0).gaps], [1, []], "covered once its suggestions are handled");
   assert.equal(result.both, 2);
 });
 

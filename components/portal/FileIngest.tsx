@@ -29,7 +29,7 @@ export default function FileIngest({ project, onChanged, presentation = false }:
   return <div className="portal-file-tools">
     <div className="portal-file-toolbar">
       <div tabIndex={0} data-source="SharePoint: Connection state and the last file-sync check, recorded by the portal."><strong>{configured === null ? "Checking SharePoint…" : configured ? "SharePoint connected" : "Manual import available"}</strong>
-        <small>{sync ? `Checked for changes every minute. Folder last read ${new Date(sync.at).toLocaleString()}` : "No sync recorded yet"}</small>
+        <small>{sync ? `New and changed files are picked up within a minute or two. This folder last needed reading on ${new Date(sync.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}.` : "No sync recorded yet"}</small>
       </div>
       <div className="portal-actions">
         {configured && <button type="button" className="secondary" disabled={busy} onClick={check}>{busy ? "Working…" : "Check for updates"}</button>}

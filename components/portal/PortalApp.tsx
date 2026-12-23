@@ -525,7 +525,7 @@ export default function PortalApp({
             <ProjectProgress project={project} staff={staff} showTimeline={false} />
           </div>
           <nav className="portal-detail-nav portal-project-tabs" aria-label="Project sections">
-            {projectSections.map(([key, label]) => <a key={key} href={`#${key}`} aria-current={detailSection === key ? "page" : undefined} className={detailSection === key ? "active" : ""} onClick={e => { e.preventDefault(); setDetailSection(key); setDetailTarget(""); window.history.pushState(null, "", `#${key}`); }}>{label}{key === "quotes" && (staff ? needsRevision(project) : needsDecision(project)) && <span className="portal-tab-dot"><span className="portal-sr-only"> (action needed)</span></span>}{key === "documents" && project.documents.some(d => !d.historical) && <span className="portal-tab-count">{project.documents.filter(d => !d.historical).length}</span>}</a>)}
+            {projectSections.map(([key, label]) => <a key={key} href={`#${key}`} aria-current={detailSection === key ? "page" : undefined} className={detailSection === key ? "active" : ""} onClick={e => { e.preventDefault(); setDetailSection(key); setDetailTarget(""); window.history.pushState(null, "", `#${key}`); }}>{label}{key === "quotes" && (staff ? needsRevision(project) : needsDecision(project)) && <span className="portal-tab-dot"><span className="portal-sr-only"> (action needed)</span></span>}{key === "documents" && project.documents.some(d => !d.historical && !d.removed) && <span className="portal-tab-count">{project.documents.filter(d => !d.historical && !d.removed).length}</span>}</a>)}
           </nav>
           <div hidden={detailSection !== "overview"}>
           <div className="portal-panel portal-project-context">
