@@ -92,6 +92,8 @@ The sheet's `Status` is not changed by any of this.
 
 "Upload quote" takes a PDF, Word or Excel file of up to 50 MB and adds it to the project's Quotes folder in SharePoint, or to the project folder if there isn't one. It never replaces a file: a repeated name is numbered. This needs the Microsoft app registration to have **write** access to the SBD Files site. Without it, the upload is still kept in the portal, marked "Not in SharePoint yet", with a "Save to SharePoint" button to use once access is granted. With `Sites.Selected`, a Microsoft 365 administrator grants the app the `write` role on that one site.
 
+"Quote and Approval history" lists each handoff between SBD and the client with its date, and who has it now. Request dates come from the sheet or the client's request; quote dates are recorded when staff send a quote and the client asks for changes or approves. Staff also see when the sheet's Status changed, dated when the portal picked it up. A handoff with no record says "Date not recorded".
+
 The rules are in `lib/portal/quotes.ts`. Test them with `node --test tests/portal.requests.test.cjs` and `node --test tests/portal.quotes.local.cjs`.
 
 ## Before and after photos

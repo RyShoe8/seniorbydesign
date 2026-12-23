@@ -271,6 +271,21 @@ test("staff see unsent quote files with send and remove; clients see only their 
   const client = render(ProjectRequestsQuotes, { project, staff: false, actor, busy: false, workflow() {}, events: [] });
   assert.match(client, /Waiting for your approval/); assert.doesNotMatch(client, /SharePoint|\$42,000/);
 });
+test("the quote history dates each handoff and never guesses a missing one", () => {
+  const { quoteHistory } = require("../lib/portal/quotes.ts");
+  const quote = project.scopes[0].quote, data = { ...project, scopes: [{ ...project.scopes[0], approval: "Approved" }], request: { ...project.request, receivedAt: "2026-07-27" } };
+  const event = (action, day, extra = {}) => ({ _id: action + day, action, at: `2026-08-${day}T15:00:00.000Z`, email: "a@sbd.test", quote, ...extra });
+  const events = [event("approve", "20"), event("send-quote", "14"), event("files-imported", "13"), event("request-changes", "12", { note: "Fewer chairs" }), event("send-quote", "10")];
+  const steps = quoteHistory(data, events, true);
+  assert.deepEqual(steps.map(step => [step.at?.slice(0, 10), step.with]), [["2026-07-27", "sbd"], ["2026-08-10", "client"], ["2026-08-12", "sbd"], ["2026-08-14", "client"], ["2026-08-20", "sbd"]]);
+  assert.match(steps[1].title, /^SBD sent quote/); assert.match(steps[3].title, /a revised quote/); assert.equal(steps[2].note, "Fewer chairs");
+  assert.match(quoteHistory(data, events, false).at(-1).title, /^You approved/);
+  // Approved here, but the portal never recorded it being sent.
+  const undated = quoteHistory(data, [event("approve", "20")], true);
+  assert.deepEqual(undated.map(step => step.at?.slice(0, 10)), ["2026-07-27", undefined, "2026-08-20"]);
+  const html = render(ProjectRequestsQuotes, { project: data, staff: true, actor: null, busy: false, workflow() {}, events: [event("approve", "20")] });
+  assert.match(html, /Quote and Approval history/); assert.match(html, /Date not recorded/); assert.doesNotMatch(html, /Background/);
+});
 test("a quote file suggests its number and care type", () => {
   const { guessQuote } = require("../lib/portal/quotes.ts");
   const bare = { scopes: [], request: { quoteReference: "738" } };
