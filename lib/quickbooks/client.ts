@@ -163,7 +163,10 @@ export interface QboInvoice {
   CustomerRef?: Ref; ProjectRef?: Ref; PrivateNote?: string; CustomerMemo?: { value?: string };
   ShipAddr?: Record<string, unknown>; BillAddr?: Record<string, unknown>;
   CustomField?: { Name?: string; StringValue?: string }[];
-  Line?: { Amount?: number; Description?: string; SalesItemLineDetail?: { ItemRef?: Ref } }[];
+  /** Taken on the invoice itself, not as a separate payment. */
+  Deposit?: number;
+  LinkedTxn?: { TxnId?: string; TxnType?: string }[];
+  Line?: { DetailType?: string; Amount?: number; Description?: string; SalesItemLineDetail?: { ItemRef?: Ref } }[];
 }
 export interface QboCustomer { Id: string; DisplayName?: string; FullyQualifiedName?: string; CompanyName?: string; ParentRef?: Ref }
 export const readInvoices = (connection: Connection, since: string) => readAll<QboInvoice>(connection, "Invoice", `TxnDate >= '${since}'`);

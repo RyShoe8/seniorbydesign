@@ -21,6 +21,9 @@ export async function POST(request: Request) {
     switch (data.action) {
       case "match": await decideInvoice(actor, invoice, { action: "match", projectId: String(data.projectId || ""), always: data.always === true }); break;
       case "ignore": case "unmatch": case "mark-sent": case "unmark-sent": await decideInvoice(actor, invoice, { action: data.action }); break;
+      case "asks-for":
+        if (typeof data.deposit !== "boolean") throw new PortalError("Choose a deposit or the full amount");
+        await decideInvoice(actor, invoice, { action: "asks-for", deposit: data.deposit }); break;
       case "sync": await syncQuickBooks(); break;
       case "disconnect":
         if (actor.role !== "admin") throw new PortalError("Administrator required", 403);
