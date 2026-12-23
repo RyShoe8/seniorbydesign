@@ -1,3 +1,4 @@
+import { projectTitle } from "./names";
 import { ObjectId, type ClientSession, type Filter } from "mongodb";
 import { getUsersCollection } from "../db";
 import { sendTransactionalEmail } from "../brevo";
@@ -49,6 +50,11 @@ export async function teamRecipients(): Promise<string[]> {
 
 export interface ClientContact { id: string; email: string; canApprove: boolean }
 /** Verified, active client accounts that can open this project. */
+/** What an email calls a project: the same clean name the portal shows. */
+export async function projectName(project: Pick<Project, "name" | "location" | "companyId">, session?: ClientSession) {
+  const client = await (await collections()).organizations.findOne({ _id: project.companyId }, { session });
+  return projectTitle(project, client?.name);
+}
 export async function projectClients(project: Project): Promise<ClientContact[]> {
   if (project.archived || !showsInPortal(project)) return [];
   const c = await collections();
@@ -147,10 +153,12 @@ const REPORTS: Record<string, { team: string; client: string }> = {
 export function workflowEmails(input: {
   project: Project; event: WorkflowEvent; actor: Pick<Actor, "id" | "email">; staff: boolean;
   organization?: string; clients: ClientContact[]; team: string[];
+  /** The project's name as people read it. See projectName. */
+  title: string;
   /** The report being answered. */
   report?: Pick<WorkflowEvent, "actorId" | "action" | "quote">;
 }): Outgoing[] {
-  const { project, event, actor, staff, clients, team, report } = input;
+  const { project, event, actor, staff, clients, team, report, title } = input;
   const base = { projectId: project._id, action: event.action };
   const approvers = clients.filter((client) => client.canApprove).map((client) => client.email);
   const quote = event.quote ? `Quote ${event.quote}` : "Quote";
@@ -160,9 +168,9 @@ export function workflowEmails(input: {
       if (!scope || scope.approval === "Approved" || !quoteReady(project, scope)) return [];
       const revised = event.action === "send-quote" && scope.revision > 1;
       return [{ ...base, audience: "client", to: approvers, section: "quotes", notice: {
-        subject: `${quote} is ready for your review: ${project.name}`,
+        subject: `${quote} is ready for your review: ${title}`,
         heading: revised ? "Your revised quote is ready" : "Your quote is ready to review",
-        intro: `Senior By Design has ${event.action === "reopen" ? "returned a quote to you for review" : revised ? "sent you a revised quote" : "sent you a quote"} for ${project.name}. You can approve it or request changes in your portal.`,
+        intro: `Senior By Design has ${event.action === "reopen" ? "returned a quote to you for review" : revised ? "sent you a revised quote" : "sent you a quote"} for ${title}. You can approve it or request changes in your portal.`,
         listTitle: "Quote details", list: [`Quote: ${scope.quote}`, `Scope: ${scope.label}`, `Revision: ${scope.revision}`, ...(event.document ? [`Document: ${event.document.name}`] : [])],
         ...(event.action === "send-quote" && event.note ? { note: `Message from SBD: ${event.note}` } : {}),
         button: "Review quote",
@@ -171,9 +179,9 @@ export function workflowEmails(input: {
     if (event.action === "resolve-report" && report) {
       const what = REPORTS[report.action]?.client || "update";
       return [{ ...base, audience: "client", to: clients.filter((client) => client.id === report.actorId).map((client) => client.email), notice: {
-        subject: `SBD answered your ${what}: ${project.name}`,
+        subject: `SBD answered your ${what}: ${title}`,
         heading: `An answer to your ${what}`,
-        intro: `Senior By Design has ${event.resolution === "accepted" ? "accepted" : "declined"} your ${what} for ${project.name}.`,
+        intro: `Senior By Design has ${event.resolution === "accepted" ? "accepted" : "declined"} your ${what} for ${title}.`,
         ...(report.quote ? { listTitle: "Details", list: [`Quote: ${report.quote}`] } : {}),
         note: `SBD's response: ${event.note}`,
         button: "View your project",
@@ -182,14 +190,14 @@ export function workflowEmails(input: {
     return [];
   }
   const requested = (event.after as { requestedDate?: string } | null)?.requestedDate;
-  const title = event.action === "approve" ? `${quote} approved` : event.action === "submit-request" ? "New project request"
+  const heading = event.action === "approve" ? `${quote} approved` : event.action === "submit-request" ? "New project request"
     : event.action === "request-changes" ? `Changes requested on ${quote.toLowerCase()}` : REPORTS[event.action]?.team;
-  if (!title) return [];
+  if (!heading) return [];
   const emails: Outgoing[] = [{ ...base, audience: "team", to: team, replyTo: actor.email, ...(event.quote ? { section: "quotes" } : {}), notice: {
-    subject: `${title}: ${project.name}`, heading: title,
-    intro: `${actor.email}${input.organization ? ` from ${input.organization}` : ""} sent this through the client portal for ${project.name}.`,
+    subject: `${heading}: ${title}`, heading,
+    intro: `${actor.email}${input.organization ? ` from ${input.organization}` : ""} sent this through the client portal for ${title}.`,
     listTitle: "Details", list: [
-      `Project: ${project.name}`,
+      `Project: ${title}`,
       ...(event.quote ? [`Quote: ${event.quote}, revision ${event.revision}`] : []),
       ...(requested ? [`Requested date: ${longDate(requested)}`] : []),
     ],
@@ -199,15 +207,15 @@ export function workflowEmails(input: {
   // The person's own copy is a receipt; the other people who can approve learn the decision was made.
   if (event.action === "approve")
     emails.push({ ...base, audience: "client", to: approvers, notice: {
-      subject: `${quote} approved: ${project.name}`, heading: "Your quote approval is recorded",
-      intro: `${actor.email} approved a quote for ${project.name}. Senior By Design has been notified.`,
+      subject: `${quote} approved: ${title}`, heading: "Your quote approval is recorded",
+      intro: `${actor.email} approved a quote for ${title}. Senior By Design has been notified.`,
       listTitle: "What was approved", list: [`Quote: ${event.quote}`, `Revision: ${event.revision}`, ...(event.document ? [`Document: ${event.document.name}`] : [])],
       button: "View your project",
     } });
   if (event.action === "submit-request")
     emails.push({ ...base, audience: "client", to: clients.filter((client) => client.id === actor.id).map((client) => client.email), notice: {
-      subject: `We received your request: ${project.name}`, heading: "We received your request",
-      intro: `Thank you. Your request for ${project.name} is with the Senior By Design team, and we'll follow up with you.`,
+      subject: `We received your request: ${title}`, heading: "We received your request",
+      intro: `Thank you. Your request for ${title} is with the Senior By Design team, and we'll follow up with you.`,
       note: `Your request: ${event.note}`,
       button: "View your project",
     } });

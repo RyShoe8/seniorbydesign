@@ -19,6 +19,17 @@ export default function ProjectFiles({ project, presentation, admin, staff = adm
       setProblem(error instanceof Error ? error.message : "Please try again");
     } finally { setBusy(""); }
   }
+  // Takes back an approval in a shared folder. The file moves to Rejected files, where it can be brought back.
+  async function reject(file: DisplayProject["documents"][number]) {
+    setBusy(file.id); setProblem("");
+    try {
+      const response = await fetch("/api/portal/shared-files", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ projectId: project._id, choice: "rejected", files: [file.sourceLocation] }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Please try again");
+      await onChanged();
+    } catch (error) { setProblem(error instanceof Error ? error.message : "Please try again"); }
+    finally { setBusy(""); }
+  }
   const relevant = project.documents.filter(file => !(file.removed && file.category !== "Quotes")).filter(file => presentation ? file.category === "Presentations" : file.category !== "Presentations");
   const current = relevant.filter(file => !file.historical);
   const history = relevant.filter(file => file.historical);
@@ -30,6 +41,7 @@ export default function ProjectFiles({ project, presentation, admin, staff = adm
     <div className="portal-file-card-actions">
       {staff && file.hidden && <span className="portal-file-hidden" title="Clients can't see this document or its earlier versions">Hidden from clients</span>}
       {staff && !earlier && <button type="button" className="secondary" disabled={busy !== ""} onClick={() => setHidden(file, !file.hidden)} aria-label={`${file.hidden ? "Show" : "Hide"} ${file.name} ${file.hidden ? "to" : "from"} clients`}>{busy === file.id ? "Saving…" : file.hidden ? "Show to clients" : "Hide from clients"}</button>}
+      {staff && !earlier && !file.removed && project.filesSync?.shared && file.sourceLocation && <button type="button" className="secondary" disabled={busy !== ""} onClick={() => reject(file)} title="Takes this file out of the project. You can bring it back from Rejected files.">Reject<span className="portal-sr-only"> {file.name}</span></button>}
       <a className="portal-link secondary" href={`/api/portal/documents?project=${project._id}&document=${file.id}`} target="_blank" rel="noopener noreferrer" aria-label={`Open ${file.name}${file.revision ? ` version ${file.revision}` : ""}`}>{earlier ? "Open version" : "Open"} ↗</a>
     </div>
   </li>;

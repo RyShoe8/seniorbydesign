@@ -203,19 +203,27 @@ test("files in a shared folder wait for staff", async (t) => {
     assert.deepEqual(visibleDocuments((await get("fee")).documents, false).map((doc) => doc.name).sort(), ["Floor Plan.pdf", "Paint Schedule.pdf"]);
     assert.equal((await review("fee"))["Drawing.pdf"], "approved");
   });
-  await t.test("undoing a rejected folder puts its files back in the waiting list and a copy already here comes back", async () => {
-    const folders = async () => (await reviewFiles(await get("fee"), ROOT, await folderIndex())).folders.map((entry) => [entry.name, entry.state]);
+  await t.test("bringing back a rejected folder or one file in it puts them back in the waiting list, and a copy already here comes back", async () => {
+    const folders = async () => (await reviewFiles(await get("fee"), ROOT, await folderIndex())).folders.map((entry) => entry.name);
     const before = visibleDocuments((await get("fee")).documents, false).map((doc) => doc.name).sort();
     await decide("cab", "rejected", [folder("Carpet and Paint")]);
     assert.equal((await review("cab"))["Floor Plan.pdf"], "rejected");
-    await decide("cab", "undo", [folder("Carpet and Paint")]);
+    await decide("cab", "restore", [file("Carpet and Paint/Floor Plan.pdf")]);
+    assert.deepEqual([(await review("cab"))["Floor Plan.pdf"], (await review("cab"))["Paint Schedule.pdf"]], ["elsewhere", "rejected"], "one file comes back, the rest stay rejected");
+    await decide("cab", "restore", [folder("Carpet and Paint")]);
+    assert.notEqual((await review("cab"))["Paint Schedule.pdf"], "rejected");
     assert.notEqual((await review("cab"))["Floor Plan.pdf"], "rejected");
     await decide("fee", "rejected", [folder("Carpet and Paint")]);
-    assert.deepEqual(await folders(), [["Carpet and Paint", "rejected"]]);
-    assert.deepEqual(visibleDocuments((await get("fee")).documents, false), []);
-    await decide("fee", "undo", [folder("Carpet and Paint")]);
     assert.deepEqual(await folders(), []);
+    assert.deepEqual(visibleDocuments((await get("fee")).documents, false), []);
+    await decide("fee", "restore", [folder("Carpet and Paint")]);
     assert.deepEqual(visibleDocuments((await get("fee")).documents, false).map((doc) => doc.name).sort(), before);
+    await decide("fee", "approved", [folder("Carpet and Paint")]);
+    await decide("fee", "restore", [folder("Carpet and Paint")]);
+    assert.deepEqual(await folders(), ["Carpet and Paint"], "bringing back never takes away an approval");
+    await decide("fee", "ask", [folder("Carpet and Paint")]);
+    assert.deepEqual(await folders(), []);
+    assert.deepEqual(visibleDocuments((await get("fee")).documents, false).map((doc) => doc.name).sort(), before, "files already approved stay");
     await decide("fee", "approved", [folder("Carpet and Paint")]);
   });
   await t.test("a quote the client already has can't be rejected, and nothing is half-done", async () => {

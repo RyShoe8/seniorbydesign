@@ -2,6 +2,7 @@
  * Folders shared by several projects of one client. No file reaches a project from a shared folder until
  * staff approve it there. A choice can cover one file or a whole folder; the closest one to the file wins.
  */
+import { projectTitle } from "../portal/names";
 import { createHash } from "crypto";
 import { collections, transaction } from "../portal/db";
 import { PortalError, showsInPortal } from "../portal/policy";
@@ -11,8 +12,12 @@ import { matchFolder, type FolderEntry } from "./match";
 import { sortProject, suggestProject, versionKey, type Suggestion } from "./sort";
 
 export interface FileChoice {
-  _id: string; projectId: string; path: string; kind: "file" | "folder"; choice: "approved" | "rejected"; by: string; at: Date;
+  _id: string; projectId: string; path: string; kind: "file" | "folder";
+  /** "waiting" is a file or folder brought back from inside a rejected folder, so that it is asked about again. */
+  choice: "approved" | "rejected" | "waiting"; by: string; at: Date;
 }
+/** "restore" takes back rejections; "ask" takes back a folder's approval, so new files in it wait again. */
+export type Decision = "approved" | "rejected" | "restore" | "ask";
 /** "older" files are earlier versions, or second copies, of another file on the list. Nobody has to decide them. */
 export type FileState = "waiting" | "older" | "elsewhere" | "approved" | "rejected";
 const lower = (path: string) => path.replace(/\/+$/, "").toLowerCase();
@@ -53,10 +58,10 @@ export function sortFiles(project: Project, sharing: Project[], files: ScannedFi
   const candidates = sharing.map(sortProject);
   const sorted = files.map((file): SortedFile => {
     const path = sourcePath(file.url), inside = path.slice(root.length + 1);
-    const suggestion = suggestProject(inside, candidates), choice = choiceFor(choices, project._id, path);
+    const suggestion = suggestProject(inside, candidates), found = choiceFor(choices, project._id, path), choice = found?.choice === "waiting" ? undefined : found;
     const here = project.documents.some((doc) => sameAddress(doc.url, file.url)), mine = suggestion.projectId === project._id;
     const taken = sharing.some((other) => other._id !== project._id && choiceFor(choices, other._id, path)?.choice === "approved");
-    const state: FileState = choice ? choice.choice
+    const state: FileState = choice ? choice.choice as "approved" | "rejected"
       // Alone in its folder, a project gets every file. A copy that was already here and fits here stays.
       : sharing.length < 2 || (here && mine) ? "approved"
       : here || mine || (!suggestion.projectId && !taken && !suggestion.notFor?.ids.includes(project._id)) ? "waiting" : "elsewhere";
@@ -86,20 +91,20 @@ export async function approvedFiles(project: Project, root: string, scanned: Sca
   if (sharing.length > 1) await (await folderStore()).updateOne({ _id: lower(root) }, { $set: { at: new Date(), files: scanned } }, { upsert: true });
   const choices = await (await choiceStore()).find({ projectId: { $in: sharing.map((entry) => entry._id) } }).toArray();
   const sorted = sortFiles(project, sharing, scanned, choices, root);
-  return { files: scanned.filter((_, at) => sorted[at].state === "approved"), waiting: sorted.filter((file) => file.state === "waiting").length };
+  return { shared: sharing.length > 1, files: scanned.filter((_, at) => sorted[at].state === "approved"), waiting: sorted.filter((file) => file.state === "waiting").length };
 }
 
-/** A folder approved or rejected as a whole, which also settles files added to it later. */
-export interface DecidedFolder { path: string; name: string; state: FileChoice["choice"]; by: string }
 /** The list staff work through for one project. `shared` is empty when the folder is the project's own. */
 export async function reviewFiles(project: Project, root: string, index: FolderEntry[]) {
   const sharing = await sharingProjects(project, root, index), others = sharing.filter((entry) => entry._id !== project._id);
   if (!others.length) return { shared: [], files: [], folders: [], at: null };
   const saved = await (await folderStore()).findOne({ _id: lower(root) });
   const choices = await (await choiceStore()).find({ projectId: { $in: sharing.map((entry) => entry._id) } }).toArray();
-  const folders: DecidedFolder[] = choices.filter((entry) => entry.projectId === project._id && entry.kind === "folder" && lower(entry.path).startsWith(`${lower(root)}/`))
-    .map(({ path, choice, by }) => ({ path, name: path.slice(root.length + 1), state: choice, by })).sort((a, b) => a.name.localeCompare(b.name));
-  return { shared: others.map(({ _id, name }) => ({ id: _id, name })), folders, files: sortFiles(project, sharing, saved?.files || [], choices, root), at: saved?.at.toISOString() || null };
+  // Folders whose new files arrive without asking.
+  const folders = choices.filter((entry) => entry.projectId === project._id && entry.kind === "folder" && entry.choice === "approved" && lower(entry.path).startsWith(`${lower(root)}/`))
+    .map(({ path }) => ({ path, name: path.slice(root.length + 1) })).sort((a, b) => a.name.localeCompare(b.name));
+  const company = await (await collections()).organizations.findOne({ _id: project.companyId });
+  return { shared: others.map((other) => ({ id: other._id, name: projectTitle(other, company?.name) })), folders, files: sortFiles(project, sharing, saved?.files || [], choices, root), at: saved?.at.toISOString() || null };
 }
 
 /** A file a person added to a project themselves needs no second approval. */
@@ -108,7 +113,7 @@ export async function approveOwnFile(projectId: string, url: string, actor: Acto
   await (await choiceStore()).updateOne({ _id: choiceId(projectId, path) }, { $set: { projectId, path, kind: "file", choice: "approved", by: actor.email, at: new Date() } }, { upsert: true });
 }
 
-/** Rejecting hides a copy that is already in the project; approving it again, or undoing the rejection, brings it back. SharePoint is never changed. */
+/** Rejecting hides a copy that is already in the project; approving or restoring it brings it back. SharePoint is never changed. */
 function applyToCopies(project: Project, choices: FileChoice[], changed: { path: string; kind: FileChoice["kind"] }[]) {
   const documents = structuredClone(project.documents);
   let touched = false;
@@ -134,21 +139,28 @@ function applyToCopies(project: Project, choices: FileChoice[], changed: { path:
   return touched ? documents : null;
 }
 
-/** Records staff's decision on files and folders for one project; "undo" takes a decision back, so they wait again. Approved files arrive with the next check, within about a minute. */
-export async function decideFiles(projectId: string, root: string, index: FolderEntry[], items: { path: string; kind: FileChoice["kind"] }[], choice: FileChoice["choice"] | "undo", actor: Actor) {
+/** Records staff's decision on files and folders for one project. Approved files arrive with the next check, within about a minute. */
+export async function decideFiles(projectId: string, root: string, index: FolderEntry[], items: { path: string; kind: FileChoice["kind"] }[], choice: Decision, actor: Actor) {
   const c = await collections(), store = await choiceStore();
   await transaction(async (session) => {
     const project = await c.projects.findOne({ _id: projectId, archived: false }, { session });
     if (!project) throw new PortalError("Active project not found", 404);
     const at = new Date();
-    if (choice === "undo") await store.deleteMany({ _id: { $in: items.map((item) => choiceId(projectId, item.path)) } }, { session });
-    else await store.bulkWrite(items.map(({ path, kind }) => ({
+    const taken = { restore: ["rejected", "waiting"], ask: ["approved"] } as const;
+    if (choice === "restore" || choice === "ask") {
+      await store.deleteMany({ _id: { $in: items.map((item) => choiceId(projectId, item.path)) }, choice: { $in: [...taken[choice]] } }, { session });
+      // Still inside a rejected folder: note that this part of it is to be asked about.
+      const left = await store.find({ projectId }, { session }).toArray();
+      const inside = choice === "restore" ? items.filter((item) => choiceFor(left, projectId, item.path)?.choice === "rejected") : [];
+      if (inside.length) await store.insertMany(inside.map(({ path, kind }) => ({ _id: choiceId(projectId, path), projectId, path, kind, choice: "waiting" as const, by: actor.email, at })), { session });
+    } else await store.bulkWrite(items.map(({ path, kind }) => ({
       updateOne: { filter: { _id: choiceId(projectId, path) }, update: { $set: { projectId, path, kind, choice, by: actor.email, at } }, upsert: true },
     })), { session });
     // A decision on a folder replaces earlier ones made inside it.
     const all = await store.find({ projectId }, { session }).toArray();
     const folders = items.filter((item) => item.kind === "folder").map((item) => `${lower(item.path)}/`);
-    const old = all.filter((entry) => folders.some((folder) => lower(entry.path).startsWith(folder)));
+    // Bringing a folder back leaves approvals inside it alone, and the other way round.
+    const old = choice === "ask" ? [] : all.filter((entry) => (choice !== "restore" || entry.choice === "rejected") && folders.some((folder) => lower(entry.path).startsWith(folder)));
     if (old.length) await store.deleteMany({ _id: { $in: old.map((entry) => entry._id) } }, { session });
     const documents = applyToCopies(project, all.filter((entry) => !old.includes(entry)), items);
     const saved = await c.projects.updateOne({ _id: projectId, version: project.version }, {

@@ -1,4 +1,5 @@
 "use client";
+import { placeOf, searchName, titleOf } from "@/lib/portal/names";
 import { ask } from "./Ask";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -89,7 +90,7 @@ export function AccessDrawer({
   const [q, search] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const visible = projects.filter((p) => matches(q, p.name, p.location));
+  const visible = projects.filter((p) => matches(q, searchName(p)));
   const wide = all || role === "admin";
   async function save() {
     setError("");
@@ -290,8 +291,8 @@ export function AccessDrawer({
                           }
                         />
                         <span>
-                          {p.name}
-                          <small>{p.location}</small>
+                          {titleOf(p)}
+                          <small>{placeOf(p)}</small>
                         </span>
                       </label>
                     ))}
@@ -368,7 +369,7 @@ function People(props: Group) {
       <div className="access-line">
         <h3>
           {project
-            ? "People with access to " + project.name + " through " + org.name
+            ? "People with access to " + titleOf(project) + " through " + org.name
             : "People & access"}
         </h3>
         <button onClick={() => edit({})}>Invite people</button>
@@ -443,7 +444,7 @@ function People(props: Group) {
               <small>
                 {projects
                   .filter((p) => m.projectIds!.includes(p._id))
-                  .map((p) => p.name)
+                  .map(titleOf)
                   .join(", ")}
               </small>
             )}
@@ -471,7 +472,7 @@ function People(props: Group) {
               <small>
                 {projects
                   .filter((p) => i.projectIds!.includes(p._id))
-                  .map((p) => p.name)
+                  .map(titleOf)
                   .join(", ")}
               </small>
             )}
@@ -574,7 +575,7 @@ export default function OrganizationDirectory(props: Props) {
         ...props.projects
           .filter((p) => belongs(p, o._id))
           .flatMap((p) => [
-            p.name,
+            searchName(p),
             p.request?.contactName,
             p.request?.contactEmail,
           ]),
@@ -709,7 +710,7 @@ export default function OrganizationDirectory(props: Props) {
                   <h3>Project contacts without a membership</h3>
                   {contacts.map((p) => (
                     <p key={p._id}>
-                      {p.name} / {p.request?.contactName} /{" "}
+                      {titleOf(p)} / {p.request?.contactName} /{" "}
                       {p.request?.contactEmail}
                     </p>
                   ))}
@@ -776,7 +777,7 @@ export default function OrganizationDirectory(props: Props) {
                         .filter((p) => !p.archived && p[field] !== id)
                         .map((p) => (
                           <option value={p._id} key={p._id}>
-                            {p.name} / {p.location} /{" "}
+                            {titleOf(p)} / {placeOf(p)} /{" "}
                             {
                               organizations.find((o) => o._id === p[field])
                                 ?.name
@@ -788,7 +789,7 @@ export default function OrganizationDirectory(props: Props) {
                   {candidate && (
                     <>
                       <p>
-                        Moving {candidate.name} removes access through{" "}
+                        Moving {titleOf(candidate)} removes access through{" "}
                         {previous?.name} and shares its existing files and
                         history with everyone who can see all projects at{" "}
                         {org.name}. Operator approval will turn off. For synced
@@ -799,7 +800,7 @@ export default function OrganizationDirectory(props: Props) {
                           if (
                             await ask({
                               title: "Move this project?",
-                              detail: `${candidate.name} moves from ${previous?.name} to ${org.name}.`,
+                              detail: `${titleOf(candidate)} moves from ${previous?.name} to ${org.name}.`,
                               confirm: "Move project",
                             })
                           )
@@ -826,12 +827,12 @@ export default function OrganizationDirectory(props: Props) {
               />
               {!g.projects.length && <p>No active projects.</p>}
               {g.projects
-                .filter((p) => matches(q, p.name, p.location))
+                .filter((p) => matches(q, searchName(p)))
                 .map((p) => (
                   <div className="access-line access-row" key={p._id}>
                     <div>
-                      <strong>{p.name}</strong>
-                      <small>{p.location}</small>
+                      <strong>{titleOf(p)}</strong>
+                      <small>{placeOf(p)}</small>
                     </div>
                     <Link href={`/portal/projects/${encodeURIComponent(p._id)}?${new URLSearchParams({ from: "organizations", account: id })}#contacts`}>
                       Manage project access

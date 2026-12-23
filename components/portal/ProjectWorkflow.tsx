@@ -6,7 +6,7 @@ import type { DisplayProject } from "./PortalWorkspace";
 import { invoiceStateLabel, money } from "./QuickBooksPanel";
 import { displayDate, StatusBadge } from "./PortalWorkspace";
 import { WaitingBadge } from "./ProjectWork";
-import { projectAction, projectInstall, paymentStatusText, orderStatusText, projectPhase, projectWorkflow, paymentLabel, orderLabel, paymentStages, orderStages } from "@/lib/portal/requests";
+import { projectAction, projectInstall, paymentStatusText, orderStatusText, projectPhase, sheetText, projectWorkflow, paymentLabel, orderLabel, paymentStages, orderStages } from "@/lib/portal/requests";
 import { quotesStatus } from "@/lib/portal/quotes";
 
 type Workflow = (action: string, data?: Record<string, unknown>) => Promise<unknown> | undefined;
@@ -16,7 +16,7 @@ export function ProjectProgress({ project, staff = false, showStats = true, show
     {showStats && <div className={`portal-next-action owner-${next.owner}`}><div><WaitingBadge project={project} staff={staff} /><p>{next.label}</p></div>{next.owner !== "none" && <a className="portal-link" href={`#${next.section}`}>{next.cta} →</a>}</div>}
     {showStats && <dl className="portal-project-stats" data-source-project={project._id}>
       <div tabIndex={0} data-source={smartsheetHint("request.stage")}><dt>Stage</dt><dd>{projectPhase(project)}</dd></div>
-      {project.request?.projectPhase && <div tabIndex={0} data-source={smartsheetHint("request.projectPhase")}><dt>Project phase</dt><dd>{project.request.projectPhase}</dd></div>}
+      {project.request?.projectPhase && <div tabIndex={0} data-source={smartsheetHint("request.projectPhase")}><dt>Project phase</dt><dd>{sheetText(project.request.projectPhase)}</dd></div>}
       {quotesStatus(project, staff) && <div tabIndex={0} data-source={smartsheetHint("approval")}><dt>Quote</dt><dd>{quotesStatus(project, staff)}</dd></div>}
       <div tabIndex={0} data-source={smartsheetHint("payment")}><dt>Payment</dt><dd>{paymentStatusText(project)}</dd></div>
       <div tabIndex={0} data-source={smartsheetHint("order")}><dt>Order</dt><dd>{orderStatusText(project)}</dd></div>

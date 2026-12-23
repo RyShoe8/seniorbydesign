@@ -1,10 +1,10 @@
 "use client";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import type { DecidedFolder, SortedFile } from "@/lib/sharepoint/shared";
+import type { SortedFile } from "@/lib/sharepoint/shared";
 import { ask } from "./Ask";
 import type { DisplayProject } from "./PortalWorkspace";
 
-type Review = { shared: { id: string; name: string }[]; files: SortedFile[]; folders: DecidedFolder[]; at: string | null };
+type Review = { shared: { id: string; name: string }[]; files: SortedFile[]; folders: { path: string; name: string }[]; at: string | null };
 type Decision = "approved" | "rejected";
 const count = (total: number, one: string) => `${total} ${one}${total === 1 ? "" : "s"}`;
 const list = (names: string[]) => names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
@@ -22,15 +22,15 @@ export default function SharedFiles({ project, onChanged }: { project: DisplayPr
     if (!response.ok) throw new Error(data.error);
     setReview(data);
   }, [project._id]);
-  useEffect(() => { load().catch((error) => setProblem(error instanceof Error ? error.message : "The shared files could not be loaded")); }, [load, project.filesSync?.at]);
+  useEffect(() => { load().catch((error) => setProblem(error instanceof Error ? error.message : "The shared files could not be loaded")); }, [load, project.filesSync?.at, project.version]);
   if (!review?.shared.length) return problem ? <p role="alert" className="portal-alert">{problem}</p> : null;
 
   const files = review.files, waiting = files.filter((file) => file.state === "waiting"), elsewhere = files.filter((file) => file.state === "elsewhere"), older = files.filter((file) => file.state === "older");
-  const here = (file: SortedFile) => file.suggestion.projectId === project._id;
+  const rejected = files.filter((file) => file.state === "rejected"), here = (file: SortedFile) => file.suggestion.projectId === project._id;
   const suggested = waiting.filter(here), folders = [...new Set(waiting.map((file) => file.folder))].sort();
   const nameOf = (id: string | null) => review.shared.find((other) => other.id === id)?.name;
 
-  async function decide(choice: Decision | "undo", target: { files?: string[]; folders?: string[] }, done: string) {
+  async function decide(choice: Decision | "restore" | "ask", target: { files?: string[]; folders?: string[] }, done: string) {
     setWorking(true); setMessage(""); setProblem("");
     try {
       const response = await fetch("/api/portal/shared-files", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ projectId: project._id, choice, ...target }) });
@@ -43,7 +43,8 @@ export default function SharedFiles({ project, onChanged }: { project: DisplayPr
   }
   const one = (file: SortedFile, choice: Decision) => decide(choice, { files: [file.path] }, `${file.name} was ${choice}.`);
   const pathOf = (name: string) => files.find((file) => file.folder === name)!.path.split("/").slice(0, -1).join("/");
-  async function folder(name: string, choice: Decision, path = pathOf(name)) {
+  async function folder(name: string, choice: Decision) {
+    const path = pathOf(name);
     const total = files.filter((file) => file.folder === name || file.folder.startsWith(`${name}/`)).length;
     if (await ask({
       title: `${choice === "approved" ? "Approve" : "Reject"} the ${name} folder?`,
@@ -64,9 +65,10 @@ export default function SharedFiles({ project, onChanged }: { project: DisplayPr
     ? `Same file as the one in ${instead.folder || "the main folder"}` : `Older version of ${instead.name}`;
   // Once the newer version is approved, an older presentation or document would not be added.
   const olderActions = ({ instead, category }: SortedFile): Decision[] => instead?.approved && (instead.copy || ["Presentations", "Documents"].includes(category)) ? [] : ["approved"];
+  const fileLink = (file: SortedFile) => <a className="portal-quote-file" href={link(file.path)} target="_blank" rel="noopener noreferrer">{file.name}<span className="portal-sr-only"> (opens in SharePoint, in a new tab)</span></a>;
   const row = (file: SortedFile, note: ReactNode, actions: Decision[]) => <li className="portal-file-card" key={file.path}>
     <div className="portal-file-card-copy">
-      <a className="portal-quote-file" href={link(file.path)} target="_blank" rel="noopener noreferrer">{file.name}<span className="portal-sr-only"> (opens in SharePoint, in a new tab)</span></a>
+      {fileLink(file)}
       <span>{kind(file)}{file.here ? " · Already in this project" : ""}</span>
       <span>{note}</span>
     </div>
@@ -105,21 +107,21 @@ export default function SharedFiles({ project, onChanged }: { project: DisplayPr
       <ul className="portal-file-list">{older.map((file) => row(file, whyOlder(file), olderActions(file)))}</ul></details>}
     {elsewhere.length > 0 && <details className="portal-file-history"><summary>Probably another project&apos;s ({elsewhere.length})</summary>
       <ul className="portal-file-list">{elsewhere.map((file) => row(file, why(file), ["approved"]))}</ul></details>}
-    {(["rejected", "approved"] as const).map((state) => {
-      const chosen = files.filter((file) => file.by && file.state === state), whole = review.folders.filter((entry) => entry.state === state);
-      const word = state === "approved" ? "Approved" : "Rejected", other: Decision = state === "approved" ? "rejected" : "approved";
-      return (chosen.length > 0 || whole.length > 0) && <details className="portal-file-history" key={state}><summary>{word} ({count(chosen.length, "file")}{whole.length ? `, ${count(whole.length, "folder")}` : ""})</summary>
-        {state === "rejected" && <p className="portal-muted">Nothing here is deleted. Approve a file or folder to bring it back. Undo puts a folder&apos;s files back in the waiting list, so you can decide them one by one.</p>}
-        <ul className="portal-file-list">
-          {whole.map((entry) => <li className="portal-file-card" key={entry.path}>
-            <div className="portal-file-card-copy"><strong>{entry.name} folder</strong><span>{word} by {entry.by}. New files added to it are {state} too.</span></div>
-            <div className="portal-file-card-actions">
-              <button type="button" className="secondary" disabled={working} onClick={() => decide("undo", { folders: [entry.path] }, `The decision on the ${entry.name} folder was undone.`)}>Undo<span className="portal-sr-only"> the decision on the {entry.name} folder</span></button>
-              <button type="button" className="secondary" disabled={working} onClick={() => folder(entry.name, other, entry.path)}>{state === "approved" ? "Reject" : "Approve"} folder<span className="portal-sr-only"> {entry.name}</span></button>
-            </div>
-          </li>)}
-          {chosen.map((file) => row(file, `${word} by ${file.by}${file.folder ? ` · ${file.folder}` : ""}`, [other]))}
-        </ul></details>;
-    })}
+    {rejected.length > 0 && <details className="portal-file-history"><summary>Rejected files ({rejected.length})</summary>
+      <p className="portal-muted">Nothing here is deleted. Bring back a folder or a file to decide it again in the list above. A file that was already in this project goes straight back into it.</p>
+      {[...new Set(rejected.map((file) => file.folder))].sort().map((name) => {
+        const inside = rejected.filter((file) => file.folder === name), label = name || "Main folder";
+        const back = () => name ? decide("restore", { folders: [pathOf(name)] }, `The ${name} folder was brought back.`) : decide("restore", { files: inside.map((file) => file.path) }, `${count(inside.length, "file")} brought back.`);
+        return <div className="portal-rejected-folder" key={name}>
+          <details><summary>{label} ({inside.length})</summary>
+            <ul className="portal-file-list">{inside.map((file) => <li className="portal-file-card" key={file.path}>
+              <div className="portal-file-card-copy">{fileLink(file)}<span>Rejected by {file.by}</span></div>
+              <div className="portal-file-card-actions"><button type="button" className="secondary" disabled={working} onClick={() => decide("restore", { files: [file.path] }, `${file.name} was brought back.`)}>Bring back<span className="portal-sr-only"> {file.name}</span></button></div>
+            </li>)}</ul></details>
+          <button type="button" className="secondary" disabled={working} onClick={back}>Bring back {name ? "folder" : "all"}<span className="portal-sr-only"> {label}</span></button>
+        </div>;
+      })}</details>}
+    {review.folders.length > 0 && <div className="portal-muted portal-approved-folders"><p>New files in these folders are approved automatically:</p>
+      <ul>{review.folders.map((entry) => <li key={entry.path}>{entry.name} <button type="button" className="portal-text-button" disabled={working} onClick={() => decide("ask", { folders: [entry.path] }, `New files in ${entry.name} will wait for approval.`)}>Ask first<span className="portal-sr-only"> for {entry.name}</span></button></li>)}</ul></div>}
   </section>;
 }

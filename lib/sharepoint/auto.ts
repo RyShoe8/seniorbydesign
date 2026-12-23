@@ -73,7 +73,7 @@ export async function syncProjectFiles(project: Project, budget: FileBudget, ind
   const c = await collections();
   // Taken before reading, so a decision made while files are copied is picked up by the next check.
   const at = new Date().toISOString();
-  let added = 0, error = "", more = false, waiting = 0;
+  let added = 0, error = "", more = false, waiting = 0, shared = false;
   try {
     index ??= await folderIndex();
     const found = await findFolder(project, index);
@@ -81,7 +81,7 @@ export async function syncProjectFiles(project: Project, budget: FileBudget, ind
     const root = await checkedProjectFolder(project, found.folder);
     const scanned: ScannedFile[] = await scanFolder(found.folder);
     const approved = await approvedFiles(project, root, scanned, index);
-    waiting = approved.waiting;
+    ({ waiting, shared } = approved);
     const plan = planFiles(project.documents, approved.files);
     for (const file of plan.ingest) {
       if (spent(budget)) { more = true; break; }
@@ -116,7 +116,7 @@ export async function syncProjectFiles(project: Project, budget: FileBudget, ind
     else error = problem instanceof PortalError ? problem.message : "The SharePoint folder could not be read";
   }
   await c.projects.updateOne({ _id: project._id }, {
-    $set: { filesSync: { at, added, more, error, ...(waiting ? { waiting } : {}) } },
+    $set: { filesSync: { at, added, more, error, ...(waiting ? { waiting } : {}), ...(shared ? { shared } : {}) } },
   });
   return { project: project.name, added, more, error };
 }

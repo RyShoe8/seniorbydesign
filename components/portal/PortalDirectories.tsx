@@ -1,4 +1,5 @@
 "use client";
+import { placeOf, titleOf } from "@/lib/portal/names";
 import Link from "next/link";
 import type { DisplayProject } from "./PortalWorkspace";
 import type { Organization } from "@/lib/portal/types";
@@ -17,9 +18,9 @@ export function ApprovalQueue({ projects, organizations, staff = false, organiza
     const action = projectAction(p, staff);
     const decision = waiting.includes(p) || revising.includes(p);
     return <div className="portal-approval-queue-row" key={p._id} data-source-project={p._id}>
-      <div><strong data-source={smartsheetHint("name")}>{p.name}</strong><p>{staff && <><span data-source={smartsheetHint("company")}>{name(p.companyId)}</span> · </>}<span data-source={quotes ? smartsheetHint("quotes") : undefined}>{quotes || "No quote sent yet"}</span></p>{decision && <p>{action.label}</p>}</div>
+      <div><strong data-source={smartsheetHint("name")}>{titleOf(p)}</strong><p>{staff && <><span data-source={smartsheetHint("company")}>{name(p.companyId)}</span> · </>}<span data-source={quotes ? smartsheetHint("quotes") : undefined}>{quotes || "No quote sent yet"}</span></p>{decision && <p>{action.label}</p>}</div>
       <StatusBadge value={quotesStatus(p, staff) || "No quote yet"} />
-      <Link className={`portal-link ${decision && !staff ? "" : "secondary"}`} href={`/portal/projects/${encodeURIComponent(p._id)}?from=approvals${organizationId ? `&organization=${encodeURIComponent(organizationId)}` : ""}#approvals`}>{decision ? action.cta : "Open"} →<span className="portal-sr-only"> {p.name}</span></Link>
+      <Link className={`portal-link ${decision && !staff ? "" : "secondary"}`} href={`/portal/projects/${encodeURIComponent(p._id)}?from=approvals${organizationId ? `&organization=${encodeURIComponent(organizationId)}` : ""}#approvals`}>{decision ? action.cta : "Open"} →<span className="portal-sr-only"> {titleOf(p)}</span></Link>
     </div>;
   };
   return <>

@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { collections, transaction } from "../portal/db";
 import { announceProject, baselineProjects } from "../portal/client-updates";
+import { projectTitle } from "../portal/names";
 import { PortalError, showsInPortal } from "../portal/policy";
 import { normalizedPayment, paymentLabel } from "../portal/requests";
 import type { Project } from "../portal/types";
@@ -263,14 +264,15 @@ export async function quickbooksStatus() {
   const matched = all.filter((invoice) => invoice.projectId);
   const open = all.filter((invoice) => !invoice.projectId && !invoice.ignored);
   const review = open.filter((invoice) => invoice.clientKnown || invoice.candidates.length), other = open.filter((invoice) => !review.includes(invoice));
+  const clients = new Map((await (await collections()).organizations.find({ type: "company" }).toArray()).map((org) => [org._id, org.name]));
   let callback = "";
   try { callback = redirectUri(); } catch { /* Shown as missing on the page. */ }
   return {
     configured: quickbooksConfigured(), connected: Boolean(connection), expired: Boolean(connection?.expired), redirectUri: callback,
     connectedAt: connection?.connectedAt ?? null, connectedBy: connection?.connectedBy ?? "",
     lastSyncAt: saved?.lastSyncAt ?? null, lastError: connection ? saved?.lastError || "" : "",
-    projects: (await projects.find({}).project<{ _id: string; name: string; archived: boolean } & Pick<Project, "smartsheet" | "sheetQuoteRows">>({ name: 1, archived: 1, "smartsheet.snapshot.archived": 1, "sheetQuoteRows.rowId": 1 }).sort({ name: 1 }).toArray())
-      .filter(showsInPortal).map(({ _id, name, archived }) => ({ _id, name, archived })),
+    projects: (await projects.find({}).project<{ _id: string; name: string; archived: boolean } & Pick<Project, "companyId" | "location" | "smartsheet" | "sheetQuoteRows">>({ name: 1, companyId: 1, location: 1, archived: 1, "smartsheet.snapshot.archived": 1, "sheetQuoteRows.rowId": 1 }).toArray())
+      .filter(showsInPortal).map((project) => ({ _id: project._id, title: projectTitle(project, clients.get(project.companyId)), archived: project.archived })).sort((a, b) => a.title.localeCompare(b.title)),
     counts: { matched: matched.length, review: review.length, other: other.length, ignored: all.filter((invoice) => invoice.ignored).length },
     unsent: matched.filter((invoice) => invoice.state === "draft").map(shown),
     review: review.slice(0, MOST).map(shown), matched: matched.slice(0, MOST).map(shown), other: other.slice(0, MOST).map(shown),

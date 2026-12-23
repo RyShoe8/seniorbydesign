@@ -1,5 +1,5 @@
 import { announceProject } from "@/lib/portal/client-updates";
-import { clientEmailsOn, deliverSafely, projectClients, queueEmails, teamRecipients, workflowEmails } from "@/lib/portal/notifications";
+import { clientEmailsOn, deliverSafely, projectClients, projectName, queueEmails, teamRecipients, workflowEmails } from "@/lib/portal/notifications";
 import { collections, transaction } from "@/lib/portal/db";
 import { body, failure, json, requirePortalActor } from "@/lib/portal/server";
 import {
@@ -358,7 +358,7 @@ export async function POST(request: Request) {
       // Queued with the change itself, so an action is never recorded without its emails.
       const organization = membership && (await c.organizations.findOne({ _id: membership.organizationId }, { session }))?.name;
       const emails = await queueEmails(workflowEmails({
-        project, event, actor, staff, organization, report: report || undefined,
+        project, event, actor, staff, organization, report: report || undefined, title: await projectName(project, session),
         clients: clientEmailsOn() ? await projectClients(project) : [], team: staff ? [] : await teamRecipients(),
       }), session);
       return { emails, staff };

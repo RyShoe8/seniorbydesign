@@ -1,9 +1,10 @@
 "use client";
+import { titleOf } from "@/lib/portal/names";
 import { smartsheetHint } from "@/lib/smartsheet/field-hints";
 import { useEffect, useRef, useState } from "react";
 import type { Organization } from "@/lib/portal/types";
 import type { DisplayProject } from "./PortalWorkspace";
-import { orderLabel, orderStages, paymentLabel, paymentStages, presentationStages, requestStages, requestTypes } from "@/lib/portal/requests";
+import { orderLabel, orderStages, paymentLabel, paymentStages, presentationStages, requestStages, requestTypes, sheetText } from "@/lib/portal/requests";
 import { quotesStatus } from "@/lib/portal/quotes";
 
 export function ProjectEditor({ project, organizations, onSaved, buttonLabel }: {
@@ -38,7 +39,7 @@ export function ProjectEditor({ project, organizations, onSaved, buttonLabel }: 
             <fieldset className="portal-form-group"><legend>Project</legend>
               <div className="portal-request-form-grid">
                 <label data-source={smartsheetHint("companyId")}>Client<select data-source={smartsheetHint("companyId")} name="companyId" required defaultValue={project?.companyId || ""} disabled={!!project}><option value="" disabled>Choose a client</option>{organizations.filter(o => o.type === "company" && o.active).map(o => <option key={o._id} value={o._id}>{o.name}</option>)}</select></label>
-                <label data-source={smartsheetHint("name")}>Community / project<input data-source={smartsheetHint("name")} name="name" required maxLength={200} defaultValue={project?.name} /></label>
+                <label data-source={smartsheetHint("name")}>Community / project<input data-source={smartsheetHint("name")} name="name" required maxLength={200} defaultValue={project?.name} />{project && titleOf(project) !== project.name && <small>Keep this exactly as it is on the sheet. The portal shows it as &ldquo;{titleOf(project)}&rdquo;.</small>}</label>
                 {select("type", "Project type", requestTypes, request?.type)}
                 <label data-source={smartsheetHint("location")}>Location<input data-source={smartsheetHint("location")} name="location" required defaultValue={project?.location} /></label>
                 <label data-source={smartsheetHint("operatorId")}>Operator<select data-source={smartsheetHint("operatorId")} name="operatorId" required defaultValue={project?.operatorId || ""}><option value="" disabled>Choose an operator</option>{organizations.filter(o => o.type === "operator" && o.active).map(o => <option key={o._id} value={o._id}>{o.name}</option>)}</select></label>
@@ -54,7 +55,7 @@ export function ProjectEditor({ project, organizations, onSaved, buttonLabel }: 
             <fieldset className="portal-form-group"><legend>Status</legend>
               <div className="portal-request-form-grid">
               {request?.sheetStatus
-                ? <label data-source={smartsheetHint("request.sheetStatus")}>Current stage<input data-source={smartsheetHint("request.sheetStatus")} readOnly value={request.sheetStatus} /><input type="hidden" name="stage" value={request.stage} /><small>From the Status column in Smartsheet. Change it there.</small></label>
+                ? <label data-source={smartsheetHint("request.sheetStatus")}>Current stage<input data-source={smartsheetHint("request.sheetStatus")} readOnly value={sheetText(request.sheetStatus)} /><input type="hidden" name="stage" value={request.stage} /><small>From the Status column in Smartsheet. Change it there.</small></label>
                 : select("stage", "Current stage", requestStages, request?.stage)}
                 {select("presentation", "Presentation", presentationStages, request?.presentation)}
                 <label>Approval<input readOnly value={(project && quotesStatus(project, true)) || "No quote sent"} /><small>Managed in the Quote &amp; approval tab.</small></label>
