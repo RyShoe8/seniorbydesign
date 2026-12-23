@@ -121,15 +121,63 @@ test("the real Phoenix folder: newest versions once, the other care type ruled o
   assert.equal(mc.of(q664old).state, "older");
   assert.equal(mc.of(rev3).suggestion.reason, "“MC” and “FF&E” in the name");
   assert.deepEqual([mc.of("The Phoenix AL Logistics Quote.xlsx").state, mc.of("The Phoenix AL Logistics Quote.xlsx").suggestion.notFor.reason], ["elsewhere", "“AL” in the name"]);
-  assert.equal(run("al").of("The Phoenix AL Logistics Quote.xlsx").state, "waiting", "two AL projects: staff choose");
+  assert.equal(run("al").of("The Phoenix AL Logistics Quote.xlsx").state, "unsure", "two AL projects: staff choose, if they want to");
   assert.equal(run("fee").of("The Phoenix Lake Lanier MC  Window Treatment Workorder.pdf").state, "elsewhere");
-  for (const id of ["mc", "al"]) assert.equal(run(id).of("_2968 LAKE LANIER FFE FLOOR PLAN - AL-MC.pdf").state, "waiting", "a file for both is ruled out for neither");
+  for (const id of ["mc", "al"]) assert.equal(run(id).of("_2968 LAKE LANIER FFE FLOOR PLAN - AL-MC.pdf").state, "unsure", "a file for both is ruled out for neither");
   // Rejecting the newest brings the one before it forward. Rejecting a file settles its copy too.
   const choice = (path, value) => ({ _id: path, projectId: "mc", path: `${root}/${path}`, kind: "file", choice: value, by: "s", at: new Date() });
   assert.ok(run("mc", [choice(rev3, "rejected")]).suggested.includes("Presentations/The Phoenix Lake Lanier MC  FFE Presentation REV 2 .pdf"));
   const copy = run("mc", [choice(june, "rejected")]).of(paths.at(-1));
   assert.deepEqual([copy.state, copy.instead.copy], ["older", true]);
   assert.equal(run("mc", [choice(rev3, "approved")]).of(june).instead.approved, true);
+});
+
+test("the real Design Fee project: one suggestion, five files to take out, and nothing else to decide", () => {
+  const { sortFiles } = require("../lib/sharepoint/shared.ts");
+  const { classifyFile, sourceUrl, SOURCE_ROOT } = require("../lib/sharepoint/files.ts");
+  const root = `${SOURCE_ROOT}/ReNew REIT/Phoenix at Lake Lanier`;
+  const proposal = "SBD_ReNew Reit_The Phoenix Design Proposal 040226.pdf", rev3 = "Share External/_2968 LAKE LANIER DESIGN PLANS REV.3.pdf";
+  const furniture = [
+    "_2968 LAKE LANIER FFE FLOOR PLAN - AL-MC.pdf", "_2968 LAKE LANIER FFE FLOOR PLAN - MC.pdf", "Architectural/_2968 LAKE LANIER FFE FLOOR PLAN.pdf",
+    "Presentations/The Phoenix at Lake Lanier MC FFE Presentation Rev. 1 7-2-26.pdf", "Presentations/The Phoenix Lake Lanier  AL & MC  FFE Presentation REV 3.pdf",
+  ];
+  const plans = ["REV.1", "REV.2pdf"].map((rev) => `Architectural/_2968 LAKE LANIER DESIGN PLANS ${rev}.pdf`).concat("Architectural/_2968 LAKE LANIER DESIGN PLANS.pdf");
+  const june = ["Presentations", "Share External"].map((folder) => `${folder}/The Phoenix at Lake Lanier MC FFE Presentation 6-9-26.pdf`);
+  const unsure = [
+    "The Phoenix AL Logistics Quote.xlsx", ...["ARCH", "ELEC", "MECH", "STRUCT"].map((part) => `Architectural/_2968 LAKE LANIER ALF ${part} 15 0505.pdf`),
+    "Architectural/A1.pdf", "Architectural/Lake Lanier A1 SGFT.pdf", "Quotes/ReNew Reit - SBD GA - The Phoenix @ Lake Lanier Art Plan.pdf",
+  ];
+  const paths = [proposal, rev3, ...furniture, ...plans, ...june, ...unsure];
+  const files = paths.map((path, at) => {
+    const steps = path.split("/"), name = steps.pop();
+    return { name, url: sourceUrl(`${root}/${path}`), category: classifyFile(name, steps.join("/")).category, reason: "", size: 1000 + at, modified: "2026-07-01T00:00:00Z" };
+  });
+  const doc = (path, extra = {}) => ({ id: path, name: path.split("/").pop(), url: sourceUrl(`${root}/${path}`), category: furniture.includes(path) ? "Presentations" : "Documents", historical: false, ...extra });
+  const named = (_id, name, documents = []) => ({ _id, name: `GA - The Phoenix at Lake Lanier ${name}`, scopes: [], documents });
+  const documents = [...furniture.map((path) => doc(path)), doc(june[0], { historical: true, category: "Presentations" }), doc(rev3, { sourceRev: 3 })];
+  const run = (fee, scanned = files, choices = []) => {
+    const list = sortFiles(fee, [fee, named("mc", "- MC - FF&E"), named("cab", "- MC BuiltIn Cabinet"), named("al", "- AL - FF&E")], scanned, choices, root);
+    return { is: (state) => list.filter((file) => file.state === state).map((file) => file.path.slice(root.length + 1)), of: (path) => list.find((file) => file.path === `${root}/${path}`) };
+  };
+  const project = (changes = {}) => ({ ...named("fee", "-AL - (Design Fee - Carpet, Paint)", documents), ...changes }), fee = run(project());
+  assert.deepEqual(fee.is("waiting"), [proposal]);
+  assert.deepEqual(fee.is("misplaced"), furniture);
+  assert.deepEqual(fee.is("older"), plans);
+  assert.equal(fee.of(plans[1]).instead.name, "_2968 LAKE LANIER DESIGN PLANS REV.3.pdf");
+  assert.deepEqual(fee.is("unsure"), unsure);
+  assert.deepEqual(fee.is("elsewhere"), june, "earlier versions go with the current one, so they are not asked about");
+  // The newer version still counts when it is in the project but no longer in the folder, and stops counting once it is taken out.
+  const gone = files.filter((file) => !file.name.includes("REV.3"));
+  assert.deepEqual(run(project(), gone).is("older"), plans);
+  assert.deepEqual(run(project({ documents: [] }), gone).is("waiting"), [proposal, plans[1]]);
+  // Two unrelated files that only share a general name are not versions of each other.
+  const twins = ["Carpet/Schedule.pdf", "Paint/Schedule.pdf"].map((path, at) => ({ name: "Schedule.pdf", url: sourceUrl(`${root}/${path}`), category: "", reason: "", size: at, modified: `2026-0${at + 1}-01T00:00:00Z` }));
+  assert.equal(run(project(), twins).is("waiting").length, 2);
+  // A file the client was sent as a quote is never offered.
+  assert.deepEqual(run(project({ scopes: [{ code: "AL", quote: "1", documentId: furniture[0] }] })).is("misplaced"), furniture.slice(1));
+  // Kept or taken out: not asked about again.
+  const choice = (path, value) => ({ _id: path, projectId: "fee", path: `${root}/${path}`, kind: "file", choice: value, by: "s", at: new Date() });
+  assert.deepEqual(run(project(), files, [choice(furniture[0], "approved"), choice(furniture[1], "rejected")]).is("misplaced"), furniture.slice(2));
 });
 
 test("AL and IL are read as states where a project's name starts with one", () => {
@@ -173,8 +221,8 @@ test("files in a shared folder wait for staff", async (t) => {
     for (const id of ["cab", "fee", "main"]) assert.deepEqual([await names(id), (await get(id)).filesSync.error], [[], ""], id);
     assert.deepEqual(await names("harbor"), ["Harbor Presentation.pdf"]);
     assert.equal((await reviewFiles(await get("harbor"), ROOT.replace("Phoenix at Lake Lanier", "Harbor House"), await folderIndex())).shared.length, 0);
-    assert.deepEqual(await review("cab"), { "Quote 816.pdf": "waiting", "Quote 689.pdf": "elsewhere", "Floor Plan.pdf": "elsewhere", "AL MC FFE Presentation.pdf": "waiting" });
-    assert.deepEqual([(await get("cab")).filesSync.waiting, (await get("fee")).filesSync.waiting, (await get("main")).filesSync.waiting], [2, 2, 2]);
+    assert.deepEqual(await review("cab"), { "Quote 816.pdf": "waiting", "Quote 689.pdf": "elsewhere", "Floor Plan.pdf": "elsewhere", "AL MC FFE Presentation.pdf": "unsure" });
+    assert.deepEqual([(await get("cab")).filesSync.waiting, (await get("fee")).filesSync.waiting, (await get("main")).filesSync.waiting], [1, 1, 1], "files that could be anyone's are not counted");
   });
   await t.test("an approved file arrives with the next check, in that project only, and settles it for the others", async () => {
     await decide("cab", "approved", [file("Quotes/Quote 816.pdf"), file("AL MC FFE Presentation.pdf")]);
@@ -236,11 +284,25 @@ test("files in a shared folder wait for staff", async (t) => {
   await t.test("a copy from before that looks like another project's waits, and is not updated", async () => {
     const [plan] = (await get("fee")).documents.filter((doc) => doc.name === "Floor Plan.pdf");
     await c.projects.updateOne({ _id: "main" }, { $set: { documents: [{ ...plan, id: "old-copy" }] } });
-    assert.equal((await review("main"))["Floor Plan.pdf"], "waiting");
+    assert.equal((await review("main"))["Floor Plan.pdf"], "misplaced");
     changes = [put("plan", "carpet", "Floor Plan.pdf", pdf("plan v2"))];
     await syncChangedFiles();
     assert.equal((await get("main")).documents.length, 1);
     assert.equal((await get("fee")).documents.filter((doc) => doc.name === "Floor Plan.pdf").length, 2, "the project it was approved for gets the new version");
+  });
+  await t.test("files of another project are taken out and brought back in one step, and what staff had hidden stays hidden", async () => {
+    const [plan] = (await get("main")).documents, version = (extra) => ({ ...plan, revision: 1, ...extra });
+    await c.projects.updateOne({ _id: "main" }, { $set: { documents: [version({ id: "seen", sourceKey: "a" }), version({ id: "seen-old", sourceKey: "a", historical: true }),
+      version({ id: "unseen", sourceKey: "b", hidden: true, name: "Paint Schedule.pdf", url: plan.url.replace("Floor%20Plan", "Paint%20Schedule") })] } });
+    const before = (await get("main")).documents, both = [file("Carpet and Paint/Floor Plan.pdf"), file("Carpet and Paint/Paint Schedule.pdf")];
+    await decide("main", "rejected", both);
+    assert.deepEqual(visibleDocuments((await get("main")).documents, false), []);
+    assert.ok((await get("main")).documents.every((doc) => doc.removed), "earlier versions go too");
+    assert.equal((await review("main"))["Floor Plan.pdf"], "rejected");
+    await decide("main", "restore", both);
+    assert.deepEqual((await get("main")).documents, before);
+    await decide("main", "approved", both);
+    assert.equal((await review("main"))["Floor Plan.pdf"], "approved", "kept, and not asked about again");
   });
   await t.test("another client's project can never use the folder", async () => {
     const stranger = project("stranger", "The Phoenix at Lake Lanier", { companyId: "other", operatorId: "other" });

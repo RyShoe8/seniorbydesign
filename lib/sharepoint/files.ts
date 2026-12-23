@@ -117,6 +117,10 @@ const newer = (a: readonly [number, string], b: readonly [number, string]) => a[
 /** Whether `a` is a later version than `b`, by the same rule that orders versions when files are added. */
 export const newerFile = (a: ScannedFile, b: ScannedFile) => newer(rank(revisionNumber(a.name), a.modified), rank(revisionNumber(b.name), b.modified));
 
+/** Whether a document already in a project is a later version than a file, by the same rule. */
+export const newerVersion = (doc: { name: string; rev?: number; modified?: string }, file: ScannedFile) =>
+  newer(rank(doc.rev ?? revisionNumber(doc.name), doc.modified), rank(revisionNumber(file.name), file.modified));
+
 /** Save versions oldest first. Keep private sources separate even when their filenames match. */
 export function planFiles(documents: PortalDocument[], scanned: ScannedFile[]) {
   const ingest: (ScannedFile & { hidden: boolean; replacesId?: string; family: string; sourceRev?: number })[] = [];

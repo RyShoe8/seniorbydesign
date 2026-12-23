@@ -55,6 +55,8 @@ export interface PortalDocument {
   hidden?: boolean;
   /** A quote file SBD took off the list of quotes to send. Staff can put it back. */
   removed?: boolean;
+  /** It was already hidden from clients when it was taken out of the project, so it stays hidden if it is brought back. */
+  hiddenBefore?: boolean;
   /** Uploaded in the portal but not saved to the project's SharePoint folder yet. */
   sharepointPending?: boolean;
 }
@@ -133,7 +135,7 @@ export interface Project {
   /** True when the portal found the folder itself; a folder set by a person or the sheet is never replaced. */
   filesFolderAuto?: boolean;
   /** Result of the last automatic check of that folder. Staff only. */
-  filesSync?: { at: string; added: number; more: boolean; error: string; /** Files in a shared folder that staff have not decided yet. */ waiting?: number; /** The folder is shared with other projects of the same client. */ shared?: boolean };
+  filesSync?: { at: string; added: number; more: boolean; error: string; /** Files in a shared folder that look like this project's and that staff have not decided yet. */ waiting?: number; /** The folder is shared with other projects of the same client. */ shared?: boolean };
   /** When staff last approved or rejected files from a shared folder. Newer than `filesSync.at` means the folder is due a check. */
   filesDecidedAt?: string;
   /** Present while matched QuickBooks invoices decide the payment status: what they last set, and what was there before. */
