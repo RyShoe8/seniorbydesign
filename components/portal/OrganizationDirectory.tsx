@@ -1,6 +1,8 @@
 "use client";
 import { placeOf, searchName, stateOf, STATES, statesOf, titleOf } from "@/lib/portal/names";
 import { projectPhase } from "@/lib/portal/requests";
+import { belongs, viewers } from "@/lib/portal/project-viewers";
+import { AddProjects, RemoveProject } from "./ProjectMoves";
 import { ask } from "./Ask";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -36,8 +38,6 @@ type Entry = {
 };
 type Group = Props & { org: Organization; project?: Project };
 type Target = { member?: Membership; invite?: Invitation; email?: string };
-const belongs = (p: Project, id: string) =>
-  !p.archived && (p.companyId === id || p.operatorId === id);
 const matches = (q: string, ...values: unknown[]) =>
   values.join(" ").toLowerCase().includes(q.trim().toLowerCase());
 function group(props: Props, org: Organization): Group {
@@ -561,12 +561,9 @@ function Shortened<T>({ items, limit, noun, children }: { items: T[]; limit: num
 }
 const typeName = (org: Organization) => (org.type === "company" ? "Organization" : "Operator");
 const plural = (count: number, one: string, many = one + "s") => `${count} ${count === 1 ? one : many}`;
-/** Everyone who can open a project, through its client or its operator. */
-const viewers = (p: Project, members: Membership[]) =>
-  new Set(members.filter((m) => m.active && belongs(p, m.organizationId) && (!m.projectIds || m.projectIds.includes(p._id))).map((m) => m.email.toLowerCase())).size;
 
-function OrgProjects(props: Group & { go: Go; name: (id: string) => string }) {
-  const { org, projects, organizations, members, go, name } = props;
+function OrgProjects(props: Group & { go: Go; name: (id: string) => string; remove?: (project: Project) => void }) {
+  const { org, projects, organizations, members, go, name, remove } = props;
   const isCompany = org.type === "company";
   const [q, search] = useState("");
   const [by, setBy] = useState<"partner" | "state">("partner");
@@ -584,7 +581,7 @@ function OrgProjects(props: Group & { go: Go; name: (id: string) => string }) {
   const startOpen = filtering || groups.length === 1 || projects.length <= 12;
   const isOpen = (key: string) => toggled[key] ?? startOpen;
   const allOpen = groups.every((g) => isOpen(g.key));
-  if (!projects.length) return <p>No active projects.</p>;
+  if (!projects.length) return <p>{org.name} has no projects yet.</p>;
   return (
     <>
       <div className="org-filters">
@@ -616,7 +613,7 @@ function OrgProjects(props: Group & { go: Go; name: (id: string) => string }) {
         </p>
         {groups.length > 1 && (
           <button type="button" className="portal-text-button" onClick={() => toggle(Object.fromEntries(groups.map((g) => [g.key, !allOpen])))}>
-            {allOpen ? "Close all" : "Open all"}
+            {allOpen ? "Hide all projects" : "Show all projects"}
           </button>
         )}
       </div>
@@ -637,18 +634,19 @@ function OrgProjects(props: Group & { go: Go; name: (id: string) => string }) {
               <>
                 <Shortened items={g.rows} limit={25} noun="projects">
                   {(p) => {
-                    const count = viewers(p, members);
+                    const count = viewers(p, members).size;
                     return (
-                      <div className="org-project" key={p._id}>
+                      <div className={`org-project ${remove ? "can-remove" : ""}`} key={p._id}>
                         <div>
                           <Link href={projectHref(p._id, org._id)}>{titleOf(p)}</Link>
                           <small>{[placeOf(p), by === "state" && name(isCompany ? p.operatorId : p.companyId)].filter(Boolean).join(" / ")}</small>
                         </div>
                         <span>{projectPhase(p)}</span>
                         <Link className={count ? "" : "org-warn"} href={projectHref(p._id, org._id, "#contacts")}>
-                          {count ? plural(count, "person", "people") : "No one yet"}
-                          <span className="portal-sr-only"> can see {titleOf(p)}. Manage access</span>
+                          {count ? `${plural(count, "person", "people")} can see it` : "No one can see it"}
+                          <span className="portal-sr-only">: {titleOf(p)}. Change who can see it</span>
                         </Link>
+                        {remove && <button type="button" className="secondary" onClick={() => remove(p)}>Remove<span className="portal-sr-only"> {titleOf(p)} from {org.name}</span></button>}
                       </div>
                     );
                   }}
@@ -664,66 +662,6 @@ function OrgProjects(props: Group & { go: Go; name: (id: string) => string }) {
         ))}
       </div>
     </>
-  );
-}
-
-/** Moves a project here from another organization of the same type. */
-function AssignProject({ org, all, organizations, change }: { org: Organization; all: Project[]; organizations: Organization[]; change: (data: object) => Promise<void> }) {
-  const [q, search] = useState("");
-  const [projectId, select] = useState("");
-  const field = org.type === "company" ? "companyId" : "operatorId";
-  const owner = (p: Project) => organizations.find((o) => o._id === p[field])?.name;
-  const candidates = all.filter((p) => !p.archived && p[field] !== org._id);
-  const candidate = candidates.find((p) => p._id === projectId);
-  const found = q.trim() ? candidates.filter((p) => matches(q, searchName(p), owner(p))) : [];
-  return (
-    <details className="org-assign">
-      <summary>Move an existing project here</summary>
-      {candidate ? (
-        <>
-          <p>
-            Moving {titleOf(candidate)} removes access through {owner(candidate)} and shares its existing files and history with
-            everyone who can see all projects at {org.name}. Operator approval will turn off. For synced projects, check the owner
-            group in Smartsheet.
-          </p>
-          <div className="org-actions">
-            <button
-              onClick={async () => {
-                if (
-                  await ask({
-                    title: "Move this project?",
-                    detail: `${titleOf(candidate)} moves from ${owner(candidate)} to ${org.name}.`,
-                    confirm: "Move project",
-                  })
-                )
-                  void change({ action: "assign", projectId, previousId: candidate[field], version: candidate.version });
-              }}
-            >
-              Move project
-            </button>
-            <button className="secondary" onClick={() => select("")}>Choose another</button>
-          </div>
-        </>
-      ) : (
-        <>
-          <label>
-            Which project?
-            <input type="search" value={q} placeholder={`Project, city or current ${org.type === "company" ? "organization" : "operator"}`} onChange={(e) => search(e.target.value)} />
-          </label>
-          {q.trim() && !found.length && <p>No projects match.</p>}
-          {found.slice(0, 8).map((p) => (
-            <div className="access-line access-row" key={p._id}>
-              <div>
-                <strong>{titleOf(p)}</strong>
-                <small>{[placeOf(p), owner(p)].filter(Boolean).join(" / ")}</small>
-              </div>
-              <button className="secondary" onClick={() => select(p._id)}>Choose</button>
-            </div>
-          ))}
-          {found.length > 8 && <p>{found.length - 8} more match. Keep typing to narrow them down.</p>}
-        </>
-      )}
-    </details>
   );
 }
 
@@ -766,7 +704,8 @@ function OrganizationDetail(props: Group & { allProjects: Project[]; tab: string
   const { org, projects, members, invitations, staff, send, reload, tab, find, go, back } = props;
   const [notice, notify] = useState("");
   const [inviting, invite] = useState("");
-  const [saves, saved] = useState(0);
+  const [adding, add] = useState(false);
+  const [removing, remove] = useState<Project | null>(null);
   const active = members.filter((m) => m.active);
   const contacts = [
     ...new Map(
@@ -779,7 +718,6 @@ function OrganizationDetail(props: Group & { allProjects: Project[]; tab: string
     try {
       await send({ organizationId: org._id, ...data });
       await reload();
-      saved(saves + 1);
       notify("Changes saved.");
     } catch (e) {
       notify(message(e));
@@ -818,11 +756,18 @@ function OrganizationDetail(props: Group & { allProjects: Project[]; tab: string
               </OrgLink>
             ))}
           </nav>
-          {notice && <p role="status">{notice}</p>}
+          {notice && <p className="org-notice" role="status">{notice}</p>}
           {tab === "Projects" && (
             <>
-              <OrgProjects {...props} />
-              {staff && <AssignProject key={saves} org={org} all={props.allProjects} organizations={props.organizations} change={change} />}
+              {staff && (
+                <div className="access-line org-add">
+                  <p>Projects that belong to {org.name}.</p>
+                  <button onClick={() => { notify(""); add(true); }}>+ Add projects</button>
+                </div>
+              )}
+              <OrgProjects {...props} remove={staff ? (p) => { notify(""); remove(p); } : undefined} />
+              {adding && <AddProjects {...props} projects={props.allProjects} close={(text) => { add(false); notify(text || ""); }} />}
+              {removing && <RemoveProject {...props} project={removing} close={(text) => { remove(null); notify(text || ""); }} />}
             </>
           )}
           {tab === "People & access" && (
@@ -992,7 +937,7 @@ export default function OrganizationDirectory(props: Props & { /** Names organiz
     <section ref={top} className={`org-access org-browser ${org ? "has-choice" : ""} ${single ? "is-single" : ""}`}>
       {!single && (
         <div className="org-picker">
-          {staff && <Link className="org-create" href="/portal/create/company/scratch">+ Add new</Link>}
+          {staff && <Link className="org-create" href={`/portal/create/company/scratch${picked === "operator" ? "?type=operator" : ""}`}>+ New {picked === "operator" ? "operator" : "organization"}</Link>}
           <label>
             Search
             <input type="search" placeholder="Name, project or person" value={q} onChange={(e) => search(e.target.value)} />

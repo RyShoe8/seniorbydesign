@@ -148,9 +148,10 @@ export const FIELD_MAP: MappedField[] = [
       const name = required(value, "Owner Group");
       const id = ctx.orgId(name, "company");
       if (project.companyId && project.companyId !== id) throw new PortalError("Organization can only be changed in the portal");
+      // The sheet has no operator column; each new project starts with its company as operator, changeable in the
+      // portal. One whose operator was removed there keeps none.
+      if (!project.companyId) project.operatorId ||= ctx.orgId(name, "operator");
       project.companyId = id;
-      // The sheet has no operator column; each company starts as its own operator, changeable in the portal.
-      project.operatorId ||= ctx.orgId(name, "operator");
     },
   },
   {

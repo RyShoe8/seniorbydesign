@@ -93,12 +93,12 @@ const OrganizationDirectory = require("../components/portal/OrganizationDirector
 test("organization directory combines people, scoped admin invitations and mobile search", () => {
   const props = { organizations, members: [{ _id: "m", organizationId: "company:a", email: "jane@example.test", fullName: "Jane Smith", position: "Director", phone: "5551234567", role: "admin", active: true }], projects: [], invitations: [], busy: false, send() {} };
   const staff = render(OrganizationDirectory, { ...props, staff: true, manage: () => true });
-  assert.match(staff, /Add new/);
+  assert.match(staff, /New organization/);
   assert.match(staff, /type="search"/);
   assert.match(staff, /Client A<\/strong><small>0 projects \/ 1 person</);
   assert.match(staff, /Organizations<span>1.*Operators<span>1/);
   const member = render(OrganizationDirectory, { ...props, organizations:[organizations[0]],staff: false });
-  assert.match(member,/People &amp; access/); assert.doesNotMatch(member, /Rename|Add new/);
+  assert.match(member,/People &amp; access/); assert.doesNotMatch(member, /Rename|New organization/);
 });
 test("an organization's projects are grouped by operator, closed when there are many", () => {
   const members = [{ _id: "m", organizationId: "company:a", email: "jane@example.test", role: "member", active: true, projectIds: ["p0"] }];
@@ -106,13 +106,31 @@ test("an organization's projects are grouped by operator, closed when there are 
   const props = { organizations: [organizations[0]], members, invitations: [], staff: false, actorId: "", send() {}, reload() {}, name: id => ({ "operator:a": "Operator A", "operator:b": "Operator B" })[id] };
   const few = render(OrganizationDirectory, { ...props, projects: list(4) });
   assert.match(few, /Operator A<\/strong><span>2 projects.*Community 0.*Operator B<\/strong><span>2 projects.*Community 1/s);
-  assert.match(few, /1 person<span[^>]*> can see Community 0/);
-  assert.match(few, /No one yet<span[^>]*> can see Community 1/);
+  assert.match(few, /1 person can see it<span[^>]*>: Community 0/);
+  assert.match(few, /No one can see it<span[^>]*>: Community 1/);
   // A client's operator is named, but its page is not offered to someone who can't manage it.
   assert.doesNotMatch(few, /page →/);
   const many = render(OrganizationDirectory, { ...props, projects: list(40) });
   assert.match(many, /40 projects across 2 operators/);
   assert.doesNotMatch(many, /Community/);
+});
+
+test("only SBD staff are offered Add projects and Remove", () => {
+  const props = { organizations: [organizations[0]], members: [], invitations: [], projects: [{ ...project, companyId: "company:a", operatorId: "" }], actorId: "", send() {}, reload() {}, name: id => id ? id : "No operator" };
+  const { SearchParamsContext } = require("next/dist/shared/lib/hooks-client-context.shared-runtime");
+  const page = staff => renderToStaticMarkup(React.createElement(SearchParamsContext.Provider, { value: new URLSearchParams({ account: "company:a" }) }, React.createElement(OrganizationDirectory, { ...props, staff })));
+  const staff = page(true), client = page(false);
+  assert.match(staff, /\+ Add projects/); assert.match(staff, />Remove</); assert.match(staff, /No operator/);
+  assert.match(client, /Community A/); assert.doesNotMatch(client, /Add projects|>Remove</);
+});
+test("moving a project says who gains and loses it", () => {
+  const { accessChange } = require("../lib/portal/project-viewers.ts");
+  const member = (email, organizationId, projectIds) => ({ email, organizationId, projectIds, active: true, role: "member" });
+  const moved = { _id: "p", companyId: "company:a", operatorId: "operator:a", archived: false };
+  const members = [member("both@x.test", "operator:a"), member("both@x.test", "company:a"), member("op@x.test", "operator:a", ["p"]), member("new@x.test", "operator:b"), member("chosen@x.test", "operator:b", ["other"])];
+  assert.deepEqual(accessChange(moved, "operator:a", "operator:b", members), { lose: ["op@x.test"], gain: ["new@x.test"] });
+  assert.deepEqual(accessChange(moved, "operator:a", "", members), { lose: ["op@x.test"], gain: [] });
+  assert.deepEqual(accessChange({ ...moved, operatorId: "" }, "", "operator:b", members), { lose: [], gain: ["new@x.test"] });
 });
 
 const { PortalPortfolio } = require("../components/portal/PortalWorkspace.tsx");

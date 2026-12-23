@@ -301,7 +301,8 @@ export default function PortalApp({
   useEffect(() => {
     if (shown && detailTarget) document.getElementById(detailTarget)?.scrollIntoView({ block: "start" });
   }, [shown, detailSection, detailTarget]);
-  const name = (id: string) =>
+  // Only an operator can be missing: every project has an organization.
+  const name = (id: string) => !id ? "No operator" :
     organizations.find((o) => o._id === id)?.name || id.split(":")[1];
   const canManage = (id: string) =>
     staff ||
@@ -831,7 +832,7 @@ export default function PortalApp({
             >
               <label>
                 Type
-                <select name="type">
+                <select name="type" defaultValue={searchParams.get("type") === "operator" ? "operator" : "company"}>
                   <option value="company">Organization</option>
                   <option value="operator">Operator</option>
                 </select>

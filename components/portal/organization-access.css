@@ -196,18 +196,22 @@
 .org-browser .org-group > summary strong { flex: 1; min-width: 0; font-size: 17px; color: var(--h-ink); }
 .org-browser .org-group > summary span { font-size: 14px; font-weight: 500; color: var(--h-muted); white-space: nowrap; }
 .org-browser .org-group[open] { padding-bottom: 14px; }
-.org-browser .org-project { display: grid; grid-template-columns: minmax(0, 1fr) 190px 96px; gap: 4px 18px; align-items: center; padding: 10px 0 10px 16px; border-top: 1px solid var(--h-line); font-size: 15px; }
+.org-browser .org-project { display: grid; grid-template-columns: minmax(0, 1fr) 170px 150px; gap: 4px 18px; align-items: center; padding: 10px 0 10px 16px; border-top: 1px solid var(--h-line); font-size: 15px; }
+.org-browser .org-project.can-remove { grid-template-columns: minmax(0, 1fr) 150px 144px auto; }
+.portal-workspace .org-browser .org-project > button { min-height: 44px; padding: 8px 14px; }
 .org-browser .org-project > div > a { font-weight: 600; text-decoration: none; }
 .org-browser .org-project > div > a:hover { text-decoration: underline; }
 .org-browser .org-project > a { text-align: right; }
 .org-browser .org-project .org-warn { color: var(--h-cognac); font-weight: 600; }
 .org-browser .org-jump { display: inline-block; padding: 12px 0 4px 16px; font-size: 14px; font-weight: 600; }
-.org-browser .org-assign { border: 0; margin: 0; padding: 0; }
-.org-browser .org-actions { display: flex; flex-wrap: wrap; gap: 12px; padding-top: 16px; }
 @media (max-width: 1080px) {
   .portal-app .org-browser { grid-template-columns: 260px minmax(0, 1fr); gap: 0 28px; }
-  .org-browser .org-project { grid-template-columns: minmax(0, 1fr) 96px; }
-  .org-browser .org-project > span { grid-row: 2; }
+  .org-browser .org-filters, .org-browser .org-filters:not(:has(label:nth-child(3))) { grid-template-columns: 1fr 1fr; }
+  .org-browser .org-filter-wide { grid-column: 1 / -1; }
+  .org-browser .org-project, .org-browser .org-project.can-remove { grid-template-columns: minmax(0, 1fr) auto; }
+  .org-browser .org-project > div { grid-column: 1 / -1; }
+  .org-browser .org-project > span { grid-column: 1 / -1; }
+  .org-browser .org-project > a { text-align: left; }
 }
 @media (max-width: 860px) {
   /* One at a time: the list, then the organization with a way back. */
@@ -216,8 +220,14 @@
   .org-browser .org-picker { position: relative; top: 0; max-height: none; }
   .org-browser .org-back { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: none; }
   .org-browser .org-start > :is(h2, p) { display: none; }
-  .org-browser .org-filters, .org-browser .org-filters:not(:has(label:nth-child(3))) { grid-template-columns: 1fr 1fr; }
-  .org-browser .org-filter-wide { grid-column: 1 / -1; }
   .org-browser .org-tabs { gap: 20px; }
   .org-browser .org-project { padding-left: 0; }
 }
+.org-browser .org-notice { padding: 14px 18px; background: var(--h-olive-soft); color: var(--h-olive) !important; font-size: 16px !important; font-weight: 600; }
+.org-browser .access-drawer header > div { flex: 1 1 0; }
+.org-browser .access-drawer header p { margin-top: 6px; }
+.org-browser .move-summary { display: grid; gap: 4px; font-size: 15px; color: var(--h-ink); }
+.portal-app .org-browser .move-summary .move-warning { color: var(--h-cognac) !important; font-weight: 600; }
+.org-browser .access-options > p { padding: 16px; }
+.portal-workspace .org-browser .access-drawer h2 { font-size: 27px; }
+.org-browser .access-drawer header { align-items: flex-start; }
