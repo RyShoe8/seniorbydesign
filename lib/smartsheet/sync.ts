@@ -4,6 +4,7 @@ import { PortalError } from "../portal/policy";
 import { accountOrigin } from "../portal/origins";
 import type { Organization, Project, SheetQuoteRow } from "../portal/types";
 import { announceProject, baselineProjects } from "../portal/client-updates";
+import { leftoverProjects } from "../portal/leftovers";
 import { portalCoverage, type CoverageProject } from "../portal/coverage";
 import {
   createSheetWebhook, enableWebhook, findSheetIdByPermalink, getSheet,
@@ -269,7 +270,7 @@ export async function sheetStatus() {
   const projects = await c.projects.find({}).project<CoverageProject>({
     name: 1, archived: 1, "smartsheet.rowId": 1, "smartsheet.snapshot.archived": 1, "sheetQuoteRows.rowId": 1, filesFolder: 1, filesSync: 1, "documents.sourceItemId": 1,
   }).toArray();
-  const base = { coverage: portalCoverage(projects), configured: smartsheetConfigured(), writesEnabled: await sheetWritesEnabled(), webhookActive: Boolean(state.webhookId), lastSyncAt: state.lastSyncAt ?? null, lastError: state.lastError || "", issues: state.issues || [] };
+  const base = { coverage: portalCoverage(projects), leftovers: await leftoverProjects(), configured: smartsheetConfigured(), writesEnabled: await sheetWritesEnabled(), webhookActive: Boolean(state.webhookId), lastSyncAt: state.lastSyncAt ?? null, lastError: state.lastError || "", issues: state.issues || [] };
   if (!base.configured) return { ...base, sheet: null, report: null };
   const sheet = await getSheet(await resolveSheetId());
   const syncColumn = findColumn(sheet.columns, SYNC_COLUMN);

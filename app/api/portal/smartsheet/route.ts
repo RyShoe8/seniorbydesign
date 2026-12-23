@@ -1,5 +1,6 @@
 import { body, failure, json, requirePortalActor } from "@/lib/portal/server";
 import { PortalError } from "@/lib/portal/policy";
+import { removeLeftovers } from "@/lib/portal/leftovers";
 import { connectWebhook, sheetStatus, syncSheet } from "@/lib/smartsheet/sync";
 import { setSheetWrites } from "@/lib/smartsheet/writes";
 export const dynamic = "force-dynamic";
@@ -23,6 +24,10 @@ export async function POST(request: Request) {
     if (data.action === "set-writes") {
       if (typeof data.enabled !== "boolean") throw new PortalError("Choose on or off");
       await setSheetWrites(data.enabled);
+      return json({ success: true });
+    }
+    if (data.action === "remove-leftovers") {
+      await removeLeftovers(data.projects, actor);
       return json({ success: true });
     }
     if (data.action === "connect-webhook") {

@@ -234,6 +234,26 @@ test("sync against the sheet's real shape", async (t) => {
     await syncSheet();
   });
 
+  await t.test("projects not on the sheet are listed with what is attached, and removed only when chosen", async () => {
+    const { leftoverProjects, removeLeftovers } = require("../lib/portal/leftovers.ts");
+    const admin = { id: "a", email: "admin@example.test", role: "admin", memberships: [] };
+    const seed = await c.projects.findOne({ _id: "existing" });
+    await c.events.insertOne({ _id: "seed-import", projectId: "existing", action: "import", actorId: "a", email: "admin@example.test", at: new Date(), note: "", before: null, after: null });
+    const [item, ...rest] = (await leftoverProjects()).filter((entry) => entry.id === "existing");
+    assert.equal(rest.length, 0);
+    assert.deepEqual([item.origin, item.quotes, item.approved, item.files, item.changes], ["import", 2, 2, 1, 0]);
+    const linked = await c.projects.findOne({ name: "GA - The Phoenix" });
+    assert.ok(!(await leftoverProjects()).some((entry) => entry.id === linked._id), "a linked project is never listed");
+    await assert.rejects(removeLeftovers([{ id: "existing", version: seed.version }, { id: linked._id, version: linked.version }], admin), /Nothing was removed/);
+    await assert.rejects(removeLeftovers([{ id: "existing", version: seed.version + 1 }], admin), /has changed/);
+    assert.ok(await c.projects.findOne({ _id: "existing" }), "a refused request removes nothing");
+    await removeLeftovers([{ id: "existing", version: seed.version }], admin);
+    assert.equal(await c.projects.findOne({ _id: "existing" }), null);
+    const { removedAt, removedBy, ...kept } = await c.db.collection("portalRemovedProjects").findOne({ _id: "existing" });
+    assert.deepEqual(kept, seed, "the whole project is kept");
+    assert.equal(removedBy, "admin@example.test");
+  });
+
   await t.test("a row removed from the sheet unlinks the project and keeps it", async () => {
     const [removed] = sheet.rows.splice(2, 1);
     await syncSheet();
