@@ -31,6 +31,8 @@ How it behaves:
 | Portal summary | Portal Summary | Both ways |
 | Project phase | Project Phase | Both ways |
 | Install date | SBD install week | Both ways |
+| Contract signed | FFE Contract Executed | From sheet |
+| Bill of lading final (staff only) | BOL Complete Date | From sheet |
 | Approved budget (staff only) | Approved Budget | Both ways |
 | Quote number | Quote No | Both ways |
 | Client contact | Client Contact | Both ways |
@@ -50,7 +52,7 @@ Every other column appears read-only for staff under "All Smartsheet details" on
 
 `Status` is from-sheet because it drives automations on the sheet, which a portal edit must not set off.
 
-The stage shown on a linked project is the sheet's `Status` exactly as written there, for staff and clients alike, and cannot be edited in the portal. The Status table in `lib/smartsheet/mapping.ts` is only used behind the scenes, to place the project on the six-step progress bar and to word the "next step" prompts.
+The stage shown on a linked project is the sheet's `Status` exactly as written there, for staff and clients alike, and cannot be edited in the portal. The Status table in `lib/smartsheet/mapping.ts` is only used behind the scenes, to place the project on the seven-step progress bar and to word the "next step" prompts.
 
 The results table is headed "Preview" or "Update finished", so the two cannot be confused. Rows with nothing to copy are folded away as "up to date". It also lists what a sync leaves alone: ticked rows with no Owner Group or Community Name, portal fields whose column is not on the sheet, sheet-controlled fields changed in the portal, blank cells where the portal keeps its own value, and linked rows that are no longer ticked.
 
@@ -88,7 +90,7 @@ The rules are in `lib/sharepoint/files.ts` (sorting and versions) and `lib/share
 Everything happens on a project's Quote & approval tab.
 
 1. "Quote files" lists every quote found in the project's SharePoint folder or uploaded there, newest first. A file is a quote when its name or folder says "quote" or "proposal". Only SBD staff see the list.
-2. "Send to client" asks for the quote number and what it covers, both filled in where they can be worked out, then shares the file and emails the clients who can approve it. Using the number of an existing quote sends the file as its next revision. "Remove" takes a file off the list without touching SharePoint, and can be undone.
+2. "Send to client" asks whether it is the first budget or the final quote, for the quote number and what it covers, both filled in where they can be worked out, then shares the file and emails the clients who can approve it. Using the number of an existing quote sends the file as its next revision. "Remove" takes a file off the list without touching SharePoint, and can be undone.
 3. The quote shows "Waiting on client", then "Approved" or "Changes requested". The SBD team is emailed about either decision.
 
 The sheet's `Status` is not changed by any of this.
@@ -98,6 +100,29 @@ The sheet's `Status` is not changed by any of this.
 "Quote and Approval history" lists each handoff between SBD and the client with its date, and who has it now. Request dates come from the sheet or the client's request; quote dates are recorded when staff send a quote and the client asks for changes or approves. Staff also see when the sheet's Status changed, dated when the portal picked it up. A handoff with no record says "Date not recorded".
 
 The rules are in `lib/portal/quotes.ts`. Test them with `node --test tests/portal.requests.test.cjs` and `node --test tests/portal.quotes.local.cjs`.
+
+## Steps from request to install
+
+Request, Budget, Presentation, Final approval, Contract & deposit, Ordering, Delivery & install. The list is `pipelineGroups` in `lib/portal/requests.ts`.
+
+`projectStage` in the same file works out where a project is. It starts from the sheet's `Status` (or the stage set in the portal) and moves on when the portal knows more has happened:
+
+- Approving a **first budget** leads to the presentation. Approving a **final quote** leads to contract and deposit. A final quote replaces the budget for the same part of the project. Quotes sent before the two were told apart count as final.
+- `5. Approved` and `8. Paid` on the sheet mean contract and deposit, not ordering. Clients are told that SBD is ordering only once staff press "Release to order", or the sheet's `Status` moves to an ordering value such as `9. Ord / Paid`, or an order is already recorded.
+- A loaded truck moves the project to delivery, and clients read "On its way".
+
+"Contract to delivery" on the Order & payment tab holds the dates, stored in the project's `milestones`:
+
+| Point | Who records it | Clients see it |
+| --- | --- | --- |
+| Contract signed | The sheet, or staff | Yes |
+| Released to order | Any SBD staff member. The portal names what is missing (final approval, contract, deposit) and lets them go ahead | Yes, and they are emailed |
+| Bill of lading final | The sheet, or staff. A date still to come is only a plan | No |
+| Truck loaded | Staff | Yes, and they are emailed |
+
+A date from the sheet is changed on the sheet. A cell may hold a date, a tick or "Yes"; "N/A" and similar are ignored. Nothing here is written to the sheet. Staff who aren't administrators can record orders only after the final approval and the release.
+
+Test the rules with `node --test tests/portal.steps.test.cjs`.
 
 ## Before and after photos
 

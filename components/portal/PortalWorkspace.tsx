@@ -139,7 +139,7 @@ export function displayDate(value: string | null) {
     : "To be scheduled";
 }
 export function StatusBadge({ value }: { value: string }) {
-  const tone = ["Approved", "Paid", "Delivered"].includes(value)
+  const tone = ["Approved", "Budget approved", "Paid", "Delivered"].includes(value)
     ? "complete"
     : value === "Ordered"
       ? "progress"

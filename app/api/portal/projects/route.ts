@@ -39,14 +39,16 @@ export async function GET() {
     return json({
       actor,
       // Sync bookkeeping is internal and can hold staff-only values such as quoted amounts.
-      projects: projects.map(({ spaces, smartsheet, sheetQuoteRows, clientNotified, quickbooks, filesFolder, filesFolderAuto, filesSync, filesDecidedAt, ...p }) => ({
+      projects: projects.map(({ spaces, smartsheet, sheetQuoteRows, clientNotified, quickbooks, filesFolder, filesFolderAuto, filesSync, filesDecidedAt, milestones, ...p }) => ({
         ...p,
         ...shownName(p),
+        // Bills of lading are SBD's own paperwork.
+        ...(milestones ? { milestones: isStaff(actor) ? milestones : (({ bolFinal, ...shown }) => shown)(milestones) } : {}),
         spaces: visibleSpaces(spaces, isStaff(actor)),
         ...(sheetQuoteRows ? { sheetQuoteRows: sheetQuoteRows.map((row) => ({ ...(isStaff(actor) ? row : clientQuoteRow(row)), title: projectTitle({ name: row.name, location: p.location }, orgName(p.companyId) ?? "") })) } : {}),
         ...(isStaff(actor) && smartsheet?.details ? { smartsheetDetails: smartsheet.details } : {}),
         ...(isStaff(actor) && invoices.has(p._id) ? { invoices: invoices.get(p._id) } : {}),
-        ...(isStaff(actor) && smartsheet ? { sheetSource: sheetSource({ ...p, smartsheet, filesFolder }, orgName) } : {}),
+        ...(isStaff(actor) && smartsheet ? { sheetSource: sheetSource({ ...p, milestones, smartsheet, filesFolder }, orgName) } : {}),
         ...(isStaff(actor) && filesFolder ? { filesFolder } : {}),
         ...(isStaff(actor) && filesSync ? { filesSync: { at: filesSync.at, added: filesSync.added, more: filesSync.more, error: filesSync.error, waiting: filesSync.waiting || 0, shared: filesSync.shared === true } } : {}),
         request: p.request ? (isStaff(actor) ? p.request : (({ quotedAmount, internalNotes, notes, ...request }) => request)(p.request)) : undefined,

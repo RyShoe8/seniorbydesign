@@ -102,6 +102,7 @@ export async function previewImport(input: unknown, actor: Actor) {
         if (prior.documentId && !association)
           return {
             ...s,
+            ...(prior.kind ? { kind: prior.kind } : {}),
             approval: "Needs Approval",
             revision: prior.revision + 1,
             ...(prior.changesRequested !== undefined ? { changesRequested: prior.changesRequested } : {}),
@@ -114,9 +115,11 @@ export async function previewImport(input: unknown, actor: Actor) {
           ...(prior.revisionConfirmed !== undefined
             ? { revisionConfirmed: prior.revisionConfirmed }
             : {}),
+          ...(prior.kind ? { kind: prior.kind } : {}),
           approval: old.workflowTouched ? prior.approval : s.approval,
         };
       });
+      if (old.milestones) proposed.milestones = old.milestones;
       if (old.workflowTouched) {
         proposed.payment = old.payment;
         if (old.paymentDetail) proposed.paymentDetail = old.paymentDetail;

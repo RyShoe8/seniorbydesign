@@ -13,7 +13,7 @@ import type { DisplayProject } from "./PortalWorkspace";
 import { ProjectEditor } from "./ProjectEditor";
 import { displayDate, StatusBadge } from "./PortalWorkspace";
 
-import { orderStatusText, currentScopes, quoteReady, projectPhase, sheetText, projectAction, projectInstall, pipelineGroups, pipelineGroupIndex, requestTypes } from "@/lib/portal/requests";
+import { orderStatusText, currentScopes, decidingScopes, quoteReady, quoteWord, projectPhase, sheetText, projectAction, projectInstall, pipelineGroups, pipelineGroupIndex, requestTypes } from "@/lib/portal/requests";
 import { quoteHistory, quotesStatus, quoteStatus, type HistoryEvent } from "@/lib/portal/quotes";
 import { ask } from "./Ask";
 import QuoteFiles from "./QuoteFiles";
@@ -138,20 +138,29 @@ export function ProjectRequestsQuotes({ project, staff, actor, busy, workflow, e
 
   const approve = async (scope: DisplayProject["scopes"][number], document?: string) => {
     const agreed = await ask({
-      title: `Approve quote ${scope.quote}?`,
-      detail: `${scope.label}, revision ${scope.revision}${document ? ` (${document})` : ""}. By approving, you confirm that you have reviewed this quote and its current document. Your decision is recorded with your account.`,
-      confirm: "Approve quote",
+      title: `Approve ${quoteWord(scope)} ${scope.quote}?`,
+      detail: `${scope.label}, revision ${scope.revision}${document ? ` (${document})` : ""}. By approving, you confirm that you have reviewed this ${quoteWord(scope)} and its current document.${scope.kind === "budget" ? " SBD will prepare your presentation next, and you will be asked to approve a final quote after it." : scope.kind === "final" ? " SBD will send your contract and deposit invoice next." : ""} Your decision is recorded with your account.`,
+      confirm: `Approve ${quoteWord(scope)}`,
     });
     if (agreed) void workflow("approve", { quote: scope.quote, revision: scope.revision });
   };
   const resend = async (scope: DisplayProject["scopes"][number]) => {
     const note = await ask({
-      title: `Ask for approval of quote ${scope.quote} again?`,
+      title: `Ask for approval of ${quoteWord(scope)} ${scope.quote} again?`,
       detail: "The client gets the same file to review again. To send a different file, use Send to client in the list of quote files.",
       confirm: "Send again",
       reply: { label: "Reason (kept in the project history)" },
     });
     if (note) void workflow("reopen", { quote: scope.quote, note });
+  };
+
+  const askFinal = async (scope: DisplayProject["scopes"][number]) => {
+    const agreed = await ask({
+      title: `Ask for final approval of ${scope.quote}?`,
+      detail: "The client gets the same file as the final quote, with nothing changed. To send a different file, use Send to client in the list of quote files.",
+      confirm: "Send as final quote",
+    });
+    if (agreed) void workflow("send-quote", { quote: scope.quote, code: scope.code, documentId: scope.documentId, kind: "final" });
   };
 
   return <section className="portal-panel portal-requests-detail" id="quotes">
@@ -161,21 +170,24 @@ export function ProjectRequestsQuotes({ project, staff, actor, busy, workflow, e
     {project.scopes.map(scope => {
       const relevant = !request?.quoteReferences || request.quoteReferences.includes(scope.quote);
       const ready = quoteReady(project, scope);
+      const replaced = relevant && scope.approval !== "Approved" && !decidingScopes(project).includes(scope);
+      const open = relevant && !replaced, what = quoteWord(scope);
       const document = project.documents.find(d => d.id === scope.documentId && d.category === "Quotes" && !d.historical);
       const asked = scope.changesRequested ? events.find(e => e.action === "request-changes" && e.quote === scope.quote)?.note : "";
       return <article className="portal-quote-card" id={`quote-${scope.quote}`} key={scope.quote}>
-        <div className="portal-section-title"><div><h3>{scope.label} · Quote {scope.quote}</h3><p>Revision {scope.revision}</p></div><StatusBadge value={relevant ? quoteStatus(project, scope, staff) : "Earlier quote"} /></div>
+        <div className="portal-section-title"><div><h3>{scope.label} · {scope.kind === "budget" ? "First budget" : scope.kind === "final" ? "Final quote" : "Quote"} {scope.quote}</h3><p>Revision {scope.revision}</p></div><StatusBadge value={replaced ? "Replaced by the final quote" : relevant ? quoteStatus(project, scope, staff) : "Earlier quote"} /></div>
         {!relevant && <p className="portal-muted">This quote belongs to an earlier request. {staff ? "Send its file again below if it still applies." : "SBD will send an updated quote if one is needed."}</p>}
-        {document && <a data-source={staff && document.sourceLocation ? `SharePoint: ${document.sourceLocation}` : undefined} className="portal-quote-document" href={`/api/portal/documents?project=${encodeURIComponent(project._id)}&document=${encodeURIComponent(document.id)}`} target="_blank" rel="noopener noreferrer">View quote: {document.name}<span className="portal-sr-only"> (opens in a new tab)</span></a>}
-        {relevant && !ready && <p className="portal-quote-notice">{staff ? `To send this quote, choose its file below and use quote number ${scope.quote}.` : "SBD is preparing this quote. You can approve it here when it is ready."}</p>}
-        {scope.changesRequested && <p className="portal-quote-notice">{staff ? <>The client asked for changes{asked ? <>: &ldquo;{asked}&rdquo;</> : "."} Send the revised file from the list below.</> : "You asked for changes. SBD will send a revised quote for your review."}</p>}
+        {document && <a data-source={staff && document.sourceLocation ? `SharePoint: ${document.sourceLocation}` : undefined} className="portal-quote-document" href={`/api/portal/documents?project=${encodeURIComponent(project._id)}&document=${encodeURIComponent(document.id)}`} target="_blank" rel="noopener noreferrer">View {what}: {document.name}<span className="portal-sr-only"> (opens in a new tab)</span></a>}
+        {open && !ready && <p className="portal-quote-notice">{staff ? `To send this quote, choose its file below and use quote number ${scope.quote}.` : "SBD is preparing this quote. You can approve it here when it is ready."}</p>}
+        {open && scope.changesRequested && <p className="portal-quote-notice">{staff ? <>The client asked for changes{asked ? <>: &ldquo;{asked}&rdquo;</> : "."} Send the revised file from the list below.</> : "You asked for changes. SBD will send a revised quote for your review."}</p>}
 
-        {relevant && ready && scope.approval !== "Approved" && !scope.changesRequested && canApprove && <div className="portal-quote-decision">
-          <button disabled={busy} onClick={() => void approve(scope, document?.name)}>Approve quote</button>
+        {open && ready && scope.approval !== "Approved" && !scope.changesRequested && canApprove && <div className="portal-quote-decision">
+          <button disabled={busy} onClick={() => void approve(scope, document?.name)}>Approve {what}</button>
         </div>}
-        {!staff && !canApprove && ready && scope.approval !== "Approved" && <p className="portal-muted">An authorized organization administrator{project.operatorApproval ? " or operator administrator" : ""} must approve this quote.</p>}
-        {canRequest && relevant && ready && !scope.changesRequested && <details><summary>Request changes to this quote</summary><form key={`changes-${project.version}`} className="portal-request-form" onSubmit={e => { const data = fields(e); void workflow("request-changes", { ...data, quote: scope.quote }); }}><label>Describe the changes<textarea name="note" rows={3} required maxLength={2000} /></label><button disabled={busy}>Send change request to SBD</button></form></details>}
-        {staff && ready && (scope.approval === "Approved" || scope.changesRequested) && <button type="button" className="portal-text-button" disabled={busy} onClick={() => void resend(scope)}>Send the same file for approval again</button>}
+        {!staff && !canApprove && open && ready && scope.approval !== "Approved" && <p className="portal-muted">An authorized organization administrator{project.operatorApproval ? " or operator administrator" : ""} must approve this {what}.</p>}
+        {canRequest && open && ready && !scope.changesRequested && <details><summary>Request changes to this {what}</summary><form key={`changes-${project.version}`} className="portal-request-form" onSubmit={e => { const data = fields(e); void workflow("request-changes", { ...data, quote: scope.quote }); }}><label>Describe the changes<textarea name="note" rows={3} required maxLength={2000} /></label><button disabled={busy}>Send change request to SBD</button></form></details>}
+        {staff && open && ready && scope.kind === "budget" && scope.approval === "Approved" && <button type="button" className="secondary" disabled={busy} onClick={() => void askFinal(scope)}>No changes? Send this as the final quote</button>}
+        {staff && open && ready && (scope.approval === "Approved" || scope.changesRequested) && <button type="button" className="portal-text-button" disabled={busy} onClick={() => void resend(scope)}>Send the same file for approval again</button>}
       </article>;
     })}
 

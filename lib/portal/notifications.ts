@@ -6,7 +6,7 @@ import { collections } from "./db";
 import { CONTACT, renderNotice, type Notice } from "./email";
 import { accountOrigin } from "./origins";
 import { actionMembership, emailKey, staffRole, showsInPortal } from "./policy";
-import { quoteReady } from "./requests";
+import { quoteReady, quoteWord } from "./requests";
 import type { Actor, Project, WorkflowEvent } from "./types";
 
 /**
@@ -161,19 +161,22 @@ export function workflowEmails(input: {
   const { project, event, actor, staff, clients, team, report, title } = input;
   const base = { projectId: project._id, action: event.action };
   const approvers = clients.filter((client) => client.canApprove).map((client) => client.email);
-  const quote = event.quote ? `Quote ${event.quote}` : "Quote";
+  const word = quoteWord({ kind: event.kind });
+  const quote = event.quote ? `${word.charAt(0).toUpperCase()}${word.slice(1)} ${event.quote}` : "Quote";
   if (staff) {
     if (["send-quote", "reopen"].includes(event.action)) {
       const scope = project.scopes.find((item) => item.quote === event.quote);
       if (!scope || scope.approval === "Approved" || !quoteReady(project, scope)) return [];
-      const revised = event.action === "send-quote" && scope.revision > 1;
+      const revised = event.action === "send-quote" && scope.revision > 1
+        // The final quote can carry the budget's number, and is not a revision of it.
+        && !(scope.kind === "final" && (event.before as Pick<Project, "scopes"> | null)?.scopes?.find((item) => item.quote === scope.quote)?.kind === "budget");
       return [{ ...base, audience: "client", to: approvers, section: "quotes", notice: {
         subject: `${quote} is ready for your review: ${title}`,
-        heading: revised ? "Your revised quote is ready" : "Your quote is ready to review",
-        intro: `Senior By Design has ${event.action === "reopen" ? "returned a quote to you for review" : revised ? "sent you a revised quote" : "sent you a quote"} for ${title}. You can approve it or request changes in your portal.`,
+        heading: revised ? `Your revised ${word} is ready` : `Your ${word} is ready to review`,
+        intro: `Senior By Design has ${event.action === "reopen" ? `returned a ${word} to you for review` : revised ? `sent you a revised ${word}` : `sent you a ${word}`} for ${title}. You can approve it or request changes in your portal.`,
         listTitle: "Quote details", list: [`Quote: ${scope.quote}`, `Scope: ${scope.label}`, `Revision: ${scope.revision}`, ...(event.document ? [`Document: ${event.document.name}`] : [])],
         ...(event.action === "send-quote" && event.note ? { note: `Message from SBD: ${event.note}` } : {}),
-        button: "Review quote",
+        button: `Review ${word}`,
       } }];
     }
     if (event.action === "resolve-report" && report) {
@@ -207,8 +210,8 @@ export function workflowEmails(input: {
   // The person's own copy is a receipt; the other people who can approve learn the decision was made.
   if (event.action === "approve")
     emails.push({ ...base, audience: "client", to: approvers, notice: {
-      subject: `${quote} approved: ${title}`, heading: "Your quote approval is recorded",
-      intro: `${actor.email} approved a quote for ${title}. Senior By Design has been notified.`,
+      subject: `${quote} approved: ${title}`, heading: `Your ${word} approval is recorded`,
+      intro: `${actor.email} approved a ${word} for ${title}. Senior By Design has been notified.`,
       listTitle: "What was approved", list: [`Quote: ${event.quote}`, `Revision: ${event.revision}`, ...(event.document ? [`Document: ${event.document.name}`] : [])],
       button: "View your project",
     } });

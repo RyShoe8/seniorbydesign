@@ -10,15 +10,18 @@ import type { Project } from "./types";
 const VIEW = 2;
 export type ClientNotified = NonNullable<Project["clientNotified"]>;
 
-export const clientView = (project: Pick<Project, "request" | "payment" | "paymentDetail" | "order" | "orderDetail" | "install">): Required<ClientNotified> => ({
+export const clientView = (project: Pick<Project, "request" | "payment" | "paymentDetail" | "order" | "orderDetail" | "install" | "milestones">): Required<ClientNotified> => ({
   v: VIEW,
   // Kept as the sheet has it, so rewording how a status is shown never looks like a change to announce.
   stage: recordedStage(project),
   phase: project.request?.projectPhase || "",
   note: (project.request?.clientNotes || "").trim(),
   payment: paymentStatusText(project),
-  order: orderStatusText(project),
+  // Without the release and the truck, which are announced in their own words below.
+  order: orderStatusText({ order: project.order, orderDetail: project.orderDetail }),
   install: project.install || "",
+  released: project.milestones?.released || "",
+  truck: project.milestones?.truckLoaded || "",
 });
 
 /** The changes a client should hear about. Anything not recorded last time is only noted, never announced. */
@@ -30,6 +33,9 @@ export function clientChanges(prior: ClientNotified, now: Required<ClientNotifie
   if (prior.payment !== undefined && now.payment !== prior.payment && now.payment !== "Overdue") lines.push(`Payment: ${now.payment}`);
   if (prior.order !== undefined && now.order !== prior.order) lines.push(`Order: ${now.order}`);
   if (prior.install !== undefined && now.install !== prior.install) lines.push(`Installation date: ${now.install ? longDate(now.install) : "to be confirmed"}`);
+  // Only the first date counts as news; correcting it doesn't.
+  if (now.released && !prior.released) lines.push("Your order is released, and SBD is now ordering your furnishings");
+  if (now.truck && !prior.truck) lines.push("Your furnishings are loaded and on their way");
   const note = now.note && now.note !== prior.note ? now.note : "";
   return { lines, note };
 }
