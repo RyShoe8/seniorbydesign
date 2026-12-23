@@ -13,9 +13,11 @@ import type { DisplayProject } from "./PortalWorkspace";
 import { ProjectEditor } from "./ProjectEditor";
 import { displayDate, StatusBadge } from "./PortalWorkspace";
 
-import { orderStatusText, currentScopes, quoteReady, projectPhase, sheetText, projectAction, projectInstall, pipelineGroups, pipelineGroupIndex, requestTypes } from "@/lib/portal/requests";
+import { currentScopes, quoteReady, projectPhase, projectAction, projectInstall, sheetText, pipelineGroups, pipelineGroupIndex, requestTypes } from "@/lib/portal/requests";
 import { quoteHistory, quotesStatus, quoteStatus, type HistoryEvent } from "@/lib/portal/quotes";
 import { ask } from "./Ask";
+import { approveQuote, mayApprove } from "./NextStep";
+import { ManagerPicker, managedBy, useManager } from "./ManagerPicker";
 import QuoteFiles from "./QuoteFiles";
 import { PipelineFilter, ProjectSteps, QuoteRows, QuickInstall, QuickOrder, QuickPhase, QuickStage, WaitingBadge } from "./ProjectWork";
 
@@ -38,6 +40,8 @@ export function RequestPipeline({ projects, organizations, staff, mode = "reques
   const [company, setCompany] = useState("");
   const [step, setStep] = useState("");
   const [waiting, setWaiting] = useState("");
+  const [more, setMore] = useState(false), [editing, setEditing] = useState(false);
+  const [manager, setManager] = useManager();
   const [state, setState] = useState("");
   const [type, setType] = useState(mode === "remodels" ? "Remodel" : "");
   // Coming back from a project should land on the same filtered list.
@@ -61,7 +65,7 @@ export function RequestPipeline({ projects, organizations, staff, mode = "reques
   }, [restored, memory, search, company, state, step, waiting, type]);
   const requests = mode === "requests", orders = mode === "orders";
   const name = (id: string) => organizations.find(o => o._id === id)?.name || "Organization";
-  const active = projects.filter(p => (!p.archived || (staff && mode === "projects" && showArchived)) && (mode !== "remodels" || p.request?.type === "Remodel"));
+  const active = projects.filter(p => (!p.archived || (staff && mode === "projects" && showArchived)) && (mode !== "remodels" || p.request?.type === "Remodel") && (!staff || managedBy(p, manager, projects)));
   // Work that needs this viewer sorts to the top, then what is waiting on others, then finished projects.
   const urgency = (p: DisplayProject) => { const owner = projectAction(p, staff).owner; return owner === "none" ? 2 : owner === (staff ? "sbd" : "client") ? 0 : 1; };
   const filtered = active
@@ -72,28 +76,37 @@ export function RequestPipeline({ projects, organizations, staff, mode = "reques
   const clear = () => { setSearch(""); setCompany(""); setState(""); setStep(""); setWaiting(""); if (mode !== "remodels") setType(""); };
   const clients = organizations.filter(o => o.type === "company" && active.some(p => p.companyId === o._id));
   const states = [...new Set([...statesOf(active), ...(state ? [state] : [])])];
+  const moreInUse = [state, waiting, mode !== "remodels" && type, showArchived].filter(Boolean).length;
   return <>
     <div className="portal-work-heading"><h1>{title}</h1>{!orders && staff && <ProjectEditor organizations={organizations} onSaved={onSaved} />}</div>
+    <div className="portal-list-tools">
+      <label className="portal-list-search">Find a project<input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Name, place, organization or quote number" /></label>
+      {staff && <ManagerPicker projects={projects.filter(p => !p.archived)} value={manager} onChange={setManager} />}
+      {clients.length > 1 && <label>Organization<select value={company} onChange={e => setCompany(e.target.value)}><option value="">All organizations</option>{clients.map(o => <option key={o._id} value={o._id}>{o.name}</option>)}</select></label>}
+      <button type="button" className="secondary" aria-expanded={more} aria-controls="more-filters" onClick={() => setMore(!more)}>{more ? "Fewer filters" : `More filters${moreInUse ? ` (${moreInUse} on)` : ""}`}</button>
+    </div>
+    <div id="more-filters" className="portal-list-tools" hidden={!more}>{(states.length > 1 || state) && <label>State<select value={state} onChange={e => setState(e.target.value)}><option value="">All states</option>{states.map(code => <option key={code} value={code}>{STATES[code]}</option>)}</select></label>}<label>Waiting on<select value={waiting} onChange={e => setWaiting(e.target.value)}><option value="">Anyone</option><option value={staff ? "sbd" : "client"}>{staff ? "Your team" : "You"}</option><option value={staff ? "client" : "sbd"}>{staff ? "Client" : "SBD"}</option><option value="none">Complete</option></select></label><label>Type<select value={type} onChange={e => setType(e.target.value)}><option value="">All types</option>{requestTypes.map(value => <option key={value}>{value}</option>)}</select></label>{staff && mode === "projects" && <label className="portal-archive-filter"><input type="checkbox" checked={showArchived} onChange={event => setShowArchived(event.target.checked)} /> Include archived</label>}</div>
     <PipelineFilter projects={active} value={step} onChange={setStep} />
-    <section className="portal-panel portal-request-pipeline">
-      <div className="portal-request-filters"><label className="portal-filter-search">Search<input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Project, organization, state or quote…" /></label>{clients.length > 1 && <label>Organization<select value={company} onChange={e => setCompany(e.target.value)}><option value="">All organizations</option>{clients.map(o => <option key={o._id} value={o._id}>{o.name}</option>)}</select></label>}{(states.length > 1 || state) && <label>State<select value={state} onChange={e => setState(e.target.value)}><option value="">All states</option>{states.map(code => <option key={code} value={code}>{STATES[code]}</option>)}</select></label>}<label>Waiting on<select value={waiting} onChange={e => setWaiting(e.target.value)}><option value="">Anyone</option><option value={staff ? "sbd" : "client"}>{staff ? "Your team" : "You"}</option><option value={staff ? "client" : "sbd"}>{staff ? "Client" : "SBD"}</option><option value="none">Complete</option></select></label><label>Type<select value={type} onChange={e => setType(e.target.value)}><option value="">All types</option>{requestTypes.map(value => <option key={value}>{value}</option>)}</select></label></div>
-      <div className="portal-tracker-meta"><p className="portal-tracker-count" role="status">{filtered.length} {filtered.length === 1 ? "project" : "projects"}{filteredBy ? " matching your filters" : ""}</p>{filteredBy && <button type="button" className="portal-text-button" onClick={clear}>Clear filters</button>}{staff && mode === "projects" && <label className="portal-archive-filter"><input type="checkbox" checked={showArchived} onChange={event => setShowArchived(event.target.checked)} /> Include archived</label>}</div>
+    <section className="portal-request-pipeline">
+      <div className="portal-tracker-meta"><p className="portal-tracker-count" role="status">{filtered.length} {filtered.length === 1 ? "project" : "projects"}{filteredBy ? " matching your filters" : ""}</p>{filteredBy && <button type="button" className="portal-text-button" onClick={clear}>Clear filters</button>}{staff && <button type="button" className="secondary portal-edit-list" aria-pressed={editing} onClick={() => setEditing(!editing)}>{editing ? "Done editing" : "Edit in this list"}</button>}</div>
+      {editing && <p className="portal-muted">Changes save as you make them.</p>}
       <div className="portal-tracker-scroll portal-simple-tracker">
-        <table className="portal-tracker-table"><caption className="portal-sr-only">Projects, current stage, and next steps</caption>
-          <thead><tr><th scope="col">Organization / Project</th><th scope="col" className="portal-tracker-state">State</th><th scope="col">Current stage</th><th scope="col">Quotes</th><th scope="col">Order / Installation</th><th scope="col">Next step</th></tr></thead>
+        <table className="portal-tracker-table"><caption className="portal-sr-only">Projects, current step, and what happens next</caption>
+          <thead><tr><th scope="col">Project</th><th scope="col" className="portal-tracker-state">State</th><th scope="col">Where it is</th><th scope="col">What happens next</th><th scope="col">Install date</th></tr></thead>
           <tbody>{filtered.map(p => {
             const next = projectAction(p, staff);
+            const mine = next.owner === (staff ? "sbd" : "client");
             const href = `/portal/projects/${encodeURIComponent(p._id)}?from=${mode}${organizationId ? `&organization=${encodeURIComponent(organizationId)}` : ""}`;
             const references = currentScopes(p).map(s => s.quote).join(" · ") || p.request?.quoteReference;
+            const place = splitLocation(p.location).state === stateOf(p) ? splitLocation(p.location).city : p.location;
             return <tr key={p._id} data-source-project={p._id}>
-              <td data-label="Project"><small data-source={smartsheetHint("company")}>{name(p.companyId)}</small><Link className="portal-tracker-project" data-source={smartsheetHint("name")} href={href}>{titleOf(p)}</Link><small data-source={smartsheetHint("location")}>{splitLocation(p.location).state === stateOf(p) ? splitLocation(p.location).city : p.location}</small>{p.archived && <StatusBadge value="Archived" />}</td>
+              <td data-label="Project">{clients.length > 1 && <small data-source={smartsheetHint("company")}>{name(p.companyId)}</small>}<Link className="portal-tracker-project" data-source={smartsheetHint("name")} href={href}>{titleOf(p)}</Link><small><span data-source={smartsheetHint("location")}>{place}</span>{references && <>{place && " · "}<span data-source={smartsheetHint("quotes")}>Quote {references}</span></>}</small>{p.archived && <StatusBadge value="Archived" />}</td>
               <td data-label="State">{stateOf(p) && <abbr title={STATES[stateOf(p)]} data-source={smartsheetHint("state")}>{stateOf(p)}</abbr>}</td>
-              <td data-label="Current stage">{staff ? <><QuickStage project={p} onChanged={onChanged} /><QuickPhase project={p} onChanged={onChanged} /></> : <><strong>{projectPhase(p)}</strong>{p.request?.projectPhase && <small>Phase: {sheetText(p.request.projectPhase)}</small>}</>}<ProjectSteps project={p} showLabel={false} /></td>
-              <td data-label="Quotes">{references && <Link data-source={smartsheetHint("quotes")} href={`${href}#quotes`}>Quote {references}</Link>}{staff && p.request?.quotedAmount !== undefined && <small data-source={smartsheetHint("request.quotedAmount")}>Budget: {amount(p.request.quotedAmount)}</small>}{quotesStatus(p, staff) && <small data-source={smartsheetHint("approval")}>{quotesStatus(p, staff)}</small>}</td>
-              <td data-label="Order / Installation">{staff ? <><QuickOrder project={p} onChanged={onChanged} /><QuickInstall project={p} onChanged={onChanged} /></> : <><span>{orderStatusText(p)}</span>{projectInstall(p) && <small>Estimated install: {displayDate(projectInstall(p))}</small>}</>}</td>
-              <td data-label="Next step"><WaitingBadge project={p} staff={staff} /><p data-source="Portal: Next step is calculated from the project stage and quote approvals.">{next.label}</p><Link className="portal-link secondary" href={`${href}#${next.section}`}>{next.cta}<span className="portal-sr-only"> for {titleOf(p)}</span> →</Link></td>
+              <td data-label="Where it is">{editing ? <><QuickStage project={p} onChanged={onChanged} /><QuickPhase project={p} onChanged={onChanged} /><QuickOrder project={p} onChanged={onChanged} /></> : <><strong className="portal-stage-name">{projectPhase(p)}</strong><ProjectSteps project={p} showLabel={false} /></>}</td>
+              <td data-label="What happens next"><WaitingBadge project={p} staff={staff} /><p data-source="Portal: Next step is calculated from the project stage and quote approvals.">{next.label}</p>{mine && <Link className="portal-link secondary" href={`${href}#${next.section}`}>{next.cta}<span className="portal-sr-only"> for {titleOf(p)}</span></Link>}</td>
+              <td data-label="Install date">{editing ? <QuickInstall project={p} onChanged={onChanged} /> : projectInstall(p) && <span data-source={smartsheetHint("projectInstall")}>{displayDate(projectInstall(p))}</span>}</td>
             </tr>;
-          })}{!filtered.length && <tr><td colSpan={6}>No matching projects. Try clearing your search or changing the filters.</td></tr>}</tbody>
+          })}{!filtered.length && <tr><td colSpan={5}>No matching projects. Try clearing your search or changing the filters.</td></tr>}</tbody>
         </table>
       </div>
     </section>
@@ -130,20 +143,12 @@ export function ProjectRequestsQuotes({ project, staff, actor, busy, workflow, e
 }) {
   const isAdminOf = (ids: string[]) => actor?.memberships.some(m => m.active && m.role === "admin" && ids.includes(m.organizationId));
   const canRequest = !staff && isAdminOf([project.companyId, project.operatorId]);
-  const canApprove = !staff && isAdminOf([project.companyId, ...(project.operatorApproval ? [project.operatorId] : [])]);
+  const canApprove = !staff && mayApprove(project, actor);
   const request = project.request;
   const reference = project.scopes.length ? "" : request?.quoteReference;
   // Many sheet rows have no description, and the project's own name is not one.
   const summary = [request?.summary, project.summary].find(value => value && value.trim().toLowerCase() !== project.name.trim().toLowerCase());
 
-  const approve = async (scope: DisplayProject["scopes"][number], document?: string) => {
-    const agreed = await ask({
-      title: `Approve quote ${scope.quote}?`,
-      detail: `${scope.label}, revision ${scope.revision}${document ? ` (${document})` : ""}. By approving, you confirm that you have reviewed this quote and its current document. Your decision is recorded with your account.`,
-      confirm: "Approve quote",
-    });
-    if (agreed) void workflow("approve", { quote: scope.quote, revision: scope.revision });
-  };
   const resend = async (scope: DisplayProject["scopes"][number]) => {
     const note = await ask({
       title: `Ask for approval of quote ${scope.quote} again?`,
@@ -171,7 +176,7 @@ export function ProjectRequestsQuotes({ project, staff, actor, busy, workflow, e
         {scope.changesRequested && <p className="portal-quote-notice">{staff ? <>The client asked for changes{asked ? <>: &ldquo;{asked}&rdquo;</> : "."} Send the revised file from the list below.</> : "You asked for changes. SBD will send a revised quote for your review."}</p>}
 
         {relevant && ready && scope.approval !== "Approved" && !scope.changesRequested && canApprove && <div className="portal-quote-decision">
-          <button disabled={busy} onClick={() => void approve(scope, document?.name)}>Approve quote</button>
+          <button disabled={busy} onClick={() => void approveQuote(project, scope, (_, action, data) => workflow(action, data))}>Approve quote</button>
         </div>}
         {!staff && !canApprove && ready && scope.approval !== "Approved" && <p className="portal-muted">An authorized organization administrator{project.operatorApproval ? " or operator administrator" : ""} must approve this quote.</p>}
         {canRequest && relevant && ready && !scope.changesRequested && <details><summary>Request changes to this quote</summary><form key={`changes-${project.version}`} className="portal-request-form" onSubmit={e => { const data = fields(e); void workflow("request-changes", { ...data, quote: scope.quote }); }}><label>Describe the changes<textarea name="note" rows={3} required maxLength={2000} /></label><button disabled={busy}>Send change request to SBD</button></form></details>}

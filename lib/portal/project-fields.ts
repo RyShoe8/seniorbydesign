@@ -50,6 +50,10 @@ export function quickUpdate(project: Project, field: unknown, value: unknown, ad
     operationalFields({ orderDetail: value }, project, admin);
     return `Order changed to ${project.orderDetail}`;
   }
+  if (field === "payment") {
+    operationalFields({ paymentDetail: value }, project, admin);
+    return `Payment changed to ${project.paymentDetail}`;
+  }
   if (field === "install") {
     project.install = dateOnly(value);
     return project.install ? `Install date set to ${project.install}` : "Install date cleared";

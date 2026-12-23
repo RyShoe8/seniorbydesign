@@ -16,7 +16,7 @@ const act = (project: DisplayProject, action: string, data: Record<string, unkno
 const shortDate = (value?: string) => value ? new Date(value).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
 
 /** Confirms which quote a file belongs to, then sends it. */
-function SendQuote({ project, file, onSent, onClose }: { project: DisplayProject; file: QuoteFile; onSent: (message: string) => Promise<void>; onClose: () => void }) {
+export function SendQuote({ project, file, onSent, onClose }: { project: DisplayProject; file: QuoteFile; onSent: (message: string) => Promise<void>; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [guess] = useState(() => guessQuote(file.name, project));
   const [quote, setQuote] = useState(guess.quote), [code, setCode] = useState<string>(guess.code);

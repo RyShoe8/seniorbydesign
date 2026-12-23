@@ -1,0 +1,117 @@
+"use client";
+import { useState } from "react";
+import type { Actor } from "@/lib/portal/types";
+import { currentScopes, projectAction, quoteReady } from "@/lib/portal/requests";
+import { quoteFiles } from "@/lib/portal/quotes";
+import { titleOf } from "@/lib/portal/names";
+import { ask } from "./Ask";
+import type { DisplayProject } from "./PortalWorkspace";
+import { QuickInstall, QuickOrder } from "./ProjectWork";
+import { SendQuote } from "./QuoteFiles";
+
+type Scope = DisplayProject["scopes"][number];
+/** Sends one workflow action for a project. */
+export type Act = (project: DisplayProject, action: string, data?: Record<string, unknown>) => Promise<unknown> | undefined;
+
+const fileHref = (project: DisplayProject, id: string) =>
+  `/api/portal/documents?project=${encodeURIComponent(project._id)}&document=${encodeURIComponent(id)}`;
+const isAdminOf = (actor: Actor | null, ids: string[]) =>
+  Boolean(actor?.memberships.some((m) => m.active && m.role === "admin" && ids.includes(m.organizationId)));
+export const mayApprove = (project: DisplayProject, actor: Actor | null) =>
+  isAdminOf(actor, [project.companyId, ...(project.operatorApproval ? [project.operatorId] : [])]);
+
+export async function approveQuote(project: DisplayProject, scope: Scope, act: Act) {
+  const document = project.documents.find((d) => d.id === scope.documentId)?.name;
+  const agreed = await ask({
+    title: `Approve quote ${scope.quote}?`,
+    detail: `${scope.label}, revision ${scope.revision}${document ? ` (${document})` : ""}. By approving, you confirm that you have reviewed this quote and its current document. Your decision is recorded with your account.`,
+    confirm: "Approve quote",
+  });
+  if (agreed) void act(project, "approve", { quote: scope.quote, revision: scope.revision });
+}
+
+/** One quote waiting for the client: open it, then approve it or ask for changes, without going anywhere else. */
+function QuoteDecision({ project, scope, actor, busy, act }: { project: DisplayProject; scope: Scope; actor: Actor | null; busy: boolean; act: Act }) {
+  const [asking, setAsking] = useState(false);
+  const canAsk = isAdminOf(actor, [project.companyId, project.operatorId]);
+  return <div className="portal-do">
+    <p className="portal-do-what">Quote {scope.quote} · {scope.label}{scope.revision > 1 ? ` · Revision ${scope.revision}` : ""}</p>
+    <div className="portal-do-actions">
+      <a className="portal-link secondary" href={fileHref(project, scope.documentId!)} target="_blank" rel="noopener noreferrer">Open the quote<span className="portal-sr-only"> {scope.quote} (opens in a new tab)</span></a>
+      {mayApprove(project, actor) && <button type="button" disabled={busy} onClick={() => void approveQuote(project, scope, act)}>Approve quote</button>}
+      {canAsk && !asking && <button type="button" className="portal-text-button" disabled={busy} onClick={() => setAsking(true)}>Ask for changes</button>}
+    </div>
+    {!mayApprove(project, actor) && <p className="portal-muted">Your organization&apos;s administrator approves this quote.</p>}
+    {asking && <form className="portal-do-form" onSubmit={(event) => {
+      event.preventDefault();
+      const note = String(new FormData(event.currentTarget).get("note") || "").trim();
+      if (note) void act(project, "request-changes", { note, quote: scope.quote });
+    }}>
+      <label>What would you like changed?<textarea name="note" rows={3} required maxLength={2000} autoFocus /></label>
+      <div className="portal-do-actions"><button disabled={busy}>Send to SBD</button><button type="button" className="portal-text-button" onClick={() => setAsking(false)}>Cancel</button></div>
+    </form>}
+  </div>;
+}
+
+export const reports = {
+  "report-payment": { button: "I sent a payment", label: "Anything SBD should know? (optional)", note: "Payment sent", done: "SBD has been told. They will confirm once the payment arrives." },
+  "report-delivery": { button: "My delivery arrived", label: "Anything SBD should know? (optional)", note: "Delivery received", done: "SBD has been told your delivery arrived." },
+  "delivery-issue": { button: "Something is wrong with a delivery", label: "What is wrong?", note: "", done: "SBD has your message and will reply here." },
+  "request-install": { button: "Ask for an installation date", label: "Anything SBD should know? (optional)", note: "Installation date requested", done: "SBD has your request and will reply here." },
+} as const;
+export type Report = keyof typeof reports;
+
+/** Buttons that say what they do. Each opens only the box it needs. */
+export function TellSBD({ project, kinds, busy, act, primary = false }: { project: DisplayProject; kinds: Report[]; busy: boolean; act: Act; primary?: boolean }) {
+  const [kind, setKind] = useState<Report | null>(null), [sent, setSent] = useState<Report | null>(null);
+  if (sent) return <p className="portal-do-done" role="status">{reports[sent].done}</p>;
+  const report = kind && reports[kind];
+  if (!report) return <div className="portal-do-actions">{kinds.map((item) => <button type="button" key={item} className={primary ? undefined : "secondary"} disabled={busy} onClick={() => setKind(item)}>{reports[item].button}</button>)}</div>;
+  return <form className="portal-do-form" onSubmit={async (event) => {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(event.currentTarget));
+    if (await act(project, kind, { ...data, note: String(data.note || "").trim() || report.note }) !== false) { setSent(kind); setKind(null); }
+  }}>
+    {kind === "request-install" && <label>Which date would you like?<input name="value" type="date" required /></label>}
+    <label>{report.label}<textarea name="note" rows={2} required={!report.note} maxLength={2000} autoFocus={kind !== "request-install"} /></label>
+    <div className="portal-do-actions"><button disabled={busy}>Send to SBD</button><button type="button" className="portal-text-button" onClick={() => setKind(null)}>Cancel</button></div>
+  </form>;
+}
+
+/** Whether the next step can be finished right where it is shown, rather than on the project's page. */
+export function canDoHere(project: DisplayProject, staff: boolean) {
+  const { owner, section } = projectAction(project, staff);
+  if (owner !== (staff ? "sbd" : "client")) return false;
+  if (staff) return section === "orders" || (["quotes", "approvals"].includes(section) && quoteFiles(project).ready.length > 0);
+  return section === "payment" || section === "approvals" || (section === "presentation" && latestPresentations(project).length > 0);
+}
+const latestPresentations = (project: DisplayProject) => project.documents.filter((d) => d.category === "Presentations" && !d.historical && !d.removed).slice(0, 3);
+
+/** The controls for a project's next step, so it can be done where it is read. Nothing is drawn when there is nothing to do here. */
+export default function NextStep({ project, staff, actor, busy, act, onChanged, onDone }: {
+  project: DisplayProject; staff: boolean; actor: Actor | null; busy: boolean; act: Act; onChanged: () => Promise<void> | void;
+  /** Says what happened at the top of the page: once done, the project usually leaves the list it was on. */ onDone: (message: string) => void;
+}) {
+  const [sending, setSending] = useState<DisplayProject["documents"][number] | null>(null);
+  const { section } = projectAction(project, staff);
+  const dialog = sending && <SendQuote key={sending.id} project={project} file={sending} onClose={() => setSending(null)} onSent={async (text) => { await onChanged(); onDone(text); }} />;
+  if (!canDoHere(project, staff)) return dialog;
+  const saved = async () => { await onChanged(); onDone(`${titleOf(project)} was updated.`); };
+  if (!staff) {
+    if (section === "approvals") return <>{currentScopes(project).filter((scope) => scope.approval !== "Approved" && !scope.changesRequested && quoteReady(project, scope))
+      .map((scope) => <QuoteDecision key={scope.quote} project={project} scope={scope} actor={actor} busy={busy} act={act} />)}</>;
+    if (section === "presentation") return <div className="portal-do-actions">{latestPresentations(project).map((file, index) => <a key={file.id} className={`portal-link ${index ? "secondary" : ""}`} href={fileHref(project, file.id)} target="_blank" rel="noopener noreferrer">{index ? `Open ${file.name}` : "Open the presentation"}<span className="portal-sr-only"> (opens in a new tab)</span></a>)}</div>;
+    return <TellSBD project={project} kinds={["report-payment"]} busy={busy} act={act} primary />;
+  }
+  if (section === "orders") return <div className="portal-do-fields">
+    <div><span>Order</span><QuickOrder project={project} onChanged={saved} /></div>
+    <div><span>Install date</span><QuickInstall project={project} onChanged={saved} /></div>
+  </div>;
+  return <>
+    <ul className="portal-do-files">{quoteFiles(project).ready.slice(0, 2).map((file) => <li key={file.id}>
+      <a href={fileHref(project, file.id)} target="_blank" rel="noopener noreferrer">{file.name}<span className="portal-sr-only"> (opens in a new tab)</span></a>
+      <button type="button" disabled={busy} onClick={() => setSending(file)}>Send to client<span className="portal-sr-only">: {file.name}</span></button>
+    </li>)}</ul>
+    {dialog}
+  </>;
+}

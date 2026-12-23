@@ -4,11 +4,10 @@ import type { DisplaySpace } from "@/lib/portal/spaces";
 import type { ShownInvoice } from "@/lib/quickbooks/sync";
 import { smartsheetHint, type SheetSource } from "@/lib/smartsheet/field-hints";
 import Link from "next/link";
-import { projectAction, projectInstall, orderStatusText, paymentStatusText } from "@/lib/portal/requests";
-import { ProjectSteps, QuickFind, WaitingBadge, WorkQueue } from "./ProjectWork";
+import { QuickFind } from "./ProjectWork";
 import { AskHost } from "./Ask";
 import Image from "next/image";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Project, Organization, SheetQuoteRow } from "@/lib/portal/types";
 
 export type DisplayProject = Omit<Project, "documents" | "spaces" | "smartsheet" | "sheetQuoteRows" | "quickbooks"> & {
@@ -211,10 +210,10 @@ export function PortalShell({
         </button>
         <div className="portal-workspace-label">{staff ? "PROJECT WORKSPACE" : "YOUR PROJECTS"}</div>
         <nav aria-label="Portal navigation">
-          {navigation.map(([key, label]) => (
+          {navigation.map(([key, label, group], index) => (<Fragment key={key}>
+            {group && group !== navigation[index - 1]?.[2] && <span className="portal-nav-group">{group}</span>}
             <Link
               href={`/portal/${key}`}
-              key={key}
               className={`portal-nav-item ${tab === key ? "active" : ""}`}
               aria-current={tab === key ? "page" : undefined}
               onClick={() => {
@@ -225,7 +224,7 @@ export function PortalShell({
               <span>{label}</span>
               {badges[key] > 0 && <span className="portal-nav-badge"><span className="portal-sr-only">, waiting: </span>{badges[key]}</span>}
             </Link>
-          ))}
+          </Fragment>))}
         </nav>
         <div className="portal-sidebar-bottom">
           <div className="portal-concierge">
@@ -300,324 +299,72 @@ export function PortalShell({
   );
 }
 
-export function PortalPortfolio({
-  staff,
-  view,
-  projects,
-  organizations,
-  search,
-  setSearch,
-  org,
-  setOrg,
-  name,
-  open,
-  navigate,
-}: {
-  staff: boolean;
-  view: string;
-  projects: DisplayProject[];
-  organizations: Organization[];
-  search: string;
-  setSearch: (s: string) => void;
-  org: string;
-  setOrg: (s: string) => void;
-  name: (id: string) => string;
-  open: (id: string) => void;
-  navigate: (s: string) => void;
+const fileDate = (doc: DisplayProject["documents"][number]) => doc.sourceModified || doc.ingestedAt || "";
+/** Every file the viewer can open: the newest first, then all of them by project. */
+export function FileLibrary({ staff, projects, organizations, search, setSearch, org, setOrg }: {
+  staff: boolean; projects: DisplayProject[]; organizations: Organization[];
+  search: string; setSearch: (s: string) => void; org: string; setOrg: (s: string) => void;
 }) {
-  const [filter, setFilter] = useState("all");
-  const scopeProjects = projects.filter(
-    (p) =>
-      (!p.archived ||
-        (staff && view === "projects" && filter === "archived")) &&
-      (!org || [p.companyId, p.operatorId].includes(org)),
+  const scoped = projects.filter((p) => !p.archived && (!org || [p.companyId, p.operatorId].includes(org)));
+  const libraries = scoped
+    .map((p) => ({ project: p, docs: p.documents.filter((d) => !d.removed && `${d.name} ${d.category} ${searchName(p)}`.toLowerCase().includes(search.trim().toLowerCase())) }))
+    .filter(({ docs }) => docs.length)
+    .sort((a, b) => titleOf(a.project).localeCompare(titleOf(b.project)));
+  const newest = libraries.flatMap(({ project, docs }) => docs.filter((d) => !d.historical).map((doc) => ({ project, doc })))
+    .sort((a, b) => fileDate(b.doc).localeCompare(fileDate(a.doc)));
+  const row = (p: DisplayProject, d: DisplayProject["documents"][number], withProject = false) => (
+    <a
+      className="portal-library-row"
+      data-source={staff ? d.sourceLocation ? `SharePoint: ${d.sourceLocation}. This portal version is a saved copy from the last import; the source may have changed since then.` : "Portal: No SharePoint source path is recorded for this file." : undefined}
+      key={`${p._id}-${d.id}`}
+      href={`/api/portal/documents?project=${encodeURIComponent(p._id)}&document=${encodeURIComponent(d.id)}`}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <span className="portal-row-main">
+        <strong>{d.name}</strong>
+        <span>{[withProject && titleOf(p), d.category, d.historical ? `Version ${d.revision || 1}` : fileDate(d) && displayDate(fileDate(d).slice(0, 10))].filter(Boolean).join(" · ")}</span>
+      </span>
+      <span className="portal-queue-cta">Open<span className="portal-sr-only"> (opens in a new tab)</span></span>
+    </a>
   );
-  const scheduled = scopeProjects
-    .map((p) => ({ project: p, install: projectInstall(p) }))
-    .filter(({ install }) => install && install >= new Date().toLocaleDateString("en-CA"))
-    .sort((a, b) => a.install!.localeCompare(b.install!));
-  const filtered = scopeProjects.filter(
-    (p) =>
-      `${searchName(p)} ${p.scopes.map((s) => s.quote).join(" ")}`
-        .toLowerCase()
-        .includes(search.toLowerCase()) &&
-      (filter === "all" ||
-        (filter === "archived"
-          ? p.archived
-          : filter === "approval"
-            ? p.scopes.some((s) => s.approval === "Needs Approval")
-            : p.order === filter)),
-  );
-  const overview = view === "overview";
-  const libraries = view !== "documents" ? [] : scopeProjects
-    .map((p) => ({ project: p, docs: p.documents.filter((d) => `${d.name} ${d.category} ${searchName(p)}`.toLowerCase().includes(search.toLowerCase())) }))
-    .filter(({ docs }) => docs.length);
-  const welcomeName = org ? name(org) : organizations.find(o => o.type === "company")?.name || "your workspace";
-  const headings: Record<string, [string, string]> = {
-    overview: [
-      "What needs attention",
-      staff ? "Who is holding each project, and the next move." : "What we need from you, and where everything stands.",
-    ],
-    projects: [
-      "Your projects",
-      "From the first selections to the finishing touches.",
-    ],
-    approvals: [
-      "Requests & Quotes",
-      "Review your current quotes and keep each project moving forward.",
-    ],
-    orders: [
-      "Orders & installations",
-      "A clear view of what is on its way and what comes next.",
-    ],
-    documents: [
-      "Your document library",
-      "Open a project to see its files, or search across all of them.",
-    ],
-  };
-  const [title, description] = headings[view] || headings.projects;
   return (
     <>
-      {overview && !staff ? <header className="portal-welcome">
-        <div className="portal-welcome-copy"><span className="portal-eyebrow">YOUR CLIENT PORTAL</span><h1>Welcome, <em>{welcomeName}</em></h1><p>{description}</p></div>
-        <div className="portal-welcome-photo"><Image src="/images/senior-living-newsletter-hero-design-sbd.jpg" alt="" fill priority sizes="(max-width: 760px) 100vw, 640px" /></div>
-      </header> : <div className="portal-page-heading">
-        <div>
-          <span className="portal-eyebrow">
-            {overview ? (staff ? "TODAY" : "YOUR PROJECTS") : "PROJECT WORKSPACE"}
-          </span>
-          <h1>{title}</h1>
-          <p>{description}</p>
-        </div>
-        {staff && organizations.length > 1 && <label className="portal-org-filter">
-          <span>Viewing</span>
-          <select
-            aria-label="Filter by organization or operator"
-            value={org}
-            onChange={(e) => setOrg(e.target.value)}
-          >
-            <option value="">All organizations and operators</option>
-            {([["company", "Organizations"], ["operator", "Operators"]] as const).map(([type, label]) => (
-              <optgroup key={type} label={label}>
-                {organizations.filter((o) => o.type === type).map((o) => <option key={o._id} value={o._id}>{o.name}</option>)}
-              </optgroup>
-            ))}
-          </select>
-          <small role="status"><span>{org ? name(org) : "All organizations and operators"} · </span>{scopeProjects.length} {scopeProjects.length === 1 ? "project" : "projects"}</small>
-        </label>}
-      </div>}
-      {overview && <WorkQueue projects={scopeProjects} staff={staff} name={name} organizationId={org} />}
-      {overview && (
-        <section className="portal-section-card portal-upcoming">
-          <h2>Upcoming installations <span className="portal-count">{scheduled.length}</span></h2>
-          {scheduled.length ? (
-            <div className="portal-upcoming-list">
-              {scheduled.slice(0, 4).map(({ project: p, install }) => (
-                <button className="portal-install-row" data-source-project={p._id} key={p._id} onClick={() => open(p._id)}>
-                  <span className="portal-date-tile">
-                    <span>{new Date(install + "T12:00:00").toLocaleDateString("en-US", { month: "short" })}</span>
-                    <strong>{install!.slice(8)}</strong>
-                  </span>
-                  <span className="portal-row-main">
-                    <strong data-source={smartsheetHint("name")}>{titleOf(p)}</strong>
-                    <span><span data-source={smartsheetHint("location")}>{placeOf(p)}</span> · <span data-source={smartsheetHint("projectInstall")}>Estimated</span></span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <p className="portal-empty-copy">Estimated installation dates will appear here as they are planned.</p>
-          )}
-        </section>
-      )}
-      {((overview && !staff) || view === "projects") && (
-        <section className="portal-project-section">
-          <div className="portal-section-title">
-            <div>
-              <h2>
-                {overview ? "Your projects" : "Project portfolio"}{" "}
-                <span className="portal-count">{filtered.length}</span>
-              </h2>
-            </div>
-            {overview && (
-              <button
-                className="portal-text-button"
-                onClick={() => navigate("projects")}
-              >
-                All projects <PortalIcon name="arrow" size={16} />
-              </button>
-            )}
-          </div>
-          {!overview && (
-            <div className="portal-filter-bar">
-              <label className="portal-search">
-                <PortalIcon name="search" size={18} />
-                <input
-                  aria-label="Search projects"
-                  placeholder="Search project, location, or quote…"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </label>
-              <select
-                aria-label="Filter project status"
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-              >
-                <option value="all">All statuses</option>
-                <option value="approval">Needs approval</option>
-                <option value="Ordered">Ordered</option>
-                <option value="Delivered">Delivered</option>
-                {staff && <option value="archived">Archived</option>}
-              </select>
-            </div>
-          )}
-          <div className="portal-project-grid">
-            {filtered.slice(0, overview ? 6 : filtered.length).map((p, i) => (
-              <article className="portal-project-card" data-source-project={p._id} key={p._id}>
-                <div className="portal-project-card-top">
-                  <p className="portal-property-owner" data-source={smartsheetHint("company")}>{name(p.companyId)}</p>
-                  {p.archived ? <StatusBadge value="Archived" /> : <WaitingBadge project={p} staff={staff} />}
-                </div>
-                <h3 data-source={smartsheetHint("name")}>{titleOf(p)}</h3>
-                <p className="portal-property-location" data-source={smartsheetHint("location")}>
-                  <PortalIcon name="pin" size={14} />
-                  {placeOf(p)}
-                </p>
-                <ProjectSteps project={p} />
-                <p className="portal-card-next-step">{projectAction(p, staff).label}</p>
-                {projectInstall(p) && <p className="portal-card-install" data-source={smartsheetHint("projectInstall")}>Estimated install: {displayDate(projectInstall(p))}</p>}
-                <Link
-                  className="portal-project-open"
-                  href={`/portal/projects/${encodeURIComponent(p._id)}?from=overview${org ? `&organization=${encodeURIComponent(org)}` : ""}`}
-                >
-                  View project <PortalIcon name="arrow" size={18} />
-                </Link>
-              </article>
-            ))}
-          </div>
-          {!filtered.length && (
-            <div className="portal-calm-state">
-              <h3>No matching projects</h3>
-              <p>Try a different search, organization or operator.</p>
-            </div>
-          )}
-        </section>
-      )}
-      {view === "orders" && (
-        <section className="portal-section-card portal-scroll">
-          <table className="portal-table">
-            <thead>
-              <tr>
-                <th>Project</th>
-                <th>Payment</th>
-                <th>Order status</th>
-                <th>Estimated install</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {scopeProjects.map((p) => (
-                <tr key={p._id} data-source-project={p._id}>
-                  <td>
-                    <strong data-source={smartsheetHint("name")}>{titleOf(p)}</strong>
-                    <small data-source={smartsheetHint("location")}>{placeOf(p)}</small>
-                  </td>
-                  <td data-source={smartsheetHint("payment")}>
-                    <StatusBadge value={paymentStatusText(p)} />
-                  </td>
-                  <td data-source={smartsheetHint("order")}>
-                    <StatusBadge value={orderStatusText(p)} />
-                  </td>
-                  <td data-source={smartsheetHint("install")}>{displayDate(p.install)}</td>
-                  <td>
-                    <button
-                      className="portal-text-button"
-                      onClick={() => open(p._id)}
-                      aria-label={`Open ${titleOf(p)}`}
-                    >
-                      <PortalIcon name="arrow" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
-      {view === "documents" && (
-        <>
-          <label className="portal-search portal-library-search">
-            <PortalIcon name="search" />
-            <input
-              aria-label="Search documents"
-              placeholder="Search document or project name…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </label>
-          {!libraries.length && <p className="portal-empty-copy">{search ? "No documents match your search." : "Documents will appear here as they are added to your projects."}</p>}
-          {libraries.map(({ project: p, docs }) => (
-              <details className="portal-library-project" data-source-project={p._id} key={`${p._id}-${search ? "found" : "all"}`} open={Boolean(search) || libraries.length === 1}>
-                <summary>
-                  <span className="portal-row-main">
-                    <strong data-source={smartsheetHint("name")}>{titleOf(p)}</strong>
-                    <span>{placeOf(p)}</span>
-                  </span>
-                  <span className="portal-library-count">{docs.filter((d) => !d.historical).length} {docs.filter((d) => !d.historical).length === 1 ? "file" : "files"}</span>
-                </summary>
-                {docs
-                  .filter((d) => !d.historical)
-                  .map((d) => (
-                    <a
-                      className="portal-library-row"
-                      data-source={staff ? d.sourceLocation ? `SharePoint: ${d.sourceLocation}. This portal version is a saved copy from the last import; the source may have changed since then.` : "Portal: No SharePoint source path is recorded for this file." : undefined}
-                      key={d.id}
-                      href={`/api/portal/documents?project=${p._id}&document=${d.id}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <span className="portal-file-icon">
-                        <PortalIcon name="documents" />
-                      </span>
-                      <span className="portal-row-main">
-                        <strong>{d.name}</strong>
-                        <span>{d.category} · {d.revision ? `Version ${d.revision}` : "Current version"}</span>
-                      </span>
-                      <PortalIcon name="arrow" size={17} />
-                    </a>
-                  ))}
-                {docs.some((d) => d.historical) && (
-                  <details className="portal-revisions">
-                    <summary>
-                      Earlier revisions (
-                      {docs.filter((d) => d.historical).length})
-                    </summary>
-                    {docs
-                      .filter((d) => d.historical)
-                      .map((d) => (
-                        <a
-                          className="portal-library-row"
-                      data-source={staff ? d.sourceLocation ? `SharePoint: ${d.sourceLocation}. This portal version is a saved copy from the last import; the source may have changed since then.` : "Portal: No SharePoint source path is recorded for this file." : undefined}
-                          key={d.id}
-                          href={`/api/portal/documents?project=${p._id}&document=${d.id}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          <PortalIcon name="documents" />
-                          <span>{d.name}</span>
-                          <PortalIcon name="arrow" size={17} />
-                        </a>
-                      ))}
-                  </details>
-                )}
-                <button className="portal-text-button" onClick={() => open(p._id)}>
-                  Open project <PortalIcon name="arrow" size={16} />
-                </button>
-              </details>
+      <div className="portal-work-heading"><h1>Files</h1></div>
+      <div className="portal-list-tools">
+        <label className="portal-list-search">Find a file<input type="search" placeholder="File or project name" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
+        {staff && organizations.length > 1 && <label>Organization or operator<select value={org} onChange={(e) => setOrg(e.target.value)}>
+          <option value="">All</option>
+          {([["company", "Organizations"], ["operator", "Operators"]] as const).map(([type, label]) => (
+            <optgroup key={type} label={label}>
+              {organizations.filter((o) => o.type === type).map((o) => <option key={o._id} value={o._id}>{o.name}</option>)}
+            </optgroup>
           ))}
-        </>
-      )}
+        </select></label>}
+      </div>
+      {!libraries.length && <p className="portal-empty-copy">{search ? "No files match your search." : "Files will appear here as they are added to your projects."}</p>}
+      {newest.length > 0 && <section className="portal-newest" aria-labelledby="newest-files">
+        <h2 id="newest-files">{search ? "Matching files" : "Newest files"}</h2>
+        {newest.slice(0, search ? 20 : 6).map(({ project, doc }) => row(project, doc, true))}
+        {search && newest.length > 20 && <p className="portal-muted">Showing the newest 20 of {newest.length}. Type more of the name to narrow it down.</p>}
+      </section>}
+      {!search && libraries.length > 0 && <section aria-labelledby="files-by-project">
+        <h2 id="files-by-project">By project</h2>
+        {libraries.map(({ project: p, docs }) => {
+          const current = docs.filter((d) => !d.historical), earlier = docs.filter((d) => d.historical);
+          return <details className="portal-library-project" data-source-project={p._id} key={p._id} open={libraries.length === 1}>
+            <summary>
+              <span className="portal-row-main">
+                <strong data-source={smartsheetHint("name")}>{titleOf(p)}</strong>
+                <span>{placeOf(p)}</span>
+              </span>
+              <span className="portal-library-count">{current.length} {current.length === 1 ? "file" : "files"}</span>
+            </summary>
+            {current.map((d) => row(p, d))}
+            {earlier.length > 0 && <details className="portal-revisions"><summary>Earlier versions ({earlier.length})</summary>{earlier.map((d) => row(p, d))}</details>}
+          </details>;
+        })}
+      </section>}
     </>
   );
 }
