@@ -18,6 +18,20 @@ type Shared = {
 };
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const kind = (org: Organization) => (org.type === "company" ? "organization" : "operator");
+/** What to tell staff about the sheet's Owner Group after projects changed organization. */
+function sheetNote(moved: { project: Project; result: unknown }[], to: string) {
+  const states = moved.map(({ project, result }) => ({ project, state: (result as { ownerGroup?: string } | undefined)?.ownerGroup }));
+  const names = (state: string) => states.filter((s) => s.state === state).map((s) => titleOf(s.project)).join(", ");
+  // Quotes on rows of their own keep the Owner Group they have: the portal only reads those rows.
+  const quotes = states.filter((s) => s.project.sheetQuoteRows?.length).map((s) => titleOf(s.project)).join(", ");
+  return [
+    names("same") && "The Owner Group in Smartsheet is updated too.",
+    names("off") && `Smartsheet was not changed, because sending portal edits to the sheet is turned off. Change the Owner Group there for: ${names("off")}.`,
+    names("failed") && `Smartsheet could not be reached for: ${names("failed")}. The portal tries again at its next update.`,
+    names("no-choice") && `The Owner Group in Smartsheet still needs changing to ${to} for: ${names("no-choice")}. The sheet may not list that name yet.`,
+    quotes && `Some quotes have their own rows in Smartsheet. Change the Owner Group on those rows for: ${quotes}.`,
+  ].filter(Boolean).join(" ");
+}
 const why = (error: unknown) => (error instanceof Error ? error.message : "Please try again.");
 
 function Panel({ title, detail, busy, close, submit, children, footer }: { title: string; detail: string; busy: boolean; close: () => void; submit: () => void; children: ReactNode; footer: ReactNode }) {
@@ -61,18 +75,18 @@ export function AddProjects({ org, projects, organizations, members, send, reloa
   async function save() {
     setBusy(true);
     setError("");
-    const failed: { id: string; text: string }[] = [];
+    const failed: { id: string; text: string }[] = [], done: { project: Project; result: unknown }[] = [];
     for (const p of chosen) {
       try {
-        await send({ action: "assign", organizationId: org._id, projectId: p._id, previousId: p[field], version: p.version });
+        done.push({ project: p, result: await send({ action: "assign", organizationId: org._id, projectId: p._id, previousId: p[field], version: p.version }) });
       } catch (e) { failed.push({ id: p._id, text: `${titleOf(p)} was not added: ${why(e)}` }); }
     }
     try { await reload(); } catch { /* The list catches up on its next refresh. */ }
     setBusy(false);
     if (failed.length) {
       setIds(failed.map((f) => f.id));
-      setError(failed.map((f) => f.text).join(" "));
-    } else close(chosen.length === 1 ? `${titleOf(chosen[0])} was added to ${org.name}.` : `${chosen.length} projects were added to ${org.name}.`);
+      setError([...failed.map((f) => f.text), sheetNote(done, org.name)].filter(Boolean).join(" "));
+    } else close([chosen.length === 1 ? `${titleOf(chosen[0])} was added to ${org.name}.` : `${chosen.length} projects were added to ${org.name}.`, sheetNote(done, org.name)].filter(Boolean).join(" "));
   }
   return (
     <Panel title={`Add projects to ${org.name}`} detail="Tick each project you want to add." busy={busy} close={() => close()} submit={() => void save()}
@@ -82,7 +96,7 @@ export function AddProjects({ org, projects, organizations, members, send, reloa
           {moving.length > 0 && <p>{moving.length === 1 ? `${titleOf(moving[0])} will move here from ${owner(moving[0])}.` : `${moving.length} of these will move here from another ${kind(org)}.`}</p>}
           <p>{gain ? `${count(gain, "more person", "more people")} at ${org.name} will be able to see ${chosen.length === 1 ? "it" : "them"}.` : `No one new at ${org.name} will see ${chosen.length === 1 ? "it" : "them"} until you give them access.`}</p>
           {lose > 0 && <p className="move-warning">{count(lose, "person", "people")} will no longer see {chosen.length === 1 ? "it" : "one or more of them"}.</p>}
-          {field === "companyId" && moving.length > 0 && <p>If a project is in Smartsheet, change its Owner Group there too.</p>}
+          {field === "companyId" && moving.length > 0 && <p>The portal changes the Owner Group in Smartsheet for you.</p>}
         </div>}
         {error && <p role="alert">{error}</p>}
         <button disabled={busy || !chosen.length}>{busy ? "Adding…" : chosen.length > 1 ? `Add ${chosen.length} projects` : "Add project"}</button>
@@ -121,9 +135,9 @@ export function RemoveProject({ org, project, organizations, members, send, relo
     setError("");
     const same = { projectId: project._id, previousId: project[field], version: project.version };
     try {
-      await send(target ? { ...same, action: "assign", organizationId: target._id } : { ...same, action: "unassign", organizationId: org._id });
+      const result = await send(target ? { ...same, action: "assign", organizationId: target._id } : { ...same, action: "unassign", organizationId: org._id });
       await reload();
-      close(target ? `${title} was moved from ${org.name} to ${target.name}.` : `${title} was removed from ${org.name}. It has no operator now.`);
+      close(target ? [`${title} was moved from ${org.name} to ${target.name}.`, sheetNote([{ project, result }], target.name)].filter(Boolean).join(" ") : `${title} was removed from ${org.name}. It has no operator now.`);
     } catch (e) {
       setError(why(e));
       setBusy(false);
@@ -135,7 +149,7 @@ export function RemoveProject({ org, project, organizations, members, send, relo
         {ready && <div className="move-summary" aria-live="polite">
           <p className={lose.length ? "move-warning" : ""}>{lose.length ? `${count(lose.length, "person", "people")} will no longer see this project.` : "No one will lose access to this project."}</p>
           {target && gain.length > 0 && <p>{count(gain.length, "person", "people")} at {target.name} will be able to see it.</p>}
-          {target && !isOperator && <p>If this project is in Smartsheet, change its Owner Group there too.</p>}
+          {target && !isOperator && <p>The portal changes the Owner Group in Smartsheet for you.</p>}
         </div>}
         {error && <p role="alert">{error}</p>}
         <button disabled={busy || !ready}>{busy ? "Saving…" : target ? "Move project" : isOperator && !moving ? "Remove project" : `Choose an ${kind(org)} first`}</button>

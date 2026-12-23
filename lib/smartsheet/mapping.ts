@@ -21,6 +21,8 @@ export interface MapContext {
   orgName(id: string): string | null;
   /** Returns the organization's id; a name not yet in the portal gets a new one. */
   orgId(name: string, type: "company" | "operator"): string;
+  /** The sheet's own wording for an organization, number included. Null when no Owner Group names it. */
+  ownerGroup?(name: string): string | null;
 }
 
 const normalizeTitle = (title: string) => title.toLowerCase().replace(/[^a-z0-9%#]+/g, " ").trim();
@@ -112,6 +114,8 @@ export interface MappedField {
   parse(value: SyncValue): SyncValue;
   write(project: Project, value: SyncValue, ctx: MapContext): void;
   format?(value: SyncValue, column: SheetColumn): string | number | boolean;
+  /** For a pull-only field: what to put in the cell after a person changes the portal value. Null leaves the cell alone. */
+  sendOnChange?(project: Project, ctx: MapContext): string | null;
 }
 
 function requestField(
@@ -144,6 +148,8 @@ export const FIELD_MAP: MappedField[] = [
     key: "company", label: "Organization", columns: ["Owner Group"], pullOnly: true,
     parse: (value) => (value === null ? null : ownerName(String(value)) || null),
     read: (project, ctx) => (project.companyId ? ctx.orgName(project.companyId) : null),
+    // Moving a project moves its row. Only wording already on the sheet is sent, so no Owner Group is ever made up.
+    sendOnChange: (project, ctx) => ctx.ownerGroup?.(ctx.orgName(project.companyId) ?? "") ?? null,
     write: (project, value, ctx) => {
       const name = required(value, "Owner Group");
       const id = ctx.orgId(name, "company");
@@ -325,7 +331,7 @@ export function columnReport(columns: SheetColumn[]) {
   const fields = FIELD_MAP.map((field) => {
     const column = findColumn(columns, field.columns);
     if (column) claimed.add(column.id);
-    return { key: field.key, label: field.label, column: (field.fromRow ? field.columns.flatMap((title) => findColumn(columns, [title])?.title ?? []).join(" and ") : column?.title) || null, readOnly: Boolean(field.pullOnly || (column && readOnlyColumn(column))) };
+    return { key: field.key, label: field.label, column: (field.fromRow ? field.columns.flatMap((title) => findColumn(columns, [title])?.title ?? []).join(" and ") : column?.title) || null, readOnly: Boolean(field.pullOnly || (column && readOnlyColumn(column))), ...(field.sendOnChange && column && !readOnlyColumn(column) ? { fromPortal: true } : {}) };
   });
   for (const field of FIELD_MAP) for (const title of field.columns) { const column = findColumn(columns, [title]); if (column) claimed.add(column.id); }
   return { fields, reference: columns.filter((column) => !claimed.has(column.id)).map((column) => column.title) };
@@ -415,8 +421,15 @@ export function reconcile(options: {
     // Portal value going out. Blanks, pull-only fields and formula cells never reach the sheet.
     const cell = row.cells.find((candidate) => candidate.columnId === column.id);
     if (field.pullOnly || portal === null || portal === "" || readOnlyColumn(column) || cell?.formula) {
+      const matches = field.key === "company" && looseText(sheet) === looseText(portal);
+      const moved = portalChanged && !matches && !readOnlyColumn(column) && !cell?.formula ? field.sendOnChange?.(project, ctx) : null;
+      if (moved) {
+        result.cells.push({ columnId: column.id, value: moved, strict: false });
+        result.pushed[field.key] = field.parse(moved);
+        continue;
+      }
       // Companies are matched loosely, so "RenewREIT" and "ReNew REIT" do not disagree. The stage is never shown on a linked project.
-      if (field.key !== "request.stage" && !(field.key === "company" && looseText(sheet) === looseText(portal))) result.differences.push({ field: field.label, kind: "changed-in-portal" });
+      if (field.key !== "request.stage" && !matches) result.differences.push({ field: field.label, kind: "changed-in-portal" });
       continue;
     }
     if (sheet !== null && !portalChanged) continue;

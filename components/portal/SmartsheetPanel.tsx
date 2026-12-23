@@ -21,7 +21,7 @@ interface Status {
   statusChoices?: { value: string; stage: string | null; known: boolean }[];
   sheet: { name: string; rows: number } | null;
   report: {
-    fields: { key: string; label: string; column: string | null; readOnly: boolean }[];
+    fields: { key: string; label: string; column: string | null; readOnly: boolean; fromPortal?: boolean }[];
     reference: string[];
   } | null;
 }
@@ -85,7 +85,7 @@ export default function SmartsheetPanel({ admin, onSynced }: { admin: boolean; o
       setBusy(false);
     }
   }
-  const direction = (field: { column: string | null; readOnly: boolean }) => !field.column ? "Not updated: this column is not on the sheet" : status?.writesEnabled && !field.readOnly ? "Both ways" : "Smartsheet to portal";
+  const direction = (field: { column: string | null; readOnly: boolean; fromPortal?: boolean }) => !field.column ? "Not updated: this column is not on the sheet" : status?.writesEnabled && field.fromPortal ? "Set in Smartsheet at first, then changed on the Organizations page" : status?.writesEnabled && !field.readOnly ? "Both ways" : "Smartsheet to portal";
   return (
     <div className="portal-smartsheet">
       {message && <p className="portal-alert" role="status">{message}</p>}

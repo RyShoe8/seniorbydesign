@@ -16,6 +16,7 @@ import {
   enumValue,
 } from "@/lib/portal/policy";
 import { rateLimit } from "@/lib/portal/rate-limit";
+import { pushProjectSafely } from "@/lib/smartsheet/sync";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 export async function GET() {
@@ -280,7 +281,8 @@ export async function POST(request: Request) {
           { session },
         );
       });
-      return json({ success: true });
+      // The sheet has a column for the organization but none for the operator.
+      return json({ success: true, ...(field === "companyId" ? { ownerGroup: await pushProjectSafely(projectId) } : {}) });
     }
     async function access() {
       const role = enumValue(data.role, ["admin", "member"] as const, "Role");

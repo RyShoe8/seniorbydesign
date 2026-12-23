@@ -8,7 +8,7 @@ import { leftoverProjects } from "../portal/leftovers";
 import { portalCoverage, type CoverageProject } from "../portal/coverage";
 import {
   createSheetWebhook, enableWebhook, findSheetIdByPermalink, getSheet,
-  smartsheetConfigured, updateRowCells,
+  smartsheetConfigured, updateRowCells, type Sheet,
 } from "./client";
 import { sheetWritesEnabled } from "./writes";
 import {
@@ -68,10 +68,31 @@ const key = (value: unknown) => String(value ?? "").trim().toLowerCase();
 const orgKey = (name: unknown) => key(ownerName(String(name ?? ""))).replace(/[^a-z0-9]/g, "");
 const orgSlug = (name: string) => key(name).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "unnamed";
 
+/**
+ * Finds how the sheet writes an organization, such as "013-ReNew REIT" for "RenewREIT": first among the column's
+ * choices, then among the names already used on its rows, taking the most used.
+ */
+function ownerGroups(sheet: Pick<Sheet, "columns" | "rows">) {
+  const column = findColumn(sheet.columns, ["Owner Group"]);
+  const used = new Map<string, number>();
+  for (const row of sheet.rows) {
+    const value = String(cellValue(row, column) ?? "").trim();
+    if (value) used.set(value, (used.get(value) || 0) + 1);
+  }
+  const byUse = [...used].sort((a, b) => b[1] - a[1]).map(([value]) => value);
+  return (name: string) => {
+    if (!orgKey(name)) return null;
+    // A column with a fixed list of choices takes only those.
+    const named = (column?.options?.length ? column.options : byUse).filter((value) => orgKey(value) === orgKey(name));
+    return named.find((value) => used.has(value)) ?? named[0] ?? null;
+  };
+}
+
 /** Owner Groups new to the portal get an organization, created only when a project using them is saved. */
-function mapContext(organizations: Organization[]) {
+function mapContext(organizations: Organization[], ownerGroup: MapContext["ownerGroup"]) {
   const pending = new Map<string, Organization>();
   const ctx: MapContext = {
+    ownerGroup,
     orgName: (id) => organizations.find((org) => org._id === id)?.name ?? pending.get(id)?.name ?? null,
     orgId: (name, type) => {
       const match = organizations.find((org) => org.active && org.type === type && orgKey(org.name) === orgKey(name));
@@ -121,7 +142,7 @@ export async function syncSheet({ dryRun = false }: { dryRun?: boolean } = {}) {
   const sheet = await getSheet(sheetId);
   const c = await collections();
   const projects = await c.projects.find({}).toArray();
-  const { ctx, pending } = mapContext(await c.organizations.find({}).toArray());
+  const { ctx, pending } = mapContext(await c.organizations.find({}).toArray(), ownerGroups(sheet));
   const writesEnabled = await sheetWritesEnabled();
   const writes = !dryRun && writesEnabled;
   const byRow = new Map(projects.filter((p) => p.smartsheet).map((p) => [p.smartsheet!.rowId, p]));
@@ -234,19 +255,27 @@ export async function syncSheet({ dryRun = false }: { dryRun?: boolean } = {}) {
   return result;
 }
 
+/** Whether the row's Owner Group names the project's organization after a push. */
+export type OwnerGroupResult = "same" | "off" | "failed" | "no-choice" | "no-row";
 /** Sends one linked project's portal edits to its row. Never fails the portal request that triggered it. */
-export async function pushProjectSafely(projectId: string) {
-  if (!smartsheetConfigured()) return;
+export async function pushProjectSafely(projectId: string): Promise<OwnerGroupResult> {
+  if (!smartsheetConfigured()) return "no-row";
   const c = await collections();
   try {
-    if (!(await sheetWritesEnabled())) return;
     const project = await c.projects.findOne({ _id: projectId });
-    if (!project?.smartsheet) return;
+    if (!project?.smartsheet) return "no-row";
+    if (!(await sheetWritesEnabled())) return "off";
     const sheetId = await resolveSheetId();
-    const { ctx, pending } = mapContext(await c.organizations.find({}).toArray());
     const sheet = await getSheet(sheetId, [project.smartsheet.rowId]);
+    const organizations = await c.organizations.find({}).toArray();
+    const ownerColumn = findColumn(sheet.columns, ["Owner Group"]);
+    let ownerGroup = ownerGroups(sheet);
     const row = sheet.rows.find((candidate) => candidate.id === project.smartsheet!.rowId);
-    if (!row) return; // A full sync decides whether the row really has gone.
+    if (!row) return "failed"; // A full sync decides whether the row really has gone.
+    const owner = organizations.find((org) => org._id === project.companyId)?.name ?? "";
+    // Without a list of choices, the other rows show how the sheet writes this organization.
+    if (!ownerColumn?.options?.length && orgKey(cellValue(row, ownerColumn)) !== orgKey(owner)) ownerGroup = ownerGroups(await getSheet(sheetId));
+    const { ctx, pending } = mapContext(organizations, ownerGroup);
     const merged = reconcile({ project, snapshot: project.smartsheet.snapshot, row, columns: sheet.columns, ctx });
     const link = { ...project.smartsheet, snapshot: merged.snapshot, syncedAt: new Date() };
     if (merged.changed.length) {
@@ -256,10 +285,12 @@ export async function pushProjectSafely(projectId: string) {
     }
     if (merged.cells.length) await updateRowCells(sheetId, [{ id: row.id, cells: merged.cells }]);
     await c.projects.updateOne({ _id: project._id }, { $set: { smartsheet: { ...link, snapshot: { ...merged.snapshot, ...merged.pushed } } } });
+    return orgKey(merged.pushed.company ?? cellValue(row, ownerColumn)) === orgKey(owner) ? "same" : "no-choice";
   } catch (error) {
     const message = error instanceof PortalError ? error.message : "Smartsheet update failed";
     await c.projects.updateOne({ _id: projectId, smartsheet: { $exists: true } }, { $set: { "smartsheet.lastError": message } }).catch(() => undefined);
     await saveState({ lastError: `${projectId}: ${message}` }).catch(() => undefined);
+    return "failed";
   }
 }
 

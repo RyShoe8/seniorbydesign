@@ -9,6 +9,7 @@ function route(role = "team", pending = []) {
   const mocks = {
     mongodb: {}, "@/lib/db": {},
     "@/lib/portal/policy": policy,
+    "@/lib/smartsheet/sync": { pushProjectSafely: async () => "no-row" },
     "@/lib/portal/rate-limit": { rateLimit: async () => {} },
     "@/lib/portal/server": {
       requirePortalActor: async () => ({ id: "staff", email: "staff@example.test", role, memberships: [] }),
