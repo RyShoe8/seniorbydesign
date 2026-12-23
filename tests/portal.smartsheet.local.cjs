@@ -287,6 +287,24 @@ test("sync against the sheet's real shape", async (t) => {
     await c.projects.deleteMany({ name: /^TX - The Community/ });
   });
 
+  await t.test("an archived project attached by quote is listed as archived, and links once renamed to match its row", async () => {
+    const { leftoverProjects } = require("../lib/portal/leftovers.ts");
+    const { removedAt, removedBy, ...imported } = await c.db.collection("portalRemovedProjects").findOne({ _id: "existing" });
+    await c.projects.insertOne({ ...imported, archived: true });
+    sheet.rows.push(makeRow(10, { "Owner Group": "099-Legend Living", "Community Name": "TX - The Community - MC", "Portal Visible": true, "Quote No": 900 }));
+    await syncSheet();
+    const [item] = (await leftoverProjects()).filter((entry) => entry.id === "existing");
+    assert.deepEqual([item.archived, item.rows.length], [true, 1]);
+    await c.projects.updateOne({ _id: "existing" }, { $set: { name: "TX - The Community - MC" } });
+    await syncSheet();
+    const linked = await c.projects.findOne({ _id: "existing" });
+    assert.deepEqual([linked.smartsheet.rowId, linked.archived, linked.sheetQuoteRows], [10, false, undefined]);
+    assert.deepEqual([linked.scopes, linked.documents], [imported.scopes, imported.documents], "quotes, approvals and files stay");
+    assert.equal(await c.projects.countDocuments({ name: "TX - The Community - MC" }), 1);
+    sheet.rows.pop();
+    await c.projects.deleteOne({ _id: "existing" });
+  });
+
   await t.test("a row removed from the sheet unlinks the project and keeps it", async () => {
     const [removed] = sheet.rows.splice(2, 1);
     await syncSheet();
