@@ -1,5 +1,6 @@
 "use client";
 import { placeOf, searchName, stateOf, STATES, statesOf, titleOf } from "@/lib/portal/names";
+import { smartsheetHint } from "@/lib/smartsheet/field-hints";
 import { projectPhase } from "@/lib/portal/requests";
 import { belongs, viewers } from "@/lib/portal/project-viewers";
 import { AddProjects, RemoveProject } from "./ProjectMoves";
@@ -636,12 +637,15 @@ function OrgProjects(props: Group & { go: Go; name: (id: string) => string; remo
                   {(p) => {
                     const count = viewers(p, members).size;
                     return (
-                      <div className={`org-project ${remove ? "can-remove" : ""}`} key={p._id}>
+                      <div className={`org-project ${remove ? "can-remove" : ""}`} key={p._id} data-source-project={p._id}>
                         <div>
-                          <Link href={projectHref(p._id, org._id)}>{titleOf(p)}</Link>
-                          <small>{[placeOf(p), by === "state" && name(isCompany ? p.operatorId : p.companyId)].filter(Boolean).join(" / ")}</small>
+                          <Link href={projectHref(p._id, org._id)} data-source={smartsheetHint("name")}>{titleOf(p)}</Link>
+                          <small>
+                            <span data-source={smartsheetHint("place")}>{placeOf(p)}</span>
+                            {by === "state" && <>{placeOf(p) && " / "}<span data-source={smartsheetHint(isCompany ? "operator" : "company")}>{name(isCompany ? p.operatorId : p.companyId)}</span></>}
+                          </small>
                         </div>
-                        <span>{projectPhase(p)}</span>
+                        <span data-source={smartsheetHint("request.stage")}>{projectPhase(p)}</span>
                         <Link className={count ? "" : "org-warn"} href={projectHref(p._id, org._id, "#contacts")}>
                           {count ? `${plural(count, "person", "people")} can see it` : "No one can see it"}
                           <span className="portal-sr-only">: {titleOf(p)}. Change who can see it</span>
@@ -778,9 +782,9 @@ function OrganizationDetail(props: Group & { allProjects: Project[]; tab: string
                   <h3>Project contacts who have not been invited</h3>
                   <Shortened items={contacts} limit={10} noun="contacts">
                     {([email, p]) => (
-                      <div className="access-line access-row" key={email}>
+                      <div className="access-line access-row" key={email} data-source-project={p._id}>
                         <div>
-                          <strong>{p.request?.contactName || p.request?.contactEmail}</strong>
+                          <strong data-source={smartsheetHint(p.request?.contactName ? "contactName" : "contactEmail")}>{p.request?.contactName || p.request?.contactEmail}</strong>
                           <small>{[p.request?.contactName && p.request?.contactEmail, titleOf(p)].filter(Boolean).join(" / ")}</small>
                         </div>
                         <button className="secondary" onClick={() => invite(p.request!.contactEmail!)}>Invite</button>

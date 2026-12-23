@@ -165,13 +165,14 @@ export const columnHint = (title: string) => COLUMN + title;
 /**
  * How a field's portal value compares with its cell at the last sync.
  * `empty` is blank on both sides; `blank` is filled only in the portal;
+ * `unread` holds something the portal cannot use, such as "N/A" for a date;
  * `missing` means the sheet has no such column.
  */
-export type SourceState = "sheet" | "changed" | "blank" | "empty" | "missing";
+export type SourceState = "sheet" | "changed" | "blank" | "empty" | "unread" | "missing";
 export interface SheetSource {
   rowNumber?: number;
   rowUrl?: string;
-  fields: Record<string, { state: SourceState; columns: string[] }>;
+  fields: Record<string, { state: SourceState; columns: string[]; /** The cell's own words, when the portal cannot use them. */ written?: string }>;
   /** Set when the request summary is a copy of another column, taken when the project was linked. */
   summaryFrom?: string;
 }
@@ -183,7 +184,8 @@ export interface SourceProject {
   state?: string;
   location?: string;
   install?: string | null;
-  request?: { sheetStatus?: string; quoteReference?: string };
+  summary?: string;
+  request?: { sheetStatus?: string; quoteReference?: string; summary?: string };
   scopes: { quote: string }[];
   sheetSource?: SheetSource;
   /** Matched QuickBooks invoices. One that went out decides the payment status. */
@@ -218,7 +220,20 @@ export function describeSource(source: string, project?: SourceProject, quoteRow
   // The stage people read is the sheet's Status, word for word, whenever there is one.
   if (key === "request.stage" && project?.request?.sheetStatus) key = "request.sheetStatus";
   // A project's state is taken from the front of its name, or from its location when the name has none.
-  if (key === "state") key = splitLocation(project?.location).state === project?.state ? "location" : "name";
+  if (key === "state") {
+    key = splitLocation(project?.location).state === project?.state ? "location" : "name";
+    if (key === "location" && sheet?.fields.location?.state === "sheet") return fromCell(["State"], sheet);
+  }
+  // Where a project is falls back to the state in its name while City and State are blank.
+  if (key === "place") key = !project?.location && project?.state ? "name" : "location";
+  // What the client asked for is shown only when it says more than the project's name.
+  if (key === "requested") {
+    const own = (value?: string) => Boolean(value?.trim()) && value!.trim().toLowerCase() !== project?.name?.trim().toLowerCase();
+    if (!own(project?.request?.summary)) {
+      if (project && !own(project.summary)) return { title: "Nothing entered", text: `Type it under Edit project details${sheet ? `, or fill in ${cellName(["Portal Summary"], sheet)} in Smartsheet` : ""}.`, links: sheet ? rowLinks([sheet]) : [] };
+      key = "summary";
+    } else key = "request.summary";
+  }
   if (key === "projectInstall") {
     key = "install";
     // With no date of its own, a project shows the soonest one from its quote rows.
@@ -242,13 +257,14 @@ export function describeSource(source: string, project?: SourceProject, quoteRow
   if (!project) return inPortal(`Once a project is linked to Smartsheet, this can come from ${names}.`);
   if (!sheet) return inPortal("This project has no Smartsheet row of its own.");
   if (key === "request.summary" && sheet.summaryFrom) return fromCell([sheet.summaryFrom], sheet, "Copied from this Smartsheet cell when the project was linked. Later changes to the cell do not update it.");
-  const { state, columns } = sheet.fields[key] || { state: "missing" as const, columns: mapping.columns };
+  const { state, columns, written } = sheet.fields[key] || { state: "missing" as const, columns: mapping.columns, written: undefined };
   const cell = cellName(columns, sheet, key === "location" ? " + " : " or ");
   switch (state) {
     case "sheet": return fromCell(columns, sheet, key === "archived" ? "Read from this Smartsheet cell. Unticked there means archived here."
       : key === "name" && project.title && project.title !== project.name ? `The sheet says “${project.name}”. The portal shows its state separately and tidies the name.`
       : key === "request.sheetStatus" && project.request?.sheetStatus ? `The sheet says “${project.request.sheetStatus}”.` : undefined);
     case "empty": return fromCell(columns, sheet, "This Smartsheet cell is blank.");
+    case "unread": return { ...fromCell(columns, sheet), text: `This Smartsheet cell says “${written}”, which the portal can’t use here.` };
     case "changed": return inPortal(`Smartsheet has a different value in ${cell}.`, [sheet]);
     case "blank":
       if (key === "payment" || key === "request.stage") return inPortal(`${cell} in Smartsheet does not set this.`, [sheet]);

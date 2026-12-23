@@ -59,9 +59,9 @@ export function ProjectMilestones({ project, staff, onChanged }: { project: Disp
     <h2>{staff ? "Contract to delivery" : "Your order, step by step"}</h2>
     <ol className="portal-milestones">
       {row("contract", reached(project, "contractSigned"), "Contract signed", date("contractSigned", "Contract signed", "Signed"))}
-      {row("payment", paymentReceived(project), "Deposit or payment", <span tabIndex={0} data-source={smartsheetHint("payment")}>{paymentStatusText(project)}</span>)}
+      {row("payment", paymentReceived(project), "Deposit or payment", <span tabIndex={staff ? 0 : undefined} data-source={smartsheetHint("payment")}>{paymentStatusText(project)}</span>)}
       {row("released", released, staff ? "Released to order" : "Ordering started", releasedOn
-        ? <>{displayDate(releasedOn)}{staff && <> <button type="button" className="portal-text-button" disabled={busy} onClick={() => void setRelease("")}>Undo</button></>}</>
+        ? <><span tabIndex={staff ? 0 : undefined} data-source="Portal: The day SBD staff released this project to order. It does not come from Smartsheet.">{displayDate(releasedOn)}</span>{staff && <> <button type="button" className="portal-text-button" disabled={busy} onClick={() => void setRelease("")}>Undo</button></>}</>
         : released ? (staff ? "Yes, date not recorded" : "Yes")
         : staff ? <button type="button" disabled={busy} onClick={() => void setRelease(sbdToday())}>{busy ? "Saving…" : "Release to order"}</button> : "Not yet")}
       {staff && row("bol", reached(project, "bolFinal"), <>Bill of lading final <small>Staff only</small></>, date("bolFinal", "Bill of lading final", "Final"))}

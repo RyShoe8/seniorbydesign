@@ -360,7 +360,7 @@ export function FileLibrary({ staff, projects, organizations, search, setSearch,
             <summary>
               <span className="portal-row-main">
                 <strong data-source={smartsheetHint("name")}>{titleOf(p)}</strong>
-                <span>{placeOf(p)}</span>
+                <span data-source={smartsheetHint("place")}>{placeOf(p)}</span>
               </span>
               <span className="portal-library-count">{current.length} {current.length === 1 ? "file" : "files"}</span>
             </summary>
