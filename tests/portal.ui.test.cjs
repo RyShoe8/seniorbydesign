@@ -13,44 +13,50 @@ for (const extension of [".ts", ".tsx"]) require.extensions[extension] = (module
   module._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText, filename);
 };
 const { RequestPipeline, ProjectRequestsQuotes } = require("../components/portal/RequestsQuotes.tsx");
-const { ApprovalQueue } = require("../components/portal/PortalDirectories.tsx");
+const Home = require("../components/portal/Home.tsx").default;
+const home = (props) => render(Home, { actor: null, busy: false, act() {}, onChanged() {}, onDone() {}, name: id => id, ...props });
 const organizations = [{ _id: "company:a", name: "Client A", type: "company", active: true }, { _id: "operator:a", name: "Operator A", type: "operator", active: true }];
 const actor = { id: "client", email: "client@example.test", memberships: [{ organizationId: "company:a", role: "admin", active: true }] };
 const project = { _id: "community-a", name: "Community A", companyId: "company:a", operatorId: "operator:a", summary: "Lounge refresh", location: "Dallas", request: { summary: "Lounge refresh", receivedAt: "2026-10-27", type: "Remodel", stage: "Quote Sent", presentation: "Presented", quotedAmount: 42000, quoteReferences: ["747"] }, scopes: [{ quote: "747", label: "Memory Care", approval: "Needs Approval", revision: 2, revisionConfirmed: true, documentId: "doc" }], documents: [{ id: "doc", name: "Quote 747 Revision 2.pdf", historical: false, category: "Quotes" }], payment: "Awaiting Payment", order: "Awaiting Confirmation", install: null, archived: false, version: 1 };
 const render = (component, props) => renderToStaticMarkup(React.createElement(component, props));
-test("SBD tracker structure matches the example's tables and Details routing", () => {
+test("the projects list has a column for each question, and new projects start there", () => {
   const html = render(RequestPipeline, { projects: [project], organizations, staff: true, mode: "requests", onSaved() {} });
-  assert.match(html, /<table/);
-  assert.match(html, /Organization \/ Project<\/th><th scope="col" class="portal-tracker-state">State<\/th><th scope="col">Current stage<\/th><th scope="col">Quotes<\/th><th scope="col">Order \/ Installation<\/th>/);
+  assert.match(html, /Project<\/th><th scope="col" class="portal-tracker-state">State<\/th><th scope="col">Where it is<\/th><th scope="col">What happens next<\/th><th scope="col">Install date<\/th>/);
   assert.match(html, /\?from=requests/);
-  assert.match(html, /#approvals/);
   assert.match(html, /New project/);
   assert.match(html, /<dialog/);
   assert.match(html, /Client contact/);
   assert.match(html, /Progress estimate/);
 });
-test("staff change stage, order and install in the row; projects show who holds the next move", () => {
+test("the projects list reads as text until staff choose to edit it; projects show who holds the next move", () => {
   const html = render(RequestPipeline, { projects: [project], organizations, staff: true, mode: "projects", onSaved() {} });
-  assert.match(html, /aria-label="Stage for Community A"/);
-  assert.match(html, /aria-label="Order status for Community A"/);
-  assert.match(html, /aria-label="Estimated installation for Community A"/);
+  assert.match(html, /Edit in this list/);
+  assert.doesNotMatch(html, /aria-label="(Stage|Order status|Estimated installation) for Community A"/);
   assert.match(html, /With client/);
   assert.match(html, /Waiting for the client to approve the quote/);
+  assert.doesNotMatch(render(RequestPipeline, { projects: [project], organizations, staff: false, mode: "projects", onSaved() {} }), /Edit in this list/);
 });
-test("overview opens with what each audience must do, and never asks a client to review an unready quote", () => {
-  const { WorkQueue } = require("../components/portal/ProjectWork.tsx");
-  const name = id => id;
-  const client = render(WorkQueue, { projects: [project], staff: false, name });
-  assert.match(client, /What we need from you/);
-  assert.match(client, /Review quote/);
-  assert.match(client, /#approvals/);
+test("the first page holds the work itself, and never asks a client to approve an unready quote", () => {
+  const client = home({ projects: [project], staff: false, actor });
+  assert.match(client, /One thing needs you/);
+  assert.match(client, /Open the quote/); assert.match(client, />Approve quote<\/button>/); assert.match(client, /Ask for changes/);
+  const member = home({ projects: [project], staff: false, actor: { ...actor, memberships: [{ ...actor.memberships[0], role: "member" }] } });
+  assert.doesNotMatch(member, />Approve quote</); assert.match(member, /administrator approves this quote/);
   const unready = { ...project, scopes: [{ ...project.scopes[0], revisionConfirmed: false }] };
-  const notYet = render(WorkQueue, { projects: [unready], staff: false, name });
-  assert.match(notYet, /SBD is finalizing your quote/);
-  assert.doesNotMatch(notYet, /Review quote/);
-  const staff = render(WorkQueue, { projects: [unready], staff: true, name });
-  assert.match(staff, /Your team&#x27;s next moves/);
-  assert.match(staff, /Send the quote file/);
+  const notYet = home({ projects: [unready], staff: false, actor });
+  assert.match(notYet, /all caught up/); assert.match(notYet, /SBD is finalizing your quote/);
+  assert.doesNotMatch(notYet, />Approve quote</);
+  const file = { id: "new", name: "Quote 747 REV 2.pdf", category: "Quotes", historical: false, hidden: true };
+  const staff = home({ projects: [{ ...unready, documents: [file] }], staff: true });
+  assert.match(staff, /Send the quote file/); assert.match(staff, /Quote 747 REV 2\.pdf/); assert.match(staff, />Send to client</);
+});
+test("staff see the same job once with every project it covers, and leave out orders that are on track", () => {
+  const at = (id, stage, extra = {}) => ({ ...project, _id: id, name: id, scopes: [], documents: [], request: { ...project.request, stage }, ...extra });
+  const list = [at("One", "New Request"), at("Two", "New Request"), at("Three", "Ordering", { orderDetail: "In production", install: "2999-01-01" }), at("Four", "Ordering", { orderDetail: "In production", install: "2001-01-01" })];
+  const html = home({ projects: list, staff: true });
+  assert.equal((html.match(/>Prepare the scope and quote/g) || []).length, 1);
+  assert.doesNotMatch(html, /Order status for Three/); assert.match(html, /Order status for Four/);
+  assert.match(html, /Next installations.*Three/);
 });
 test("quote details show phase and install to clients, and notes and budgets only to staff", () => {
   const { QuoteRows } = require("../components/portal/ProjectWork.tsx");
@@ -66,20 +72,14 @@ test("quote details show phase and install to clients, and notes and budgets onl
   assert.match(staff, /\$138,317/);
   assert.equal(render(QuoteRows, { project, staff: true }), "");
 });
-test("client tables preserve structure but hide staff creation and private amounts", () => {
+test("client lists hide staff controls and private amounts", () => {
   const html = render(RequestPipeline, { projects: [project], organizations, staff: false, mode: "requests", onSaved() {} });
   assert.match(html, /<table/);
-  assert.doesNotMatch(html, /<dialog|New project|42,000/);
-  const orders = render(RequestPipeline, { projects: [project], organizations, staff: false, mode: "orders", onSaved() {} });
-  assert.match(orders, /Current stage<\/th><th scope="col">Quotes<\/th>/);
-  assert.match(orders, /Order confirmation pending/);
-  assert.match(orders, /Please review and approve your quote/);
-  assert.match(orders, /Needs you/);
-  assert.doesNotMatch(orders, /aria-label="Stage for/);
+  assert.match(html, /Please review and approve your quote/);
+  assert.match(html, /Needs you/);
+  assert.doesNotMatch(html, /<dialog|New project|42,000|aria-label="Stage for/);
 });
-test("approval queue opens Approvals while client quote decisions remain revision bound", () => {
-  const queue = render(ApprovalQueue, { projects: [project], organizations });
-  assert.match(queue, /\?from=approvals#approvals/);
+test("client quote decisions remain revision bound", () => {
   const html = render(ProjectRequestsQuotes, { project, staff: false, actor, busy: false, workflow() {}, events: [] });
   assert.match(html, /Quote 747<\/h3><p>Revision 2/);
   assert.equal((html.match(/<p>Revision 2/g) || []).length, 1, "each quote is listed once");
@@ -133,26 +133,7 @@ test("moving a project says who gains and loses it", () => {
   assert.deepEqual(accessChange({ ...moved, operatorId: "" }, "", "operator:b", members), { lose: [], gain: ["new@x.test"] });
 });
 
-const { PortalPortfolio } = require("../components/portal/PortalWorkspace.tsx");
-test("overview viewing scope filters cards and counts for companies and operators", () => {
-  const second = { ...project, _id: "other", name: "Other Community", companyId: "company:b", operatorId: "operator:b" };
-  const props = { staff: true, view: "overview", projects: [project, second], organizations, search: "", setSearch() {}, setOrg() {}, name: id => organizations.find(o => o._id === id)?.name || id, open() {}, navigate() {} };
-  for (const org of ["company:a", "operator:a"]) {
-    const html = render(PortalPortfolio, { ...props, org });
-    assert.match(html, /Community A/);
-    assert.doesNotMatch(html, /Other Community/);
-    assert.match(html, /1 project/);
-    assert.match(html, /organization=(company|operator)%3Aa/);
-  }
-  const all = render(PortalPortfolio, { ...props, org: "" });
-  assert.match(all, /Other Community/);
-  assert.match(all, /All organizations and operators .*2 projects/);
-  const empty = render(PortalPortfolio, { ...props, org: "company:empty" });
-  assert.match(empty, /Nothing is waiting on your team/);
-  assert.doesNotMatch(all, /View project/, "staff overview leaves project cards to the Projects page");
-  assert.match(render(PortalPortfolio, { ...props, staff: false, org: "company:a" }), /View project/);
-});
-
+const { FileLibrary } = require("../components/portal/PortalWorkspace.tsx");
 test("quote references remain visible without an entered amount for either audience", () => {
   const imported = { ...project, request: { ...project.request, quotedAmount: undefined } };
   for (const staff of [true, false]) {
@@ -160,7 +141,7 @@ test("quote references remain visible without an entered amount for either audie
     assert.match(html, /Quote 747/);
     const tracker = html.slice(html.indexOf('<table'));
     assert.doesNotMatch(tracker, /Not entered|Not started|Awaiting Confirmation/);
-    assert.match(html, /Next step/);
+    assert.match(html, /What happens next/);
   }
 });
 
@@ -207,15 +188,15 @@ test("file source paths appear in staff hints and not client markup", () => {
 
 test("Documents library exposes source hints on current and earlier files for staff only", () => {
   const source = "/sites/SBDFiles/Shared Documents/Comm - Remodels/Southland/Presentations/Presentation.pdf";
-  const props = { view: "documents", projects: [{ ...project, documents: [
+  const props = { projects: [{ ...project, documents: [
     { ...project.documents[0], sourceLocation: source },
     { ...project.documents[0], id: "prior", historical: true, sourceLocation: source + ".old" },
     { ...project.documents[0], id: "legacy" },
   ] }], organizations, search: "", org: "", name: id => id, setSearch() {}, setOrg() {}, open() {}, navigate() {} };
-  const staff = render(PortalPortfolio, { ...props, staff: true });
-  assert.equal((staff.match(/data-source="SharePoint:/g) || []).length, 2);
+  const staff = render(FileLibrary, { ...props, staff: true });
+  assert.equal((staff.match(/data-source="SharePoint:/g) || []).length, 3, "the newest list and the project's own");
   assert.match(staff, /No SharePoint source path is recorded/);
-  const client = render(PortalPortfolio, { ...props, staff: false });
+  const client = render(FileLibrary, { ...props, staff: false });
   assert.doesNotMatch(client, /SBDFiles|No SharePoint source path/);
 });
 
@@ -272,12 +253,12 @@ test("empty values stay blank in the projects list", () => {
   const html = render(RequestPipeline, { projects: [bare], organizations, staff: false, mode: "projects", onSaved() {} });
   assert.doesNotMatch(html, /No quote reference|Not requested|To be scheduled/);
 });
-test("the document library keeps projects closed until opened or searched", () => {
+test("the files page keeps projects closed, and a search lists the files themselves", () => {
   const second = { ...project, _id: "b", name: "Community B" };
-  const props = { view: "documents", staff: false, projects: [project, second], organizations, org: "", name: id => id, setSearch() {}, setOrg() {}, open() {}, navigate() {} };
-  assert.doesNotMatch(render(PortalPortfolio, { ...props, search: "" }), /<details[^>]* open/);
-  const found = render(PortalPortfolio, { ...props, search: "Community B" });
-  assert.match(found, /<details[^>]* open/); assert.doesNotMatch(found, /Community A/);
+  const props = { staff: false, projects: [project, second], organizations, org: "", name: id => id, setSearch() {}, setOrg() {}, open() {}, navigate() {} };
+  assert.doesNotMatch(render(FileLibrary, { ...props, search: "" }), /<details[^>]* open/);
+  const found = render(FileLibrary, { ...props, search: "Community B" });
+  assert.match(found, /Matching files.*Community B/s); assert.doesNotMatch(found, /Community A/);
 });
 
 test("file tools ignore old SharePoint review queues and keep manual import available", () => {

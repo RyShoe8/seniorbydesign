@@ -3,16 +3,16 @@ import { useState } from "react";
 import type { Milestones } from "@/lib/portal/types";
 import { missingBeforeRelease, paymentReceived, paymentStatusText, reached, releasedToOrder, sbdToday } from "@/lib/portal/requests";
 import { smartsheetHint } from "@/lib/smartsheet/field-hints";
+import { titleOf } from "@/lib/portal/names";
 import { ask } from "./Ask";
 import { displayDate, type DisplayProject } from "./PortalWorkspace";
-import { QuickField, saveField } from "./ProjectWork";
+import { QuickField, saveField, type OnChanged } from "./ProjectWork";
 
 const inWords = (items: string[]) => new Intl.ListFormat("en").format(items);
 
-/** The points between the client's approval and the install, in order, each with its date. */
-export function ProjectMilestones({ project, staff, onChanged }: { project: DisplayProject; staff: boolean; onChanged: () => Promise<void> | void }) {
+/** Releases a project to order, or undoes it, after saying what is missing and who will be told. */
+function useRelease(project: DisplayProject, onChanged: OnChanged) {
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
-  const released = releasedToOrder(project), releasedOn = project.milestones?.released;
   const setRelease = async (value: string) => {
     const missing = missingBeforeRelease(project);
     const sheet = project.request?.sheetStatus ? " The Status in Smartsheet doesn't change by itself, so update it there too." : "";
@@ -21,11 +21,25 @@ export function ProjectMilestones({ project, staff, onChanged }: { project: Disp
       : { title: "Undo the release to order?", detail: "The project goes back to contract and deposit. The client isn't emailed about this.", confirm: "Undo release" });
     if (!agreed) return;
     setBusy(true); setError("");
-    try { await saveField(project, "released", value); }
+    let saved = false;
+    try { await saveField(project, "released", value); saved = true; }
     catch (failure) { setError(failure instanceof Error ? failure.message : "Could not save"); }
-    await onChanged();
+    await onChanged(saved);
     setBusy(false);
   };
+  return { busy, error, setRelease };
+}
+
+export function ReleaseToOrder({ project, onChanged }: { project: DisplayProject; onChanged: OnChanged }) {
+  const { busy, error, setRelease } = useRelease(project, onChanged);
+  return <><button type="button" disabled={busy} onClick={() => void setRelease(sbdToday())}>{busy ? "Saving…" : "Release to order"}<span className="portal-sr-only">: {titleOf(project)}</span></button>
+    {error && <p role="alert" className="portal-alert">{error}</p>}</>;
+}
+
+/** The points between the client's approval and the install, in order, each with its date. */
+export function ProjectMilestones({ project, staff, onChanged }: { project: DisplayProject; staff: boolean; onChanged: OnChanged }) {
+  const { busy, error, setRelease } = useRelease(project, onChanged);
+  const released = releasedToOrder(project), releasedOn = project.milestones?.released;
   const shown = (key: keyof Milestones, done: string) => {
     const value = project.milestones?.[key];
     if (!value) return "Not yet";

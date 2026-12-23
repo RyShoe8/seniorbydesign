@@ -3,7 +3,8 @@ import { placeOf, stateOf, STATES, titleOf } from "@/lib/portal/names";
 import { columnHint, smartsheetHint } from "@/lib/smartsheet/field-hints";
 import {
   PortalShell,
-  PortalPortfolio,
+  FileLibrary,
+  displayDate,
   type DisplayProject,
 } from "./PortalWorkspace";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -21,13 +22,17 @@ import { activityLabel, resolutionLabel } from "./activity";
 import { ask } from "./Ask";
 import FileIngest from "./FileIngest";
 import SharedFiles from "./SharedFiles";
-import { projectSections, sectionFromHash } from "./sections";
+import { projectSections, sectionFromHash, type ProjectSection } from "./sections";
+import Section from "./ProjectSection";
+import Home from "./Home";
+import NextStep, { canDoHere, onTrack, type Act } from "./NextStep";
+import { quoteFiles, quotesStatus } from "@/lib/portal/quotes";
 import Link from "next/link";
 
-import { ApprovalQueue } from "./PortalDirectories";
-import { ProjectProgress, ProjectOperations, ReportReply } from "./ProjectWorkflow";
+import { ProjectSteps, WaitingBadge } from "./ProjectWork";
+import { ProjectOperations, ReportReply } from "./ProjectWorkflow";
+import { needsDecision, needsRevision, orderLabel, paymentLabel, projectAction, projectInstall } from "@/lib/portal/requests";
 import { ProjectMilestones } from "./ProjectMilestones";
-import { needsDecision, needsRevision, projectAction } from "@/lib/portal/requests";
 import { signOut } from "next-auth/react";
 import type {
   Actor,
@@ -40,6 +45,7 @@ import "./portal-work.css";
 import "./organization-access.css";
 import "@/components/brand/workspace-theme.css";
 import "./portal-hotel.css";
+import "./portal-simple.css";
 
 
 type ViewProject = DisplayProject;
@@ -91,16 +97,19 @@ export default function PortalApp({
     [search, setSearch] = useState(""),
     [org, setOrg] = useState(""),
     [message, setMessage] = useState(""),
+    [notice, setNotice] = useState(""),
     [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false);
   const [detailOrigin, setDetailOrigin] = useState("projects");
-  const [detailSection, setDetailSection] = useState<string>("overview");
+  const [openSections, setOpenSections] = useState<ProjectSection[] | null>(null);
   const [detailTarget, setDetailTarget] = useState("");
   useEffect(() => {
-    const readSection = () => {
-      const { section, target } = sectionFromHash(decodeURIComponent(window.location.hash.slice(1)));
-      setDetailSection(section);
-      setDetailTarget(target || "");
+    const readSection = (event?: Event) => {
+      const hash = decodeURIComponent(window.location.hash.slice(1));
+      const { section, target } = sectionFromHash(hash);
+      setOpenSections(hash ? (current) => [...new Set([...(current || []), section])] : null);
+      // Arriving from another page starts at the top, where the next step is. A link inside the page goes to its part.
+      setDetailTarget(hash ? target || (event ? `section-${section}` : "") : "");
     };
     readSection();
     window.addEventListener("hashchange", readSection);
@@ -213,14 +222,19 @@ export default function PortalApp({
         .then(setEvents)
         .catch((e) => setMessage(e.message));
   }, [selected, projects]);
-  async function run(fn: () => Promise<unknown>) {
+  /** Resolves to false when the work failed, so a form can keep what was typed. */
+  async function run(fn: () => Promise<unknown>, done = "") {
     setBusy(true);
     setMessage("");
+    setNotice("");
     try {
       await fn();
       await load();
+      setNotice(done);
+      return true;
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Please try again.");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -301,7 +315,7 @@ export default function PortalApp({
   const shown = project?._id;
   useEffect(() => {
     if (shown && detailTarget) document.getElementById(detailTarget)?.scrollIntoView({ block: "start" });
-  }, [shown, detailSection, detailTarget]);
+  }, [shown, openSections, detailTarget]);
   // Only an operator can be missing: every project has an organization.
   const name = (id: string) => !id ? "No operator" :
     organizations.find((o) => o._id === id)?.name || id.split(":")[1];
@@ -313,23 +327,30 @@ export default function PortalApp({
   const manageable = organizations.filter((o) => canManage(o._id));
   const canAccessAccountTeam = staff || manageable.length > 0;
   const directory = {organizations:manageable,members,invitations,projects,staff,actorId:actor?.id||"",reload:load,send:(data:unknown)=>api("organizations",data)};
+  useEffect(() => { setNotice(""); }, [pathname]);
+  // Approvals are decided on the first page now. Old links and bookmarks still arrive here.
+  useEffect(() => {
+    if (tab === "approvals") router.replace("/portal/overview");
+  }, [tab, router]);
   useEffect(() => {
     if (!loading && tab === "organizations" && !canAccessAccountTeam) {
       router.replace("/portal/overview");
     }
   }, [loading, tab, canAccessAccountTeam, router]);
-  function workflow(action: string, extra: Record<string, unknown> = {}) {
-    if (!project) return;
-    return run(() =>
+  const done: Record<string, string> = {
+    approve: "Quote approved. SBD has been told.",
+    "request-changes": "Your changes were sent to SBD.",
+  };
+  const act: Act = (target, action, extra = {}) =>
+    run(() =>
       api("workflow", {
-        projectId: project._id,
-        version: project.version,
+        projectId: target._id,
+        version: target.version,
         eventId: crypto.randomUUID(),
         action,
         ...extra,
-      }),
-    );
-  }
+      }), done[action]);
+  const workflow = (action: string, extra: Record<string, unknown> = {}) => project ? act(project, action, extra) : undefined;
   const staffNotes = [...new Set([project?.request?.internalNotes, project?.request?.notes].filter((note): note is string => Boolean(note)))];
   async function projectSaved(id: string) {
     await load();
@@ -337,23 +358,19 @@ export default function PortalApp({
       setMessage("Saved. The project will show in the portal once Portal Visible is ticked on its Smartsheet row, with the same community name and owner.");
       return;
     }
-    setDetailSection("overview");
     const origin = selected ? detailOrigin : ["projects", "remodels", "requests", "approvals", "orders"].includes(tab) ? tab : "projects";
     const account = selected && origin === "organizations" ? searchParams.get("account") : "";
     router.push(`/portal/projects/${encodeURIComponent(id)}?from=${origin}${account ? `&account=${encodeURIComponent(account)}` : ""}`);
   }
   const navigation = [
-    ["overview", "Overview"],
+    ["overview", staff ? "To do" : "Home"],
     ["projects", "Projects"],
-    ["approvals", "Approvals"],
+    ["documents", "Files"],
     ...(canAccessAccountTeam ? [["organizations", "Organizations"]] : []),
-    ["documents", "Documents"],
     ...(staff
       ? [
-
-          ["create", "Add new"],
-          ["smartsheet", "Smartsheet sync"],
-          ["quickbooks", "QuickBooks invoices"],
+          ["smartsheet", "Smartsheet sync", "Connections"],
+          ["quickbooks", "QuickBooks invoices", "Connections"],
         ]
       : []),
   ];
@@ -376,7 +393,7 @@ export default function PortalApp({
       title={
         project
           ? titleOf(project)
-          : navigation.find((n) => n[0] === tab)?.[1] || "Overview"
+          : tab === "create" ? "Add new" : navigation.find((n) => n[0] === tab)?.[1] || "Home"
       }
       email={actor?.email || ""}
       organization={
@@ -391,15 +408,14 @@ export default function PortalApp({
       projects={projects}
       name={name}
       badges={{
-        overview: projects.filter((p) => !p.archived && projectAction(p, staff).owner === (staff ? "sbd" : "client")).length,
-        approvals: projects.filter((p) => !p.archived && (staff ? needsRevision(p) : needsDecision(p))).length,
+        overview: projects.filter((p) => !p.archived && projectAction(p, staff).owner === (staff ? "sbd" : "client") && !(staff && onTrack(p))).length,
       }}
     >
       {((staff && ["create", "smartsheet", "quickbooks"].includes(tab)) || (tab === "organizations" && canAccessAccountTeam)) && (
         <div className="portal-page-heading">
           <div>
             {staff && <span className="portal-eyebrow">WORKSPACE MANAGEMENT</span>}
-            <h1>{navigation.find((n) => n[0] === tab)?.[1]}</h1>
+            <h1>{tab === "create" ? "Add new" : navigation.find((n) => n[0] === tab)?.[1]}</h1>
             <p>
               {tab === "create"
                 ? "Create a project, an organization or an operator."
@@ -463,6 +479,7 @@ export default function PortalApp({
           })()}
         </section>
       )}
+      {notice && <p className="portal-notice" role="status">{notice}</p>}
       {message && (
         <div className="portal-alert portal-status-message" role="status">
           <span>{message}</span>
@@ -473,32 +490,10 @@ export default function PortalApp({
       )}
       {staff && <SourceTooltip projects={projects} />}
       {loading && <p>Loading your workspace…</p>}
-      {!loading && org && ["projects", "remodels", "requests", "approvals", "orders"].includes(tab) && <p className="portal-alert" role="status">Viewing {name(org)} · {scopedProjects.filter(p => !p.archived).length} projects <button className="secondary" onClick={() => changeOrganization("")}>View all projects</button></p>}
+      {!loading && org && ["overview", "projects", "remodels", "requests", "orders"].includes(tab) && <p className="portal-alert" role="status">Viewing {name(org)} · {scopedProjects.filter(p => !p.archived).length} projects <button className="secondary" onClick={() => changeOrganization("")}>View all projects</button></p>}
       {!loading && !selected && ["requests", "orders", "projects", "remodels"].includes(tab) && <RequestPipeline key={tab} mode={tab as "requests" | "orders" | "projects" | "remodels"} projects={scopedProjects} organizations={organizations} organizationId={org} staff={staff} onSaved={projectSaved} onChanged={load} />}
-      {!loading && tab === "approvals" && <ApprovalQueue projects={scopedProjects} organizations={organizations} organizationId={org} staff={staff} />}
-
-      {!loading &&
-        !project && !selected &&
-        ["overview", "documents"].includes(
-          tab,
-        ) && (
-          <PortalPortfolio
-            staff={staff}
-            key={tab}
-            view={tab}
-            projects={projects}
-            organizations={organizations}
-            search={search}
-            setSearch={setSearch}
-            org={org}
-            setOrg={changeOrganization}
-            name={name}
-            open={(id) => {
-              router.push(`/portal/projects/${encodeURIComponent(id)}?from=overview${scopeQuery ? `&${scopeQuery}` : ""}`);
-            }}
-            navigate={navigate}
-          />
-        )}
+      {!loading && tab === "overview" && <Home projects={scopedProjects} staff={staff} actor={actor} name={name} busy={busy} act={act} onChanged={load} onDone={setNotice} />}
+      {!loading && !selected && tab === "documents" && <FileLibrary staff={staff} projects={projects} organizations={organizations} search={search} setSearch={setSearch} org={org} setOrg={changeOrganization} />}
       {!loading && selected && !project && <div className="portal-panel"><h2>Project unavailable</h2><p>This project could not be found or you do not have access.</p><button onClick={() => navigate("projects")}>Back to projects</button></div>}
       {project && tab === "projects" && (
         <div className="portal-project-detail" data-source-project={project._id}>
@@ -512,50 +507,49 @@ export default function PortalApp({
             </div>
             {staff && <ProjectEditor project={project} organizations={organizations} onSaved={projectSaved} />}
           </div>
-          <select className="portal-section-picker" aria-label="Project section" value={detailSection}
-            onChange={event => {
-              window.location.hash = event.target.value;
-              event.target.scrollIntoView({ block: "start" });
-            }}>
-            {projectSections.map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}{key === "quotes" && (staff ? needsRevision(project) : needsDecision(project)) ? " (action needed)" : ""}
-              </option>
-            ))}
-          </select>
-          <div className="portal-detail-summary" data-overview={detailSection === "overview"}>
-            <ProjectProgress project={project} staff={staff} showTimeline={false} />
-          </div>
-          <nav className="portal-detail-nav portal-project-tabs" aria-label="Project sections">
-            {projectSections.map(([key, label]) => <a key={key} href={`#${key}`} aria-current={detailSection === key ? "page" : undefined} className={detailSection === key ? "active" : ""} onClick={e => { e.preventDefault(); setDetailSection(key); setDetailTarget(""); window.history.pushState(null, "", `#${key}`); }}>{label}{key === "quotes" && (staff ? needsRevision(project) : needsDecision(project)) && <span className="portal-tab-dot"><span className="portal-sr-only"> (action needed)</span></span>}{key === "documents" && project.documents.some(d => !d.historical && !d.removed) && <span className="portal-tab-count">{project.documents.filter(d => !d.historical && !d.removed).length}</span>}</a>)}
-          </nav>
-          <div hidden={detailSection !== "overview"}>
-          <div className="portal-panel portal-project-context">
-            <h2 className="portal-sr-only">Overview</h2>
-            <dl className="portal-project-facts">
-              {project.address && <div tabIndex={0} data-source={smartsheetHint("address")}><dt>Address</dt><dd>{project.address}</dd></div>}
-              <div tabIndex={0} data-source={smartsheetHint("company")}><dt>Organization</dt><dd>{name(project.companyId)}</dd></div>
-              {stateOf(project) && <div tabIndex={0} data-source={smartsheetHint("state")}><dt>State</dt><dd>{STATES[stateOf(project)]}</dd></div>}
-              <div tabIndex={0} data-source={smartsheetHint("operator")}><dt>Operator</dt><dd>{name(project.operatorId)}</dd></div>
-              {project.request?.assignedTo && <div tabIndex={0} data-source={smartsheetHint("request.assignedTo")}><dt>SBD project manager</dt><dd>{project.request.assignedTo}</dd></div>}
-            </dl>
+          {(() => {
+            const next = projectAction(project, staff), here = canDoHere(project, staff);
+            return <div className={`portal-next owner-${next.owner}`}>
+              <WaitingBadge project={project} staff={staff} />
+              <p className="portal-next-label">{next.label}</p>
+              {here ? <NextStep project={project} staff={staff} actor={actor} busy={busy} act={act} onChanged={load} onDone={setNotice} />
+                : staff && next.owner !== "none" && <a className="portal-link" href={`#${next.section}`}>{next.cta}</a>}
+            </div>;
+          })()}
+          <ProjectSteps project={project} names />
             {project.request?.clientNotes && <div className="portal-client-notes"><h3>Notes from SBD</h3><p tabIndex={staff ? 0 : undefined} data-source={smartsheetHint("clientNotes")}>{project.request.clientNotes}</p></div>}
-            {staff && staffNotes.length > 0 && <div className="portal-internal-notes"><h3>SBD notes <small>Staff only</small></h3>{staffNotes.map(note => <p key={note} tabIndex={0} data-source={smartsheetHint(note === project.request?.internalNotes ? "request.internalNotes" : "notes")}>{note}</p>)}</div>}
-            {staff && project.smartsheetDetails && <details className="portal-sheet-details"><summary>All Smartsheet details ({Object.keys(project.smartsheetDetails).length})</summary><dl>{Object.entries(project.smartsheetDetails).map(([title, value]) => <div key={title} tabIndex={0} data-source={columnHint(title)}><dt>{title}</dt><dd>{value}</dd></div>)}</dl></details>}
-            <ProjectProgress project={project} showStats={false} />
-          </div>
-          </div>
-          {detailSection === "quotes" && <ProjectRequestsQuotes project={project} staff={staff} actor={actor} busy={busy} workflow={workflow} events={events} onChanged={load} />}
-          {detailSection === "documents" && <>
+          <div className="portal-parts">{projectSections.map(([key, label]) => {
+            const files = project.documents.filter((d) => !d.historical && !d.removed && (staff || !d.hidden)).length;
+            const toApprove = project.filesSync?.waiting || 0, unsent = quoteFiles(project).ready.length;
+            const count = (total: number, one: string) => `${total} ${one}${total === 1 ? "" : "s"}`;
+            const known = (value: string) => value === "Awaiting Confirmation" ? "" : value;
+            const asks = projectAction(project, staff).owner === (staff ? "sbd" : "client");
+            const status: Record<ProjectSection, string> = {
+              quotes: (staff && unsent && !quotesStatus(project, staff) ? `${count(unsent, "file")} ready to send` : quotesStatus(project, staff)) || "None sent yet",
+              documents: staff && toApprove ? `${count(toApprove, "file")} to approve` : files ? count(files, "file") : "None yet",
+              orders: [known(paymentLabel(project)), known(orderLabel(project)), orderLabel(project) !== "Installed" && projectInstall(project) && `Estimated install ${displayDate(projectInstall(project))}`].filter(Boolean).join(" · ") || "Not started yet",
+              photos: project.spaces?.length ? count(project.spaces.length, "space") : "None yet",
+              contacts: project.request?.assignedTo ? `SBD project manager: ${project.request.assignedTo}` : "",
+              overview: name(project.operatorId),
+            };
+            const attention = (key === "quotes" && (staff ? needsRevision(project) : needsDecision(project))) || (key === "documents" && staff && toApprove > 0);
+            // A link opens its own part. Otherwise staff start on the next job's part, and clients on their files.
+            const starting = staff ? (asks && !canDoHere(project, staff) ? sectionFromHash(projectAction(project, staff).section).section : "") : files ? "documents" : "";
+            const open = openSections ? openSections.includes(key) : key === starting;
+            const toggle = () => { setDetailTarget(""); setOpenSections(open ? (openSections || [starting]).filter((other): other is ProjectSection => Boolean(other) && other !== key) : [...(openSections || (starting ? [starting as ProjectSection] : [])), key]); };
+            return <Section key={key} id={key} title={label} status={status[key]} attention={attention} open={open} onToggle={toggle}>
+              {key === "quotes" && <ProjectRequestsQuotes project={project} staff={staff} actor={actor} busy={busy} workflow={workflow} events={events} onChanged={load} />}
+              {key === "documents" && <>
             {staff && <SharedFiles key={project._id} project={project} onChanged={load} />}
             <ProjectFiles project={project} presentation admin={actor?.role === "admin"} staff={staff} onChanged={load} tools={false} />
             <ProjectFiles project={project} presentation={false} admin={actor?.role === "admin"} staff={staff} onChanged={load} tools={false} />
             {actor?.role === "admin" && <section className="portal-panel"><FileIngest key={project._id} project={project} onChanged={load} /></section>}
-          </>}
-          {detailSection === "photos" && <PhotoSpaces key={project._id} project={project} staff={staff} onChanged={load} />}
-          {detailSection === "orders" && <ProjectMilestones key={project._id} project={project} staff={staff} onChanged={load} />}
-          {detailSection === "orders" && (["orders", "payment"] as const).map(section => <ProjectOperations key={`${project._id}-${section}`} project={project} section={section} staff={staff} canManage={!!(staff || canManage(project.companyId) || canManage(project.operatorId))} busy={busy} workflow={workflow} />)}
-          {detailSection === "contacts" && <section className="portal-panel" id="contacts"><h2>People</h2>{canAccessAccountTeam && <ProjectPeople key={project._id} {...directory} project={project} />}
+              </>}
+              {key === "photos" && <PhotoSpaces key={project._id} project={project} staff={staff} onChanged={load} />}
+              {key === "orders" && <ProjectMilestones key={project._id} project={project} staff={staff} onChanged={load} />}
+              {key === "orders" && (["orders", "payment"] as const).map(section => <ProjectOperations key={`${project._id}-${section}`} project={project} section={section} staff={staff} canManage={!!(staff || canManage(project.companyId) || canManage(project.operatorId))} busy={busy} workflow={workflow} onChanged={load} />)}
+              {key === "contacts" && <>
+          <section className="portal-panel" id="contacts"><h2>People</h2>{canAccessAccountTeam && <ProjectPeople key={project._id} {...directory} project={project} />}
               <dl className="portal-request-summary">
                 {project.request?.contactName && <div tabIndex={staff ? 0 : undefined} data-source={smartsheetHint("contactName")}><dt>Primary contact</dt><dd>{project.request.contactName}</dd></div>}
                 {project.request?.contactEmail && <div data-source={smartsheetHint("contactEmail")}><dt>Contact email</dt><dd><a href={`mailto:${project.request.contactEmail}`}>{project.request.contactEmail}</a></dd></div>}
@@ -585,8 +579,8 @@ export default function PortalApp({
                   approval
                 </button>
               )}
-          </section>}
-          <section className="portal-panel" id="activity" hidden={detailSection !== "contacts"}>
+          </section>
+          <section className="portal-panel" id="activity">
             <h2>History</h2>
             {!events.length && <p className="portal-empty-copy">Updates to this project will appear here.</p>}
             {events.map((e) => (
@@ -613,6 +607,20 @@ export default function PortalApp({
               </div>
             ))}
           </section>
+              </>}
+              {key === "overview" && <div className="portal-panel portal-project-context">
+            <dl className="portal-project-facts">
+              {project.address && <div tabIndex={0} data-source={smartsheetHint("address")}><dt>Address</dt><dd>{project.address}</dd></div>}
+              <div tabIndex={0} data-source={smartsheetHint("company")}><dt>Organization</dt><dd>{name(project.companyId)}</dd></div>
+              {stateOf(project) && <div tabIndex={0} data-source={smartsheetHint("state")}><dt>State</dt><dd>{STATES[stateOf(project)]}</dd></div>}
+              <div tabIndex={0} data-source={smartsheetHint("operator")}><dt>Operator</dt><dd>{name(project.operatorId)}</dd></div>
+              {project.request?.assignedTo && <div tabIndex={0} data-source={smartsheetHint("request.assignedTo")}><dt>SBD project manager</dt><dd>{project.request.assignedTo}</dd></div>}
+            </dl>
+            {staff && staffNotes.length > 0 && <div className="portal-internal-notes"><h3>SBD notes <small>Staff only</small></h3>{staffNotes.map(note => <p key={note} tabIndex={0} data-source={smartsheetHint(note === project.request?.internalNotes ? "request.internalNotes" : "notes")}>{note}</p>)}</div>}
+            {staff && project.smartsheetDetails && <details className="portal-sheet-details"><summary>All Smartsheet details ({Object.keys(project.smartsheetDetails).length})</summary><dl>{Object.entries(project.smartsheetDetails).map(([title, value]) => <div key={title} tabIndex={0} data-source={columnHint(title)}><dt>{title}</dt><dd>{value}</dd></div>)}</dl></details>}
+              </div>}
+            </Section>;
+          })}</div>
         </div>
       )}
       {importing && staff && (

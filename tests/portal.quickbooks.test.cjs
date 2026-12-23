@@ -115,7 +115,7 @@ test("the staff tooltip names QuickBooks as the payment's source", () => {
 });
 test("a client who has paid is not asked for the deposit again", () => {
   const waiting = { scopes: [], documents: [], request: { stage: "Awaiting Deposit" }, payment: "Awaiting Payment", order: "Awaiting Confirmation", install: null };
-  assert.match(projectAction(waiting, false).label, /deposit is the next step/);
+  assert.match(projectAction(waiting, false).label, /deposit are the next step/);
   assert.match(projectAction({ ...waiting, paymentDetail: "Deposit received" }, false).label, /SBD has your payment/);
 });
 test("the staff page separates what needs a person", () => {

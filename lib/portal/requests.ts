@@ -156,7 +156,7 @@ export function projectAction(project: WorkflowProject, staff: boolean): { owner
       if (paymentReceived(project)) return says("sbd", "orders", signed ? "Contract and payment are in. Release to order" : "Payment received. Record the signed contract, then release to order", "SBD has your payment and is preparing your order", staff ? "Release to order" : "See progress");
       if (project.payment === "Awaiting Payment") return signed
         ? says("client", "orders", "Waiting for the client's deposit", "Your deposit is the next step", staff ? cta : "See payment")
-        : says("client", "orders", "Waiting for the signed contract and deposit", "Your signed contract and deposit is the next step", cta);
+        : says("client", "orders", "Waiting for the signed contract and deposit", "Your signed contract and deposit are the next step", cta);
       return says("sbd", "orders", signed ? "Contract signed. Send the deposit invoice" : "Approved. Send the contract and deposit invoice", signed ? "SBD is preparing your deposit invoice" : "Quote approved. SBD is preparing your contract and deposit invoice", cta);
     }
     case "Installation Planning":

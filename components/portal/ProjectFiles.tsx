@@ -46,8 +46,8 @@ export default function ProjectFiles({ project, presentation, admin, staff = adm
     </div>
   </li>;
   return <section className="portal-panel portal-project-files" id={presentation ? "presentation" : "documents"}>
-    <header className="portal-files-heading"><div><h2>{presentation ? "Presentations" : "Documents"}</h2><p>{presentation ? staff ? "Current presentations. Clients see every one not marked hidden." : "Current presentations shared with this project's clients." : staff ? "Current documents. Clients see every one not marked hidden." : "Current documents shared with this project's clients."}</p></div>
-      {presentation && project.request?.presentation && <div className="portal-presentation-status" tabIndex={0} data-source="Portal: Presentation status is maintained by SBD in the portal; it has no Smartsheet column mapping."><small>Presentation status</small><StatusBadge value={project.request!.presentation!} /></div>}
+    <header className="portal-files-heading"><div><h2>{presentation ? "Presentations" : "Documents"}</h2>{staff && <p>Clients see every one not marked hidden.</p>}</div>
+      {staff && presentation && project.request?.presentation && <div className="portal-presentation-status" tabIndex={0} data-source="Portal: Presentation status is maintained by SBD in the portal; it has no Smartsheet column mapping."><small>Presentation status</small><StatusBadge value={project.request!.presentation!} /></div>}
     </header>
     {problem && <p role="alert" className="portal-alert">{problem}</p>}
     {current.length ? <ul className="portal-file-list" aria-label={presentation ? "Current presentations" : "Current documents"}>{current.map(file => row(file))}</ul> : <div className="portal-files-empty"><strong>{presentation ? "No presentations published yet" : "No documents published yet"}</strong><p>{admin ? `${project.filesSync?.shared ? "Files arrive once they are approved above." : "Files from SharePoint arrive automatically."} You can also add one ${tools ? "below" : "at the end of this page"}.` : "Your SBD team will share files here when they are ready."}</p></div>}
