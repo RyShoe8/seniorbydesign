@@ -213,6 +213,39 @@ test("QuickBooks from connecting to paid", async (t) => {
     invoices.splice(4);
   });
 
+  await t.test("a deposit and then the full amount on one invoice are told apart", async () => {
+    await c.projects.insertOne(make("cedar", "TX - Cedar Grove"));
+    const invoice = { Id: "14", DocNumber: "1014", TxnDate: "2026-12-21", TotalAmt: 1000, Balance: 1000, EmailStatus: "EmailSent", CustomerRef: { value: "1" } };
+    invoices.push(invoice);
+    await cron(); as(team);
+    await post(route.POST, { action: "match", invoiceId: id(14), projectId: "cedar" });
+    assert.equal(await payment("cedar"), "Deposit requested");
+    taken();
+    const pays = async (balance, count, expected) => {
+      Object.assign(invoice, { Balance: balance, LinkedTxn: Array.from({ length: count }, (_, n) => ({ TxnId: String(n), TxnType: "Payment" })) });
+      await cron();
+      assert.equal(await payment("cedar"), expected);
+      assert.match(taken().map((x) => x.text).join(), new RegExp(`Payment: ${expected}`));
+    };
+    await pays(500, 1, "Deposit received");
+    await pays(200, 2, "Partially paid");
+    delete invoice.LinkedTxn; await cron();
+    assert.equal(await payment("cedar"), "Partially paid");
+    await pays(0, 3, "Paid");
+  });
+
+  await t.test("staff correct what an invoice is for, and the sync keeps it", async () => {
+    as(client); assert.equal((await post(route.POST, { action: "asks-for", invoiceId: id(14), deposit: true })).status, 403);
+    as(team); assert.equal((await post(route.POST, { action: "asks-for", invoiceId: id(14) })).status, 400);
+    assert.equal((await post(route.POST, { action: "asks-for", invoiceId: id(14), deposit: true })).status, 200);
+    assert.equal(await payment("cedar"), "Deposit received");
+    await cron();
+    assert.equal(await payment("cedar"), "Deposit received");
+    await post(route.POST, { action: "asks-for", invoiceId: id(14), deposit: false });
+    assert.equal(await payment("cedar"), "Paid");
+    taken();
+  });
+
   await t.test("two checks at once do not overlap", async () => {
     const statuses = (await Promise.all([cron(), cron()])).map((response) => response.status).sort();
     assert.deepEqual(statuses, [200, 500]);

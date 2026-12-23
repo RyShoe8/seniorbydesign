@@ -135,11 +135,13 @@ Matching:
 | --- | --- |
 | None sent yet, or only voided ones | Left as it is |
 | Sent, nothing paid | Deposit requested |
-| Some money received | Partially paid |
-| All paid, and all are deposit invoices | Deposit received |
-| All paid | Paid |
+| A deposit invoice is paid | Deposit received |
+| A first part payment on an invoice for the full amount | Deposit received |
+| A second part payment, or a deposit paid and another invoice still open | Partially paid |
+| All paid in full, and not only deposit invoices | Paid |
 | Any past its due date (Eastern time) | Overdue |
 
+- An invoice counts as a deposit invoice when the lines it charges for say "deposit", or its message or note does without reading like payment terms ("a 50% deposit is required"). Every other invoice counts as the full amount. Staff can change this for any matched invoice at `/portal/quickbooks`, and the sync never changes their choice.
 - QuickBooks marks an invoice as sent only when it was emailed from QuickBooks. For one sent another way, staff press "Mark as sent". One with money received counts as sent.
 - A project with a sent invoice takes its payment from QuickBooks instead of the sheet's `Status`. The stage still shows the sheet's `Status` word for word. A payment status set by hand stands until an invoice changes. When a project's last invoice is removed, its earlier payment status comes back.
 - The first check covers invoices from the last 24 months and emails nobody. Later changes send the usual project emails, except Overdue.
