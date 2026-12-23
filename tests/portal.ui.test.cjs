@@ -95,10 +95,24 @@ test("organization directory combines people, scoped admin invitations and mobil
   const staff = render(OrganizationDirectory, { ...props, staff: true, manage: () => true });
   assert.match(staff, /Create organization/);
   assert.match(staff, /type="search"/);
-  assert.match(staff, /1 active/);
-  assert.match(staff, /People &amp; access/);
+  assert.match(staff, /Client A<\/strong><small>0 projects \/ 1 person</);
+  assert.match(staff, /Clients<span>1.*Operators<span>1/);
   const member = render(OrganizationDirectory, { ...props, organizations:[organizations[0]],staff: false });
   assert.match(member,/People &amp; access/); assert.doesNotMatch(member, /Rename|Create organization/);
+});
+test("an organization's projects are grouped by operator, closed when there are many", () => {
+  const members = [{ _id: "m", organizationId: "company:a", email: "jane@example.test", role: "member", active: true, projectIds: ["p0"] }];
+  const list = count => Array.from({ length: count }, (_, i) => ({ ...project, _id: `p${i}`, name: `Community ${i}`, companyId: "company:a", operatorId: i % 2 ? "operator:b" : "operator:a", archived: false }));
+  const props = { organizations: [organizations[0]], members, invitations: [], staff: false, actorId: "", send() {}, reload() {}, name: id => ({ "operator:a": "Operator A", "operator:b": "Operator B" })[id] };
+  const few = render(OrganizationDirectory, { ...props, projects: list(4) });
+  assert.match(few, /Operator A<\/strong><span>2 projects.*Community 0.*Operator B<\/strong><span>2 projects.*Community 1/s);
+  assert.match(few, /1 person<span[^>]*> can see Community 0/);
+  assert.match(few, /No one yet<span[^>]*> can see Community 1/);
+  // A client's operator is named, but its page is not offered to someone who can't manage it.
+  assert.doesNotMatch(few, /page →/);
+  const many = render(OrganizationDirectory, { ...props, projects: list(40) });
+  assert.match(many, /40 projects across 2 operators/);
+  assert.doesNotMatch(many, /Community/);
 });
 
 const { PortalPortfolio } = require("../components/portal/PortalWorkspace.tsx");

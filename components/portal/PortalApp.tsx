@@ -844,7 +844,7 @@ export default function PortalApp({
             </form>
           </section>
       )}
-      {!loading && tab === "organizations" && canAccessAccountTeam && <OrganizationDirectory {...directory} />}
+      {!loading && tab === "organizations" && canAccessAccountTeam && <OrganizationDirectory name={name} {...directory} />}
     </PortalShell>
   );
 }
