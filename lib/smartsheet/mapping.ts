@@ -1,6 +1,6 @@
 import { dateOnly, PortalError } from "../portal/policy";
 import { normalizedPayment, paymentLabel, projectPhases, requestStages, requestTypes } from "../portal/requests";
-import type { Project, ProjectRequest, SheetQuoteRow } from "../portal/types";
+import type { Milestones, Project, ProjectRequest, SheetQuoteRow } from "../portal/types";
 import { SOURCE_ROOT, sourcePath, sourceUrl } from "../sharepoint/files";
 
 export type SyncValue = string | number | boolean | null;
@@ -36,8 +36,9 @@ type Stage = ProjectRequest["stage"];
 const STATUS_STAGES: Record<string, Stage> = {
   prospect: "New Request", "not started": "New Request", "ntq need to quote": "Scoping", quoting: "Quote in Progress",
   "ffe pres": "Presentation", "awaiting approval": "Awaiting Approval", "quoted pend approval": "Awaiting Approval",
-  approved: "Ordering", "invoiced np": "Awaiting Deposit",
-  paid: "Ordering", "ordering items": "Ordering", ordered: "Procurement", "prep for install": "Installation Planning",
+  // The contract and deposit come after the approval, and ordering only once SBD releases the project: see projectStage.
+  approved: "Awaiting Deposit", "invoiced np": "Awaiting Deposit",
+  paid: "Awaiting Deposit", "ordering items": "Ordering", ordered: "Procurement", "prep for install": "Installation Planning",
   installed: "Installed", completed: "Closed", cancelled: "Closed",
   // "9. Ord / Paid": ordered and fully paid. Its payment is set in STATUS_PAYMENTS below.
   "ord paid": "Procurement",
@@ -106,6 +107,8 @@ export interface MappedField {
   columns: string[];
   /** Sheet to portal only. Used where a portal edit must not reach the cell: automations, lossy values, contacts. */
   pullOnly?: boolean;
+  /** Blanking the cell also blanks the portal, when the portal's value came from it. */
+  clears?: boolean;
   /** Reads several cells as one value, for example City and State. */
   fromRow?(row: SheetRow, columns: SheetColumn[]): SyncValue;
   /** The value the portal holds, in canonical form. */
@@ -130,6 +133,23 @@ function requestField(
     write: (project, value) => { (requestOf(project) as unknown as Record<string, unknown>)[key] = value ?? ""; },
   };
 }
+
+/** A cell that says a point was passed: a date, or a tick or "Yes" with no date. "N/A" and the like say nothing. */
+const asMilestone = (label: string) => (value: SyncValue): SyncValue => {
+  if (value === null || value === false) return null;
+  const written = String(value).trim();
+  if (value === true || /^(yes|y|x|true|done|completed?|signed|executed)$/i.test(written)) return "yes";
+  if (!/\d/.test(written)) return null;
+  try { return asDate(written); } catch { throw new PortalError(`${label} "${written}" is not a date the portal can read`); }
+};
+const milestoneField = (key: keyof Milestones, label: string, columns: string[]): MappedField => ({
+  key: `milestones.${key}`, label, columns, pullOnly: true, clears: true, parse: asMilestone(label),
+  read: (project) => project.milestones?.[key] ?? null,
+  write: (project, value) => {
+    project.milestones = { ...project.milestones };
+    if (value === null) delete project.milestones[key]; else project.milestones[key] = String(value);
+  },
+});
 
 /**
  * Columns on the "Active Projects" sheet that drive portal fields. Every other
@@ -245,6 +265,8 @@ export const FIELD_MAP: MappedField[] = [
   },
   // The one notes column written for the client. Sheet to portal only; a new note is emailed to the client.
   requestField("clientNotes", "Client notes", ["Client Notes", "Client Note"], asText(4000, "Client notes"), true),
+  milestoneField("contractSigned", "Contract signed", ["FFE Contract Executed"]),
+  milestoneField("bolFinal", "Bill of lading final", ["BOL Complete Date"]),
   {
     key: "install", label: "Install date", columns: ["SBD install week"], parse: asDate,
     read: (project) => project.install,
@@ -398,8 +420,11 @@ export function reconcile(options: {
     const portalChanged = agreed && !same(portal, snapshot[field.key]);
     // A pull-only value that is blank, or has no portal meaning, leaves the portal value alone.
     if (field.pullOnly && sheet === null) {
+      if (field.clears && agreed && !portalChanged) {
+        field.write(project, null, ctx);
+        result.changed.push(field.label);
+      } else if (!PORTAL_FILLS.includes(field.key) && !(field.key === "filesFolder" && project.filesFolderAuto)) result.differences.push({ field: field.label, kind: "blank-in-sheet" });
       snapshot[field.key] = null;
-      if (!PORTAL_FILLS.includes(field.key) && !(field.key === "filesFolder" && project.filesFolderAuto)) result.differences.push({ field: field.label, kind: "blank-in-sheet" });
       continue;
     }
     // Edited on both sides since the last sync: the sheet's value stands, so it is never overwritten.

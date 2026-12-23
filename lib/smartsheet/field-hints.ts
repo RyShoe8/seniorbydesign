@@ -127,6 +127,18 @@ export const FIELD_HINTS: Record<string, { columns: string[]; pullOnly: boolean 
     ],
     "pullOnly": true
   },
+  "milestones.contractSigned": {
+    "columns": [
+      "FFE Contract Executed"
+    ],
+    "pullOnly": true
+  },
+  "milestones.bolFinal": {
+    "columns": [
+      "BOL Complete Date"
+    ],
+    "pullOnly": true
+  },
   "install": {
     "columns": [
       "SBD install week"
@@ -140,6 +152,7 @@ const aliases: Record<string, string> = {
   stage: "request.stage", phase: "request.projectPhase", paymentDetail: "payment",
   receivedAt: "request.receivedAt", assignedTo: "request.assignedTo",
   quotedAmount: "request.quotedAmount", quoteReference: "request.quoteReference",
+  contractSigned: "milestones.contractSigned", bolFinal: "milestones.bolFinal",
   contactName: "request.contactName", clientNotes: "request.clientNotes",
 };
 

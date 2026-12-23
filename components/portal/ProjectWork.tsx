@@ -4,16 +4,16 @@ import { columnHint, smartsheetHint } from "@/lib/smartsheet/field-hints";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { orderLabel, orderStages, orderStatusText, pipelineGroupIndex, pipelineGroups, projectAction, projectPhases, requestStages, sheetText, stageLabel } from "@/lib/portal/requests";
+import { orderLabel, orderStages, orderStatusText, pipelineGroupIndex, pipelineGroups, projectAction, projectPhases, projectStage, requestStages, sheetText, stageLabel } from "@/lib/portal/requests";
 import { displayDate, type DisplayProject } from "./PortalWorkspace";
 
 const projectHref = (project: DisplayProject, from: string, organizationId = "", section = "") =>
   `/portal/projects/${encodeURIComponent(project._id)}?from=${from}${organizationId ? `&organization=${encodeURIComponent(organizationId)}` : ""}${section ? `#${section}` : ""}`;
 
-/** Where a project is, in six steps anyone can read at a glance. */
+/** Where a project is, in steps anyone can read at a glance. */
 export function ProjectSteps({ project, showLabel = true }: { project: DisplayProject; showLabel?: boolean }) {
   const current = pipelineGroupIndex(project);
-  const done = project.request?.stage === "Closed" || project.request?.stage === "Installed";
+  const done = ["Closed", "Installed"].includes(projectStage(project) || "");
   const label = current < 0 ? "Not started" : pipelineGroups[current].label;
   return (
     <div className="portal-steps" role="img" aria-label={`Progress: ${label}, step ${Math.max(current + 1, 0)} of ${pipelineGroups.length}`}>
@@ -85,7 +85,7 @@ export function PipelineFilter({ projects, value, onChange }: {
   );
 }
 
-async function saveField(project: DisplayProject, field: string, value: string) {
+export async function saveField(project: DisplayProject, field: string, value: string) {
   const response = await fetch("/api/portal/manage-project", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -121,7 +121,7 @@ export function QuickField({ project, field, label, value, type, options, placeh
       {type === "select" ? (
         <select data-source={smartsheetHint(field)} aria-label={aria} value={value} disabled={state === "saving"} onChange={(event) => save(event.target.value)}>
           {placeholder !== undefined && <option value="">{placeholder}</option>}
-          {options?.map((option) => <option key={option} value={option}>{field === "phase" ? sheetText(option) : option}</option>)}
+          {options?.map((option) => <option key={option} value={option}>{["phase", "stage"].includes(field) ? sheetText(option) : option}</option>)}
         </select>
       ) : (
         <input data-source={smartsheetHint(field)} type="date" aria-label={aria} defaultValue={value} key={value} disabled={state === "saving"} onBlur={(event) => save(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} />
@@ -134,7 +134,7 @@ export function QuickField({ project, field, label, value, type, options, placeh
 export function QuickStage({ project, onChanged }: { project: DisplayProject; onChanged?: () => Promise<void> | void }) {
   // Linked to Smartsheet: the Status is set on the sheet and only shown here.
   if (project.request?.sheetStatus) return <span className="portal-sheet-stage" data-source={smartsheetHint("request.sheetStatus")}><strong>{stageLabel(project)}</strong><small>From Smartsheet</small></span>;
-  return <QuickField project={project} field="stage" label="Stage" type="select" value={project.request?.stage || ""} options={requestStages} placeholder={project.request?.stage ? undefined : "Set stage"} onChanged={onChanged} />;
+  return <QuickField project={project} field="stage" label="Stage" type="select" value={projectStage(project) || ""} options={requestStages} placeholder={project.request?.stage ? undefined : "Set stage"} onChanged={onChanged} />;
 }
 export function QuickPhase({ project, onChanged }: { project: DisplayProject; onChanged?: () => Promise<void> | void }) {
   const phase = project.request?.projectPhase || "";

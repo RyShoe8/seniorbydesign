@@ -29,9 +29,9 @@ test("SBD's explicit workflow phase stays separate from approvals and ordering",
   const project = { scopes: [{ quote: "747", approval: "Approved", revision: 2 }], documents: [], request: { stage: "Presentation" }, payment: "Paid", order: "Delivered", install: "2026-12-01" };
   assert.equal(requestHelpers.projectPhase(project), "Presentation");
   const steps = requestHelpers.projectWorkflow(project);
-  assert.equal(steps.length, 6);
-  assert.equal(steps.find(step => step.state === "current").label, "Quote & design");
-  assert.equal(steps.find(step => step.label === "Installation & completion").state, "pending");
+  assert.equal(steps.length, 7);
+  assert.equal(steps.find(step => step.state === "current").label, "Presentation");
+  assert.equal(steps.find(step => step.label === "Delivery & install").state, "pending");
   delete project.request;
   assert.equal(requestHelpers.projectPhase(project), "Not recorded");
   assert.ok(requestHelpers.projectWorkflow(project).every(step => step.state === "pending"));
@@ -168,6 +168,20 @@ test("Requests & Quotes: SBD/client workflow, revision safety, isolation and pri
     assert.equal((await action(staff, "send-quote", { quote: "749", code: "AL", documentId: "doc2" })).status, 409, "a file belongs to one quote");
     ok(await action(staff, "send-quote", { quote: "748", code: "AL", documentId: "doc3" }));
     assert.deepEqual((await current()).scopes.map(s => [s.quote, s.label, s.revision]).at(-1), ["748", "Assisted Living", 1]);
+    // A budget is approved on its own, and the same file can then go out as the final quote.
+    await fresh("doc5", "Quote 750.pdf");
+    assert.equal((await action(staff, "send-quote", { quote: "750", code: "IL", documentId: "doc5", kind: "maybe" })).status, 400);
+    ok(await action(staff, "send-quote", { quote: "750", code: "IL", documentId: "doc5", kind: "budget" }));
+    assert.equal((await action(staff, "send-quote", { quote: "750", code: "IL", documentId: "doc5", kind: "final" })).status, 409, "not before the budget is approved");
+    ok(await action(customer, "approve", { quote: "750", revision: 1 }));
+    ok(await action(staff, "send-quote", { quote: "750", code: "IL", documentId: "doc5", kind: "final" }));
+    const promoted = await current();
+    assert.deepEqual((({ kind, approval, revision }) => [kind, approval, revision])(promoted.scopes.find(s => s.quote === "750")), ["final", "Needs Approval", 2]);
+    assert.equal(promoted.documents.find(d => d.id === "doc5").historical, false);
+    // Clients see the contract and release, but not the bill of lading.
+    await collections.projects.updateOne({ _id: projectId }, { $set: { milestones: { contractSigned: "2026-12-01", bolFinal: "2026-12-02" } } });
+    actor = customer;
+    assert.deepEqual((await (await projects.GET()).json()).projects[0].milestones, { contractSigned: "2026-12-01" });
     await collections.projects.insertOne({ _id: "elsewhere", companyId: "company:z", operatorId: "operator:z", scopes: [{ quote: "900" }], documents: [] });
     await fresh("doc4", "Quote 900.pdf");
     assert.equal((await action(staff, "send-quote", { quote: "900", code: "ALL", documentId: "doc4" })).status, 409, "a quote number belongs to one project");

@@ -1,6 +1,6 @@
 // Quote files and where each quote stands. Safe to use in the browser.
-import type { PortalDocument, Project, Scope } from "./types";
-import { currentScopes, quoteReady, sheetText } from "./requests";
+import type { PortalDocument, Project, QuoteKind, Scope } from "./types";
+import { decidingScopes, projectStage, quoteReady, quoteWord, sheetText } from "./requests";
 
 export const careTypes = [
   { code: "ALL", label: "Whole project" },
@@ -35,21 +35,30 @@ export function guessQuote(name: string, project: Known) {
   return { quote, code };
 }
 
+/** Whether the next file is likely the first budget or the final quote. Empty when only staff can say. */
+export function guessKind(project: Parameters<typeof projectStage>[0], quote: string): QuoteKind | "" {
+  const existing = project.scopes.find((scope) => scope.quote === quote);
+  // A revision is the same kind as before, unless its budget is already approved.
+  if (existing?.kind && !(existing.kind === "budget" && existing.approval === "Approved")) return existing.kind;
+  if (project.scopes.some((scope) => scope.kind === "budget" && scope.approval === "Approved")) return "final";
+  return ["New Request", "Scoping", "Quote in Progress", "Quote Sent", "Awaiting Approval", undefined].includes(projectStage(project)) ? "" : "final";
+}
+
 /** One plain status for each quote, worded for whoever is reading it. */
 export function quoteStatus(project: Parameters<typeof quoteReady>[0], scope: Scope, staff: boolean) {
   if (scope.changesRequested) return "Changes requested";
-  if (scope.approval === "Approved") return "Approved";
+  if (scope.approval === "Approved") return scope.kind === "budget" ? "Budget approved" : "Approved";
   if (!quoteReady(project, scope)) return staff ? "Not sent" : "In preparation";
   return staff ? "Waiting on client" : "Waiting for your approval";
 }
 /** The status of a project's quotes taken together. */
 export function quotesStatus(project: Parameters<typeof quoteReady>[0] & Pick<Project, "scopes" | "request">, staff: boolean) {
-  const all: string[] = currentScopes(project).map((scope) => quoteStatus(project, scope, staff));
+  const all: string[] = decidingScopes(project).map((scope) => quoteStatus(project, scope, staff));
   if (!all.length) return "";
-  return ["Changes requested", "Waiting on client", "Waiting for your approval", "Not sent", "In preparation"].find((status) => all.includes(status)) || "Approved";
+  return ["Changes requested", "Waiting on client", "Waiting for your approval", "Not sent", "In preparation", "Budget approved"].find((status) => all.includes(status)) || "Approved";
 }
 
-export interface HistoryEvent { _id: string; action: string; at: string; email?: string; note?: string; quote?: string; sheetStatus?: string }
+export interface HistoryEvent { _id: string; action: string; at: string; email?: string; note?: string; quote?: string; sheetStatus?: string; kind?: QuoteKind }
 export interface HistoryStep {
   id: string; title: string; note?: string; by?: string; sheet?: boolean;
   /** Missing when the portal has no record of when this happened. Never a guess. */
@@ -69,13 +78,13 @@ export function quoteHistory(project: Parameters<typeof quoteReady>[0] & Pick<Pr
   if (project.request) add({ id: "received", title: "SBD received the request", at: received, with: "sbd" });
   const sent = new Set<string>();
   for (const event of oldest) {
-    const quote = event.quote || "", base = { id: event._id, at: event.at, by: event.email };
+    const quote = event.quote || "", what = `${quoteWord(event)} ${quote}`, base = { id: event._id, at: event.at, by: event.email };
     if (SENT.includes(event.action)) {
-      add({ ...base, title: `SBD sent ${sent.has(quote) || event.action === "bind-quote" ? "a revised " : ""}quote ${quote} to ${toClient}`, with: "client" });
-      sent.add(quote);
-    } else if (event.action === "reopen") add({ ...base, title: `SBD asked ${toClient} to review quote ${quote} again`, note: event.note, with: "client" });
-    else if (event.action === "request-changes") add({ ...base, title: `${client} asked for changes to quote ${quote}`, note: event.note, with: "sbd" });
-    else if (event.action === "approve") add({ ...base, title: `${client} approved quote ${quote}`, with: "sbd" });
+      add({ ...base, title: `SBD sent ${sent.has(quote + (event.kind || "")) || event.action === "bind-quote" ? "a revised " : ""}${what} to ${toClient}`, with: "client" });
+      sent.add(quote); sent.add(quote + (event.kind || ""));
+    } else if (event.action === "reopen") add({ ...base, title: `SBD asked ${toClient} to review ${what} again`, note: event.note, with: "client" });
+    else if (event.action === "request-changes") add({ ...base, title: `${client} asked for changes to ${what}`, note: event.note, with: "sbd" });
+    else if (event.action === "approve") add({ ...base, title: `${client} approved ${what}`, with: "sbd" });
     else if (event.sheetStatus) add({ id: event._id, at: event.at, title: `Smartsheet status changed to \u201c${sheetText(event.sheetStatus)}\u201d`, sheet: true });
   }
   // Quotes sent or approved before the portal kept a history.

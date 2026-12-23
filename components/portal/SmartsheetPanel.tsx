@@ -1,4 +1,6 @@
 "use client";
+import { pipelineGroupIndex, pipelineGroups } from "@/lib/portal/requests";
+import type { ProjectRequest } from "@/lib/portal/types";
 import { useCallback, useEffect, useState } from "react";
 
 import { ask } from "./Ask";
@@ -138,7 +140,7 @@ export default function SmartsheetPanel({ admin, onSynced }: { admin: boolean; o
             <summary>What each Smartsheet status means here</summary>
             <p>Clients see the status exactly as it is written in Smartsheet. The portal also uses it to move the progress bar.</p>
             <div className="portal-tracker-scroll"><table><thead><tr><th scope="col">Status in Smartsheet</th><th scope="col">Progress bar</th></tr></thead>
-              <tbody>{status.statusChoices.map(choice => <tr key={choice.value}><td>{choice.value}</td><td data-label="Progress bar">{choice.stage ? `Moves to ${choice.stage}` : choice.known ? "Stays where it is" : <strong>New status. Ask your website administrator to add it</strong>}</td></tr>)}</tbody></table></div>
+              <tbody>{status.statusChoices.map(choice => <tr key={choice.value}><td>{choice.value}</td><td data-label="Progress bar">{choice.stage ? `Moves to ${pipelineGroups[pipelineGroupIndex({ scopes: [], order: "Awaiting Confirmation", request: { stage: choice.stage } as ProjectRequest })].label}` : choice.known ? "Stays where it is" : <strong>New status. Ask your website administrator to add it</strong>}</td></tr>)}</tbody></table></div>
           </details>}
         </>}
         <details className="portal-sync-help">

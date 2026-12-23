@@ -16,7 +16,7 @@ export function ProjectEditor({ project, organizations, onSaved, buttonLabel }: 
   const request = project?.request;
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
   useEffect(() => { dialog.current?.close(); setError(""); }, [project?._id]);
-  const select = (name: string, label: string, options: readonly string[], value?: string) => <label data-source={smartsheetHint(name)}>{label}<select data-source={smartsheetHint(name)} name={name} defaultValue={value || options[0]}>{Array.from(new Set(value ? [value, ...options] : options)).map(option => <option key={option}>{option}</option>)}</select></label>;
+  const select = (name: string, label: string, options: readonly string[], value?: string) => <label data-source={smartsheetHint(name)}>{label}<select data-source={smartsheetHint(name)} name={name} defaultValue={value || options[0]}>{Array.from(new Set(value ? [value, ...options] : options)).map(option => <option key={option} value={option}>{name === "stage" ? sheetText(option) : option}</option>)}</select></label>;
   return <>
     <button type="button" onClick={() => { setError(""); dialog.current?.showModal(); }}>{buttonLabel || (project ? "Edit project details" : "+ New project")}</button>
     <dialog className="portal-project-dialog" ref={dialog} aria-labelledby={`editor-title-${project?._id || "new"}`} onCancel={event => { if (busy) event.preventDefault(); }} onClick={event => { if (event.target === event.currentTarget && !busy) dialog.current?.close(); }}>

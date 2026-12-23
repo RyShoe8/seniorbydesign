@@ -77,7 +77,7 @@ test("Status updates the portal but is never written, because it drives sheet au
   assert.equal(stageFromStatus("RUSH"), null);
   const first = ingested();
   const paid = reconcile({ project: first.project, snapshot: first.snapshot, row: sheetRow({ ...after(), Status: "Paid" }), columns, ctx });
-  assert.equal(paid.project.request.stage, "Ordering");
+  assert.equal(paid.project.request.stage, "Awaiting Deposit"); // Ordering starts when SBD releases the project.
   assert.equal(paid.project.payment, "Paid");
   assert.equal(paid.project.request.sheetStatus, "Paid");
   const edited = structuredClone(first.project);
@@ -190,7 +190,7 @@ test("a Status the portal has not been told about is recognised as new", () => {
 });
 
 test("every choice in the live sheet's Status dropdown is understood, numbered or not", () => {
-  const live = { "1. Prospect": "New Request", "2. Not Started": "New Request", "3. NTQ - Need to Quote": "Scoping", "4. Quoted/ Pend Approval": "Awaiting Approval", "5. Approved": "Ordering", "6. Active": null, "7. Invoiced / NP": "Awaiting Deposit", "8. Paid": "Ordering", "9. Ord / Paid": "Procurement", RUSH: null, "8. On Hold": null, Paid: "Ordering", Ordered: "Procurement", "Prep for Install": "Installation Planning", Completed: "Closed", Installed: "Installed", Cancelled: "Closed", "FFE Pres": "Presentation" };
+  const live = { "1. Prospect": "New Request", "2. Not Started": "New Request", "3. NTQ - Need to Quote": "Scoping", "4. Quoted/ Pend Approval": "Awaiting Approval", "5. Approved": "Awaiting Deposit", "6. Active": null, "7. Invoiced / NP": "Awaiting Deposit", "8. Paid": "Awaiting Deposit", "9. Ord / Paid": "Procurement", RUSH: null, "8. On Hold": null, Paid: "Awaiting Deposit", Ordered: "Procurement", "Prep for Install": "Installation Planning", Completed: "Closed", Installed: "Installed", Cancelled: "Closed", "FFE Pres": "Presentation" };
   for (const [status, stage] of Object.entries(live)) {
     assert.equal(stageFromStatus(status), stage, status);
     assert.ok(statusKnown(status), status);
@@ -216,7 +216,7 @@ test("the stage people read is the sheet's Status with its shorthand spelled out
     const result = reconcile({project:first.project, snapshot:first.snapshot, row:sheetRow({...after(), Status:status}),columns,ctx});
     assert.equal(statusKnown(status),true);
     assert.equal(result.project.request.sheetStatus,status);
-    assert.equal(result.project.request.stage, status === "Ordering items" || status === "8. Paid" ? "Ordering" : status);
+    assert.equal(result.project.request.stage, status === "Ordering items" ? "Ordering" : status === "8. Paid" ? "Awaiting Deposit" : status);
     assert.deepEqual(result.cells,[]);
   }
 });

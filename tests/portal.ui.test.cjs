@@ -329,7 +329,7 @@ test("a quote file suggests its number and care type", () => {
 });
 test("an approved quote stops asking the client to review it", () => {
   const { projectAction } = require("../lib/portal/requests.ts");
-  const done = { ...project, scopes: [{ ...project.scopes[0], approval: "Approved" }], request: { ...project.request, stage: "Awaiting Approval" } };
+  const done = { ...project, scopes: [{ ...project.scopes[0], approval: "Approved" }], request: { ...project.request, stage: "Awaiting Approval" }, payment: "Awaiting Confirmation", paymentDetail: undefined };
   assert.equal(projectAction(done, true).owner, "sbd"); assert.match(projectAction(done, false).label, /Quote approved/);
 });
 test("projects show a clean name and state, while the sheet's own name stays in the edit form", () => {
