@@ -15,7 +15,7 @@ import {
 } from "@/lib/portal/policy";
 import { requestStages, requestTypes, presentationStages } from "@/lib/portal/requests";
 import { careTypes, quoteFiles } from "@/lib/portal/quotes";
-import { operationalFields } from "@/lib/portal/project-fields";
+import { checkCanOrder, operationalFields } from "@/lib/portal/project-fields";
 import { visibleEvents } from "@/lib/portal/visibility";
 import type { WorkflowEvent } from "@/lib/portal/types";
 import { pushProjectSafely } from "@/lib/smartsheet/sync";
@@ -50,7 +50,7 @@ export async function GET(request: Request) {
     // Clients don't see entries about documents SBD has hidden.
     return json(
       visibleEvents(events, project.documents, isStaff(actor)).map(
-        ({ _id, action, email, at, note, quote, revision, resolution, ...event }) => ({
+        ({ _id, action, email, at, note, quote, revision, resolution, kind, ...event }) => ({
           ...(sheetStatus({ action, ...event } as WorkflowEvent) ? { sheetStatus: sheetStatus({ action, ...event } as WorkflowEvent) } : {}),
           _id,
           action,
@@ -60,6 +60,7 @@ export async function GET(request: Request) {
           quote,
           revision,
           resolution,
+          kind,
         }),
       ),
     );
@@ -160,7 +161,11 @@ export async function POST(request: Request) {
         // An older quote may carry a scope name typed by hand, which it keeps.
         const care = scope?.code === data.code ? scope : careTypes.find((type) => type.code === data.code);
         if (!care) throw new PortalError("Choose what the quote covers");
-        if (scope?.documentId === doc.id && scope.revisionConfirmed) throw new PortalError("This file has already been sent for this quote", 409);
+        // Pages opened before budgets were told apart don't say which it is.
+        const kind = data.kind === undefined ? scope?.kind : enumValue(data.kind, ["budget", "final"] as const, "What this is");
+        // An approved budget that needs no changes can go straight back out for final approval.
+        const promoted = scope?.kind === "budget" && scope.approval === "Approved" && kind === "final";
+        if (scope?.documentId === doc.id && scope.revisionConfirmed && !promoted) throw new PortalError("This file has already been sent for this quote", 409);
         if (project.scopes.some((s) => s !== scope && s.documentId === doc.id)) throw new PortalError("This file has already been sent for another quote", 409);
         if (!scope) {
           scope = { code: care.code, label: care.label, quote, approval: "Needs Approval", revision: 1 };
@@ -170,18 +175,18 @@ export async function POST(request: Request) {
           if (scope.code !== care.code) Object.assign(scope, { code: care.code, label: care.label });
           // The file this one replaces moves to the earlier versions.
           const earlier = project.documents.find((d) => d.id === scope!.documentId);
-          if (earlier) earlier.historical = true;
+          if (earlier && earlier !== doc) earlier.historical = true;
         }
-        Object.assign(scope, { documentId: doc.id, revisionConfirmed: true, approval: "Needs Approval", changesRequested: false });
+        Object.assign(scope, { ...(kind ? { kind } : {}), documentId: doc.id, revisionConfirmed: true, approval: "Needs Approval", changesRequested: false });
         delete doc.hidden;
         delete doc.removed;
         if (project.request) {
           if (project.request.quoteReferences && !project.request.quoteReferences.includes(quote)) project.request.quoteReferences.push(quote);
           // A project on the sheet takes its stage from the sheet's Status.
           if (!project.request.sheetStatus && ["New Request", "Scoping", "Quote in Progress", "Quote Sent", "Presentation"].includes(project.request.stage))
-            project.request.stage = "Awaiting Approval";
+            project.request.stage = kind === "budget" ? "Quote Sent" : "Awaiting Approval";
         }
-        event.quote = quote; event.revision = scope.revision; event.document = { ...doc };
+        event.quote = quote; event.revision = scope.revision; if (kind) event.kind = kind; event.document = { ...doc };
       } else if (action === "remove-quote-file" || action === "restore-quote-file") {
         if (!staff) throw new PortalError("Only SBD can change the list of quote files", 403);
         const doc = quoteFiles(project)[action === "remove-quote-file" ? "ready" : "removed"].find((d) => d.id === data.documentId);
@@ -196,6 +201,7 @@ export async function POST(request: Request) {
         if (!scope) throw new PortalError("Quote not found");
         event.quote = scope.quote;
         event.revision = scope.revision;
+        if (scope.kind) event.kind = scope.kind;
         if (action === "approve") {
           if (staff)
             throw new PortalError(
@@ -254,14 +260,7 @@ export async function POST(request: Request) {
             operationalFields({ orderDetail: data.value }, project, actor.role === "admin");
           } else {
           const order = enumValue(data.value, orders, "Order");
-          if (
-            order === "Ordered" &&
-            project.scopes.some((s) => s.approval !== "Approved") &&
-            actor.role !== "admin"
-          )
-            throw new PortalError(
-              "All current quotes must be approved before ordering",
-            );
+          if (order === "Ordered" && project.order !== "Ordered" && actor.role !== "admin") checkCanOrder(project);
           if (
             order === "Delivered" &&
             project.order !== "Ordered" &&

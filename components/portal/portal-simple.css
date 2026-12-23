@@ -149,3 +149,6 @@
   .portal-workspace .portal-part-body .portal-project-files .portal-file-card { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
   .portal-workspace .portal-part-body .portal-project-files .portal-file-card:has(button) { flex-wrap: wrap; }
 }
+
+.portal-do-stack { display: grid; gap: 14px; justify-items: end; }
+@media (max-width: 760px) { .portal-do-stack { justify-items: start; } }

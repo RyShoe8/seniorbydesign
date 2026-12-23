@@ -1,12 +1,13 @@
 "use client";
 import { useState } from "react";
 import type { Actor } from "@/lib/portal/types";
-import { currentScopes, orderLabel, projectAction, projectInstall, quoteReady } from "@/lib/portal/requests";
+import { decidingScopes, orderLabel, paymentReceived, projectAction, projectInstall, projectStage, quoteReady, quoteWord, reached } from "@/lib/portal/requests";
 import { quoteFiles } from "@/lib/portal/quotes";
 import { titleOf } from "@/lib/portal/names";
 import { ask } from "./Ask";
 import type { DisplayProject } from "./PortalWorkspace";
-import { QuickInstall, QuickOrder } from "./ProjectWork";
+import { QuickField, QuickInstall, QuickOrder, QuickPayment } from "./ProjectWork";
+import { ReleaseToOrder } from "./ProjectMilestones";
 import { SendQuote } from "./QuoteFiles";
 
 type Scope = DisplayProject["scopes"][number];
@@ -21,11 +22,11 @@ export const mayApprove = (project: DisplayProject, actor: Actor | null) =>
   isAdminOf(actor, [project.companyId, ...(project.operatorApproval ? [project.operatorId] : [])]);
 
 export async function approveQuote(project: DisplayProject, scope: Scope, act: Act) {
-  const document = project.documents.find((d) => d.id === scope.documentId)?.name;
+  const document = project.documents.find((d) => d.id === scope.documentId)?.name, what = quoteWord(scope);
   const agreed = await ask({
-    title: `Approve quote ${scope.quote}?`,
-    detail: `${scope.label}, revision ${scope.revision}${document ? ` (${document})` : ""}. By approving, you confirm that you have reviewed this quote and its current document. Your decision is recorded with your account.`,
-    confirm: "Approve quote",
+    title: `Approve ${what} ${scope.quote}?`,
+    detail: `${scope.label}, revision ${scope.revision}${document ? ` (${document})` : ""}. By approving, you confirm that you have reviewed this ${what} and its current document.${scope.kind === "budget" ? " SBD will prepare your presentation next, and you will be asked to approve a final quote after it." : scope.kind === "final" ? " SBD will send your contract and deposit invoice next." : ""} Your decision is recorded with your account.`,
+    confirm: `Approve ${what}`,
   });
   if (agreed) void act(project, "approve", { quote: scope.quote, revision: scope.revision });
 }
@@ -33,15 +34,15 @@ export async function approveQuote(project: DisplayProject, scope: Scope, act: A
 /** One quote waiting for the client: open it, then approve it or ask for changes, without going anywhere else. */
 function QuoteDecision({ project, scope, actor, busy, act }: { project: DisplayProject; scope: Scope; actor: Actor | null; busy: boolean; act: Act }) {
   const [asking, setAsking] = useState(false);
-  const canAsk = isAdminOf(actor, [project.companyId, project.operatorId]);
+  const canAsk = isAdminOf(actor, [project.companyId, project.operatorId]), what = quoteWord(scope);
   return <div className="portal-do">
-    <p className="portal-do-what">Quote {scope.quote} · {scope.label}{scope.revision > 1 ? ` · Revision ${scope.revision}` : ""}</p>
+    <p className="portal-do-what">{scope.kind === "budget" ? "First budget" : scope.kind === "final" ? "Final quote" : "Quote"} {scope.quote} · {scope.label}{scope.revision > 1 ? ` · Revision ${scope.revision}` : ""}</p>
     <div className="portal-do-actions">
-      <a className="portal-link secondary" href={fileHref(project, scope.documentId!)} target="_blank" rel="noopener noreferrer">Open the quote<span className="portal-sr-only"> {scope.quote} (opens in a new tab)</span></a>
-      {mayApprove(project, actor) && <button type="button" disabled={busy} onClick={() => void approveQuote(project, scope, act)}>Approve quote</button>}
+      <a className="portal-link secondary" href={fileHref(project, scope.documentId!)} target="_blank" rel="noopener noreferrer">Open the {what}<span className="portal-sr-only"> {scope.quote} (opens in a new tab)</span></a>
+      {mayApprove(project, actor) && <button type="button" disabled={busy} onClick={() => void approveQuote(project, scope, act)}>Approve {what}</button>}
       {canAsk && !asking && <button type="button" className="portal-text-button" disabled={busy} onClick={() => setAsking(true)}>Ask for changes</button>}
     </div>
-    {!mayApprove(project, actor) && <p className="portal-muted">Your organization&apos;s administrator approves this quote.</p>}
+    {!mayApprove(project, actor) && <p className="portal-muted">Your organization&apos;s administrator approves this {what}.</p>}
     {asking && <form className="portal-do-form" onSubmit={(event) => {
       event.preventDefault();
       const note = String(new FormData(event.currentTarget).get("note") || "").trim();
@@ -83,11 +84,13 @@ export function canDoHere(project: DisplayProject, staff: boolean) {
   const { owner, section } = projectAction(project, staff);
   if (owner !== (staff ? "sbd" : "client")) return false;
   if (staff) return section === "orders" || (["quotes", "approvals"].includes(section) && quoteFiles(project).ready.length > 0);
-  return section === "payment" || section === "approvals" || (section === "presentation" && latestPresentations(project).length > 0);
+  return section === "orders" || section === "approvals" || (section === "presentation" && latestPresentations(project).length > 0);
 }
 /** Ordered, with an install date still ahead: nothing to do until something changes or the date arrives. */
 export function onTrack(project: DisplayProject) {
   const install = projectInstall(project);
+  // While ordering, a final bill of lading means the truck is next, whatever the install date.
+  if (projectStage(project) === "Awaiting Deposit" || (projectStage(project) !== "Installation Planning" && reached(project, "bolFinal"))) return false;
   return projectAction(project, true).section === "orders" && Boolean(install && install >= new Date().toLocaleDateString("en-CA"))
     && !["Awaiting Confirmation", "Not ordered", "Awaiting deposit"].includes(orderLabel(project));
 }
@@ -102,15 +105,23 @@ export default function NextStep({ project, staff, actor, busy, act, onChanged, 
   const { section } = projectAction(project, staff);
   const dialog = sending && <SendQuote key={sending.id} project={project} file={sending} onClose={() => setSending(null)} onSent={async (text) => { await onChanged(); onDone(text); }} />;
   if (!canDoHere(project, staff)) return dialog;
-  const saved = async () => { await onChanged(); onDone(`${titleOf(project)} was updated.`); };
+  const saved = async (ok = true) => { await onChanged(); if (ok) onDone(`${titleOf(project)} was updated.`); };
   if (!staff) {
-    if (section === "approvals") return <>{currentScopes(project).filter((scope) => scope.approval !== "Approved" && !scope.changesRequested && quoteReady(project, scope))
+    if (section === "approvals") return <>{decidingScopes(project).filter((scope) => scope.approval !== "Approved" && !scope.changesRequested && quoteReady(project, scope))
       .map((scope) => <QuoteDecision key={scope.quote} project={project} scope={scope} actor={actor} busy={busy} act={act} />)}</>;
     if (section === "presentation") return <div className="portal-do-actions">{latestPresentations(project).map((file, index) => <a key={file.id} className={`portal-link ${index ? "secondary" : ""}`} href={fileHref(project, file.id)} target="_blank" rel="noopener noreferrer">{index ? `Open ${file.name}` : "Open the presentation"}<span className="portal-sr-only"> (opens in a new tab)</span></a>)}</div>;
     return <TellSBD project={project} kinds={["report-payment"]} busy={busy} act={act} primary />;
   }
+  const dated = (field: "contractSigned" | "truckLoaded", label: string) => !reached(project, field) && <div><span>{label}</span><QuickField project={project} field={field} label={label} type="date" value="" onChanged={saved} /></div>;
+  if (section === "orders" && projectStage(project) === "Awaiting Deposit") return <div className="portal-do-stack">
+    {(!reached(project, "contractSigned") || !paymentReceived(project)) && <div className="portal-do-fields">
+      {dated("contractSigned", "Contract signed on")}
+      {!paymentReceived(project) && <div><span>Payment</span><QuickPayment project={project} onChanged={saved} /></div>}
+    </div>}
+    {paymentReceived(project) && <div className="portal-do-actions"><ReleaseToOrder project={project} onChanged={saved} /></div>}
+  </div>;
   if (section === "orders") return <div className="portal-do-fields">
-    <div><span>Order</span><QuickOrder project={project} onChanged={saved} /></div>
+    {reached(project, "bolFinal") ? dated("truckLoaded", "Truck loaded on") : <div><span>Order</span><QuickOrder project={project} onChanged={saved} /></div>}
     <div><span>Install date</span><QuickInstall project={project} onChanged={saved} /></div>
   </div>;
   return <>

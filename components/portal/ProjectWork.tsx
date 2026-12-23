@@ -3,13 +3,13 @@ import { placeOf, searchName, titleOf } from "@/lib/portal/names";
 import { columnHint, smartsheetHint } from "@/lib/smartsheet/field-hints";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { orderLabel, orderStages, paymentLabel, paymentStages, pipelineGroupIndex, pipelineGroups, projectAction, projectPhases, requestStages, sheetText, stageLabel } from "@/lib/portal/requests";
+import { orderLabel, orderStages, orderStatusText, paymentLabel, paymentStages, pipelineGroupIndex, pipelineGroups, projectAction, projectPhases, projectStage, requestStages, sheetText, stageLabel } from "@/lib/portal/requests";
 import { displayDate, type DisplayProject } from "./PortalWorkspace";
 
-/** Where a project is, in six steps anyone can read at a glance. */
+/** Where a project is, in steps anyone can read at a glance. */
 export function ProjectSteps({ project, showLabel = true, names = false }: { project: DisplayProject; showLabel?: boolean; /** Writes every step's name under the bar. */ names?: boolean }) {
   const current = pipelineGroupIndex(project);
-  const done = project.request?.stage === "Closed" || project.request?.stage === "Installed";
+  const done = ["Closed", "Installed"].includes(projectStage(project) || "");
   const label = current < 0 ? "Not started" : pipelineGroups[current].label;
   if (names) return (
     <ol className="portal-journey" aria-label="Where this project is">
@@ -54,7 +54,7 @@ export function PipelineFilter({ projects, value, onChange }: {
   );
 }
 
-async function saveField(project: DisplayProject, field: string, value: string) {
+export async function saveField(project: DisplayProject, field: string, value: string) {
   const response = await fetch("/api/portal/manage-project", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -64,10 +64,13 @@ async function saveField(project: DisplayProject, field: string, value: string) 
   if (!response.ok) throw new Error(data.error);
 }
 
+/** Called after a save, or with false when it was refused and the project should only be read again. */
+export type OnChanged = (saved?: boolean) => Promise<void> | void;
+
 /** Lets staff change a value where they see it, as quickly as editing a cell. */
 export function QuickField({ project, field, label, value, type, options, placeholder, onChanged }: {
   project: DisplayProject; field: string; label: string; value: string; type: "select" | "date";
-  options?: readonly string[]; placeholder?: string; onChanged?: () => Promise<void> | void;
+  options?: readonly string[]; placeholder?: string; onChanged?: OnChanged;
 }) {
   const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState("");
@@ -81,7 +84,7 @@ export function QuickField({ project, field, label, value, type, options, placeh
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Could not save");
       setState("idle");
-      await onChanged?.();
+      await onChanged?.(false);
     }
   };
   const aria = `${label} for ${titleOf(project)}`;
@@ -90,7 +93,7 @@ export function QuickField({ project, field, label, value, type, options, placeh
       {type === "select" ? (
         <select data-source={smartsheetHint(field)} aria-label={aria} value={value} disabled={state === "saving"} onChange={(event) => save(event.target.value)}>
           {placeholder !== undefined && <option value="">{placeholder}</option>}
-          {options?.map((option) => <option key={option} value={option}>{field === "phase" ? sheetText(option) : option}</option>)}
+          {options?.map((option) => <option key={option} value={option}>{["phase", "stage"].includes(field) ? sheetText(option) : option}</option>)}
         </select>
       ) : (
         <input data-source={smartsheetHint(field)} type="date" aria-label={aria} defaultValue={value} key={value} disabled={state === "saving"} onBlur={(event) => save(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} />
@@ -100,25 +103,25 @@ export function QuickField({ project, field, label, value, type, options, placeh
   );
 }
 
-export function QuickStage({ project, onChanged }: { project: DisplayProject; onChanged?: () => Promise<void> | void }) {
+export function QuickStage({ project, onChanged }: { project: DisplayProject; onChanged?: OnChanged }) {
   // Linked to Smartsheet: the Status is set on the sheet and only shown here.
   if (project.request?.sheetStatus) return <span className="portal-sheet-stage" data-source={smartsheetHint("request.sheetStatus")}><strong>{stageLabel(project)}</strong><small>From Smartsheet</small></span>;
-  return <QuickField project={project} field="stage" label="Stage" type="select" value={project.request?.stage || ""} options={requestStages} placeholder={project.request?.stage ? undefined : "Set stage"} onChanged={onChanged} />;
+  return <QuickField project={project} field="stage" label="Stage" type="select" value={projectStage(project) || ""} options={requestStages} placeholder={project.request?.stage ? undefined : "Set stage"} onChanged={onChanged} />;
 }
-export function QuickPhase({ project, onChanged }: { project: DisplayProject; onChanged?: () => Promise<void> | void }) {
+export function QuickPhase({ project, onChanged }: { project: DisplayProject; onChanged?: OnChanged }) {
   const phase = project.request?.projectPhase || "";
   return <QuickField project={project} field="phase" label="Project phase" type="select" value={phase} options={projectPhases} placeholder={phase ? undefined : "Set phase"} onChanged={onChanged} />;
 }
-export function QuickOrder({ project, onChanged }: { project: DisplayProject; onChanged?: () => Promise<void> | void }) {
+export function QuickOrder({ project, onChanged }: { project: DisplayProject; onChanged?: OnChanged }) {
   const current = orderLabel(project);
   const known = (orderStages as readonly string[]).includes(current);
   return <QuickField project={project} field="order" label="Order status" type="select" value={known ? current : ""} options={orderStages} placeholder={known ? undefined : "Choose status"} onChanged={onChanged} />;
 }
-export function QuickInstall({ project, onChanged }: { project: DisplayProject; onChanged?: () => Promise<void> | void }) {
+export function QuickInstall({ project, onChanged }: { project: DisplayProject; onChanged?: OnChanged }) {
   return <QuickField project={project} field="install" label="Estimated installation" type="date" value={project.install || ""} onChanged={onChanged} />;
 }
 
-export function QuickPayment({ project, onChanged }: { project: DisplayProject; onChanged?: () => Promise<void> | void }) {
+export function QuickPayment({ project, onChanged }: { project: DisplayProject; onChanged?: OnChanged }) {
   const current = paymentLabel(project);
   const known = (paymentStages as readonly string[]).includes(current);
   return <QuickField project={project} field="payment" label="Payment status" type="select" value={known ? current : ""} options={paymentStages} placeholder={known ? undefined : "Choose status"} onChanged={onChanged} />;

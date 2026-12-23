@@ -86,7 +86,7 @@ function StaffHome({ projects, actor, name, busy, act, onChanged, onDone }: Prop
       </section>)}</div>
       <aside>
         <section className="portal-aside"><h2>Waiting on clients <span className="portal-count">{theirs.length}</span></h2>
-          {theirs.length ? <Some items={theirs} first={6} noun="projects">{(p) => <li key={p._id} data-source-project={p._id}><Link className="portal-line-small" href={href(p, projectAction(p, true).section)}><strong>{titleOf(p)}</strong><span>{projectAction(p, true).label.replace(/^Waiting for the client('s)? (to )?/, (_, own) => own ? "Their " : "To ")}</span></Link></li>}</Some> : <p className="portal-empty-copy">No client decisions are outstanding.</p>}
+          {theirs.length ? <Some items={theirs} first={6} noun="projects">{(p) => <li key={p._id} data-source-project={p._id}><Link className="portal-line-small" href={href(p, projectAction(p, true).section)}><strong>{titleOf(p)}</strong><span>{projectAction(p, true).label.replace(/^Waiting for the client to /, "To ").replace(/^Waiting for the (client's )?/, "Their ")}</span></Link></li>}</Some> : <p className="portal-empty-copy">No client decisions are outstanding.</p>}
         </section>
         {installs.length > 0 && <section className="portal-aside"><h2>Next installations</h2>
           <Some items={installs} first={6} noun="installations">{(p) => <li key={p._id} data-source-project={p._id}><Link className="portal-line-small" href={href(p, "orders")}><strong>{titleOf(p)}</strong><span data-source={smartsheetHint("projectInstall")}>{displayDate(projectInstall(p))}</span></Link></li>}</Some>

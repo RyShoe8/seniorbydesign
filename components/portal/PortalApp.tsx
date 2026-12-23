@@ -32,6 +32,7 @@ import Link from "next/link";
 import { ProjectSteps, WaitingBadge } from "./ProjectWork";
 import { ProjectOperations, ReportReply } from "./ProjectWorkflow";
 import { needsDecision, needsRevision, orderLabel, paymentLabel, projectAction, projectInstall } from "@/lib/portal/requests";
+import { ProjectMilestones } from "./ProjectMilestones";
 import { signOut } from "next-auth/react";
 import type {
   Actor,
@@ -545,6 +546,7 @@ export default function PortalApp({
             {actor?.role === "admin" && <section className="portal-panel"><FileIngest key={project._id} project={project} onChanged={load} /></section>}
               </>}
               {key === "photos" && <PhotoSpaces key={project._id} project={project} staff={staff} onChanged={load} />}
+              {key === "orders" && <ProjectMilestones key={project._id} project={project} staff={staff} onChanged={load} />}
               {key === "orders" && (["orders", "payment"] as const).map(section => <ProjectOperations key={`${project._id}-${section}`} project={project} section={section} staff={staff} canManage={!!(staff || canManage(project.companyId) || canManage(project.operatorId))} busy={busy} workflow={workflow} onChanged={load} />)}
               {key === "contacts" && <>
           <section className="portal-panel" id="contacts"><h2>People</h2>{canAccessAccountTeam && <ProjectPeople key={project._id} {...directory} project={project} />}

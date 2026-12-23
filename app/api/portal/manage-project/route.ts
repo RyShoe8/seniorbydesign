@@ -5,7 +5,7 @@ import { randomUUID } from "crypto";
 import { collections, transaction } from "@/lib/portal/db";
 import { body, failure, json, requirePortalActor } from "@/lib/portal/server";
 import { PortalError, text, showsInPortal } from "@/lib/portal/policy";
-import { requestFields, operationalFields, quickUpdate } from "@/lib/portal/project-fields";
+import { requestFields, operationalFields, quickUpdate, STAFF_UPDATE } from "@/lib/portal/project-fields";
 import { setDocumentHidden } from "@/lib/portal/visibility";
 import type { Project } from "@/lib/portal/types";
 import { pushProjectSafely } from "@/lib/smartsheet/sync";
@@ -77,7 +77,7 @@ export async function POST(request: Request) {
         p.version++;
         p.updatedAt = new Date();
         await c.projects.replaceOne({ _id: p._id }, p, { session });
-        await c.events.insertOne({ _id: randomUUID(), projectId: p._id, action: "project-updated", actorId: actor.id, email: actor.email, at: new Date(), note, before, after: p }, { session });
+        await c.events.insertOne({ _id: randomUUID(), projectId: p._id, action: data.field === "bolFinal" ? STAFF_UPDATE : "project-updated", actorId: actor.id, email: actor.email, at: new Date(), note, before, after: p }, { session });
         return p.version;
       });
       await pushProjectSafely(id);

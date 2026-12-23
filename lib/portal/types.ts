@@ -22,6 +22,19 @@ export interface Membership {
   active: boolean;
   email: string;
 }
+export type QuoteKind = "budget" | "final";
+/**
+ * Dates a project passed each point after the client approves. A date, or "yes" when the sheet only has a tick.
+ * One still to come is a plan: see `reached`.
+ */
+export interface Milestones {
+  contractSigned?: string;
+  /** SBD released the project to be ordered. Until then nobody is told that SBD is ordering. */
+  released?: string;
+  /** Bill of lading final. Staff only. */
+  bolFinal?: string;
+  truckLoaded?: string;
+}
 export interface Scope {
   code: string;
   label: string;
@@ -31,6 +44,8 @@ export interface Scope {
   documentId?: string;
   revisionConfirmed?: boolean;
   changesRequested?: boolean;
+  /** What approving it means. "budget" leads to the presentation; anything else is final and leads to the contract. */
+  kind?: QuoteKind;
 }
 export interface PortalDocument {
   id: string;
@@ -121,6 +136,7 @@ export interface Project {
   spaces?: PhotoSpace[];
   paymentDetail?: string;
   orderDetail?: string;
+  milestones?: Milestones;
   payment: "Awaiting Confirmation" | "Awaiting Payment" | "Paid";
   order: "Awaiting Confirmation" | "Ordered" | "Delivered";
   install: string | null;
@@ -141,7 +157,7 @@ export interface Project {
   /** Present while matched QuickBooks invoices decide the payment status: what they last set, and what was there before. */
   quickbooks?: { payment: string; before: Pick<Project, "payment" | "paymentDetail"> };
   /** What clients were last emailed about: see lib/portal/client-updates.ts. */
-  clientNotified?: { v?: number; stage: string; phase: string; note: string; payment?: string; order?: string; install?: string };
+  clientNotified?: { v?: number; stage: string; phase: string; note: string; payment?: string; order?: string; install?: string; released?: string; truck?: string };
   /** Sheet rows for this project's quotes. Read-only reference, rebuilt on every sync. */
   sheetQuoteRows?: SheetQuoteRow[];
 }
@@ -183,6 +199,7 @@ export interface ImportProject extends Omit<
   | "clientNotified"
   | "quickbooks"
   | "sheetQuoteRows"
+  | "milestones"
   | "spaces"
   | "operatorApproval"
   | "workflowTouched"
@@ -213,6 +230,8 @@ export interface WorkflowEvent {
   revision?: number;
   document?: PortalDocument;
   requestId?: string;
+  /** Whether a quote event was about a first budget or the final quote. Missing on events from before the two were told apart. */
+  kind?: QuoteKind;
   resolution?: "accepted" | "declined";
   resolvedBy?: string;
 }

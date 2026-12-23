@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { careTypes, guessQuote, quoteFiles } from "@/lib/portal/quotes";
+import { careTypes, guessKind, guessQuote, quoteFiles } from "@/lib/portal/quotes";
 import type { DisplayProject } from "./PortalWorkspace";
 
 type QuoteFile = DisplayProject["documents"][number];
@@ -20,6 +20,8 @@ export function SendQuote({ project, file, onSent, onClose }: { project: Display
   const dialog = useRef<HTMLDialogElement>(null);
   const [guess] = useState(() => guessQuote(file.name, project));
   const [quote, setQuote] = useState(guess.quote), [code, setCode] = useState<string>(guess.code);
+  const [picked, setPicked] = useState<"budget" | "final" | "">("");
+  const kind = picked || guessKind(project, quote.trim());
   const [busy, setBusy] = useState(false), [problem, setProblem] = useState("");
   useEffect(() => { if (!dialog.current?.open) dialog.current?.showModal(); }, []);
   const existing = project.scopes.find(scope => scope.quote === quote.trim());
@@ -30,17 +32,21 @@ export function SendQuote({ project, file, onSent, onClose }: { project: Display
       const note = String(new FormData(event.currentTarget).get("note") || "");
       setBusy(true); setProblem("");
       try {
-        const { emailed } = await act(project, "send-quote", { documentId: file.id, quote: quote.trim(), code, note });
+        const { emailed } = await act(project, "send-quote", { documentId: file.id, quote: quote.trim(), code, kind, note });
         await onSent(emailed ? `Quote ${quote.trim()} sent. ${emailed === 1 ? "1 client was" : `${emailed} clients were`} emailed.` : `Quote ${quote.trim()} is in the client's portal, but no client was emailed. Check who can approve quotes under People & history.`);
         dialog.current?.close();
       } catch (error) { setProblem(problemText(error)); setBusy(false); }
     }}>
       <h2 id="send-quote-title">Send quote to client</h2>
       <p>{file.name}</p>
+      <fieldset className="portal-quote-kind"><legend>What are you sending?</legend>
+        {([["budget", "First budget", "Approving it leads to the presentation."], ["final", "Final quote", "Approving it leads to the contract and deposit."]] as const).map(([value, label, hint]) =>
+          <label key={value}><input type="radio" name="kind" value={value} required checked={kind === value} onChange={() => setPicked(value)} /><span><strong>{label}</strong>{hint}</span></label>)}
+      </fieldset>
       <label>Quote number<input value={quote} onChange={event => { setQuote(event.target.value); const match = project.scopes.find(scope => scope.quote === event.target.value.trim()); if (match) setCode(match.code); else if (!careTypes.some(type => type.code === code)) setCode("ALL"); }} required maxLength={100} autoComplete="off" /></label>
       <label>What it covers<select value={code} onChange={event => setCode(event.target.value)}>{[...(existing && !careTypes.some(type => type.code === existing.code) ? [existing] : []), ...careTypes].map(type => <option key={type.code} value={type.code}>{type.label}</option>)}</select></label>
       <label>Message to the client (optional)<textarea name="note" rows={2} maxLength={2000} /></label>
-      {replaces && <p className="portal-quote-notice">{replaces.approval === "Approved" ? `The client already approved quote ${replaces.quote}. Sending this file replaces it, and they will need to approve it again.` : `This replaces revision ${replaces.revision} of quote ${replaces.quote}.`}</p>}
+      {replaces && <p className="portal-quote-notice">{replaces.kind === "budget" && kind === "final" ? `The client ${replaces.approval === "Approved" ? "approved" : "was sent"} ${replaces.quote} as the first budget. They will now be asked for final approval.` : replaces.approval === "Approved" ? `The client already approved quote ${replaces.quote}. Sending this file replaces it, and they will need to approve it again.` : `This replaces revision ${replaces.revision} of quote ${replaces.quote}.`}</p>}
       {problem && <p role="alert" className="portal-alert">{problem}</p>}
       <div className="portal-dialog-footer"><button type="button" className="secondary" disabled={busy} onClick={() => dialog.current?.close()}>Cancel</button><button disabled={busy}>{busy ? "Sending…" : "Send to client"}</button></div>
     </form>
