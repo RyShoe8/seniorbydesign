@@ -6,7 +6,7 @@ import { PortalError, showsInPortal } from "../portal/policy";
 import { normalizedPayment, paymentLabel } from "../portal/requests";
 import type { Project } from "../portal/types";
 import { quickbooksConfigured, readConnection, readCustomers, readInvoices, redirectUri, type Connection } from "./client";
-import { invoiceNames, invoiceState, isDeposit, matchInvoice, projectPayment, type InvoiceState, type MatchProject } from "./match";
+import { invoiceNames, invoiceState, isDeposit, matchInvoice, paymentCount, projectPayment, type InvoiceState, type MatchProject } from "./match";
 
 /** Invoices from this long before the first check are read. The start date is then kept, so none drop out later. */
 const LOOKBACK_MONTHS = 24;
@@ -23,14 +23,19 @@ export interface StoredInvoice {
   due: string;
   total: number;
   balance: number;
+  /** It asks only for a deposit, not the full amount. */
   deposit: boolean;
+  /** A person said which of the two it asks for. The sync never changes that. */
+  asksFor?: { deposit: boolean; by: string; at: Date };
+  /** How many times money has come in on it. */
+  payments: number;
   /** QuickBooks emailed it. Stays set, so editing a sent invoice doesn't make it unsent. */
   emailed: boolean;
   emailedAt?: string;
   /** A person said it went out another way. */
   marked?: { by: string; at: Date };
   state: InvoiceState;
-  /** Its state on the very first check. While it is unchanged, the invoice is old news and emails nobody. */
+  /** Its state on the very first check. While that and the balance are unchanged, the invoice is old news and emails nobody. */
   historic?: InvoiceState;
   projectId?: string;
   /** How it got its project. A person's choice is never changed by the matching. */
@@ -94,7 +99,7 @@ function place(invoice: { customerId: string; names: string[] }, prior: Partial<
  * Brings one project's payment status in line with its invoices. It acts only when the invoices say
  * something new, so a status a person sets by hand stands until the next change in QuickBooks.
  */
-async function applyPayment(projectId: string, invoices: Pick<StoredInvoice, "state" | "historic" | "deposit" | "number">[]) {
+async function applyPayment(projectId: string, invoices: Pick<StoredInvoice, "state" | "historic" | "deposit" | "payments" | "number">[]) {
   const c = await collections();
   const next = projectPayment(invoices);
   const saved = await transaction(async (session) => {
@@ -172,12 +177,15 @@ async function check(connection: Connection) {
     const emailed = Boolean(old?.emailed || emailedNow(invoice.EmailStatus));
     const facts = { total: Number(invoice.TotalAmt) || 0, balance: Number(invoice.Balance) || 0, due: invoice.DueDate || "", sent: emailed || Boolean(old?.marked) };
     const current = invoiceState(facts, day), names = invoiceNames(invoice, customers);
-    const historic = first ? current : old?.historic;
+    const historic = first ? current : old?.balance === facts.balance ? old.historic : undefined;
+    // QuickBooks can leave the linked payments out of an answer, so the last known count is kept while money is still on the invoice.
+    const payments = facts.balance < facts.total ? paymentCount(invoice) || old?.payments || 0 : 0;
     const emailedAt = invoice.DeliveryInfo?.DeliveryTime || old?.emailedAt;
     return {
       _id, realmId, number: invoice.DocNumber || invoice.Id, customerId,
       customer: customers.get(customerId)?.FullyQualifiedName || invoice.ProjectRef?.name || invoice.CustomerRef?.name || "", names,
-      date: invoice.TxnDate || "", due: facts.due, total: facts.total, balance: facts.balance, deposit: isDeposit(invoice),
+      date: invoice.TxnDate || "", due: facts.due, total: facts.total, balance: facts.balance, payments,
+      deposit: old?.asksFor?.deposit ?? isDeposit(invoice), ...(old?.asksFor ? { asksFor: old.asksFor } : {}),
       emailed, ...(emailedAt ? { emailedAt } : {}), ...(old?.marked ? { marked: old.marked } : {}),
       state: current, ...(historic ? { historic } : {}), ...(old?.ignored ? { ignored: true } : {}),
       ...place({ customerId, names }, old, projects, rules),
@@ -217,7 +225,8 @@ export async function syncQuickBooks() {
 type Actor = { id: string; email: string };
 export type InvoiceAction =
   | { action: "match"; projectId: string; always: boolean }
-  | { action: "ignore" } | { action: "unmatch" } | { action: "mark-sent" } | { action: "unmark-sent" };
+  | { action: "ignore" } | { action: "unmatch" } | { action: "mark-sent" } | { action: "unmark-sent" }
+  | { action: "asks-for"; deposit: boolean };
 /** A staff decision about one invoice, applied to the projects it touches straight away. */
 export async function decideInvoice(actor: Actor, id: string, decision: InvoiceAction) {
   const connection = await readConnection();
@@ -242,6 +251,8 @@ export async function decideInvoice(actor: Actor, id: string, decision: InvoiceA
       // Taking an invoice off a project also ends the "always" choice that would put it straight back.
       if (invoice.matchedBy === "customer" || (await rules.findOne({ _id: rule }))?.projectId === invoice.projectId) await rules.deleteOne({ _id: rule });
       await invoices.updateOne({ _id: id }, { $unset: { projectId: "", matchedBy: "" }, $set: { ignored: true } });
+    } else if (decision.action === "asks-for") {
+      await invoices.updateOne({ _id: id }, { $set: { deposit: decision.deposit, asksFor: { deposit: decision.deposit, by: actor.email, at: new Date() } } });
     } else {
       const marked = decision.action === "mark-sent" ? { by: actor.email, at: new Date() } : undefined;
       const state = invoiceState({ total: invoice.total, balance: invoice.balance, due: invoice.due, sent: invoice.emailed || Boolean(marked) }, today());
@@ -252,8 +263,8 @@ export async function decideInvoice(actor: Actor, id: string, decision: InvoiceA
   });
 }
 
-const shown = ({ _id, number, customer, date, due, total, balance, state, emailed, marked, projectId, matchedBy, candidates }: StoredInvoice) =>
-  ({ id: _id, number, customer, date, due, total, balance, state, emailed, marked: Boolean(marked), projectId, matchedBy, candidates });
+const shown = ({ _id, number, customer, date, due, total, balance, state, deposit, payments, emailed, marked, projectId, matchedBy, candidates }: StoredInvoice) =>
+  ({ id: _id, number, customer, date, due, total, balance, state, deposit, payments, emailed, marked: Boolean(marked), projectId, matchedBy, candidates });
 export type ShownInvoice = ReturnType<typeof shown>;
 const MOST = 300;
 /** Everything the staff page shows. Invoices for clients who aren't in the portal are kept apart, newest first. */

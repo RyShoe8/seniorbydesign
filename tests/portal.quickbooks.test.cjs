@@ -11,7 +11,7 @@ for (const extension of [".ts", ".tsx"]) require.extensions[extension] = (module
   module.require = (id) => nativeRequire(id.startsWith("@/") ? path.join(root, id.slice(2)) : id);
   module._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText, filename);
 };
-const { invoiceNames, invoiceState, isDeposit, matchInvoice, namesOwner, projectPayment } = require("../lib/quickbooks/match.ts");
+const { invoiceNames, invoiceState, isDeposit, matchInvoice, namesOwner, paymentCount, projectPayment } = require("../lib/quickbooks/match.ts");
 const { reconcile } = require("../lib/smartsheet/mapping.ts");
 const { projectAction } = require("../lib/portal/requests.ts");
 const project = (_id, name, ...owners) => ({ _id, name, owners });
@@ -68,7 +68,7 @@ test("invoice states", () => {
   assert.equal(state({ total: 0, balance: 0 }), "void");
 });
 test("project payment counts only invoices that went out, and a paid deposit is not Paid", () => {
-  const invoice = (state, deposit = false) => ({ state, deposit });
+  const invoice = (state, deposit = false, payments = 1) => ({ state, deposit, payments });
   assert.equal(projectPayment([]), null);
   assert.equal(projectPayment([invoice("draft"), invoice("void")]), null);
   assert.equal(projectPayment([invoice("sent")]), "Deposit requested");
@@ -79,6 +79,25 @@ test("project payment counts only invoices that went out, and a paid deposit is 
   assert.equal(isDeposit({ Id: "1", Line: [{ Amount: 5, Description: "50% deposit for lobby" }] }), true);
   assert.equal(isDeposit({ Id: "1", Line: [{ Amount: 10, Description: "Furnishings" }, { Amount: -5, Description: "Deposit" }] }), false);
   assert.equal(isDeposit({ Id: "1", Line: [{ Amount: 5, Description: "Balance after deposit" }] }), false);
+});
+test("a part payment is a deposit the first time, and only full payment is Paid", () => {
+  const full = (state, payments) => projectPayment([{ state, deposit: false, payments }]);
+  assert.equal(full("partial", 1), "Deposit received");
+  assert.equal(full("partial", 0), "Deposit received");
+  assert.equal(full("partial", 2), "Partially paid");
+  assert.equal(full("paid", 1), "Paid");
+  assert.equal(full("paid", 2), "Paid");
+  assert.equal(projectPayment([{ state: "partial", deposit: true, payments: 1 }]), "Partially paid");
+  assert.equal(paymentCount({ Id: "1" }), 0);
+  assert.equal(paymentCount({ Id: "1", Deposit: 50, LinkedTxn: [{ TxnId: "4", TxnType: "Estimate" }, { TxnId: "5", TxnType: "Payment" }] }), 2);
+});
+test("payment terms and a deposit among other charges do not make a deposit invoice", () => {
+  const furniture = [{ Amount: 100, Description: "Lobby furniture" }];
+  assert.equal(isDeposit({ Id: "1", CustomerMemo: { value: "A 50% deposit is required to begin." }, Line: furniture }), false);
+  assert.equal(isDeposit({ Id: "1", CustomerMemo: { value: "50% deposit, balance on delivery" }, Line: furniture }), false);
+  assert.equal(isDeposit({ Id: "1", CustomerMemo: { value: "50% deposit" }, Line: furniture }), true);
+  assert.equal(isDeposit({ Id: "1", Line: [...furniture, { Amount: 20, Description: "Fabric deposit" }] }), false);
+  assert.equal(isDeposit({ Id: "1", CustomerMemo: { value: "Balance due on delivery" }, Line: [{ Amount: 50, Description: "Deposit" }, { Amount: 50, DetailType: "SubTotalLineDetail" }] }), true);
 });
 test("the sheet's Status does not override payment once QuickBooks decides it", () => {
   const base = { _id: "p", name: "A", payment: "Awaiting Payment", paymentDetail: "Partially paid", scopes: [], documents: [], summary: "" };

@@ -3,7 +3,7 @@ import { smartsheetHint } from "@/lib/smartsheet/field-hints";
 import Link from "next/link";
 import { useState } from "react";
 import type { DisplayProject } from "./PortalWorkspace";
-import { invoiceStateLabel, money } from "./QuickBooksPanel";
+import { invoiceLabel, money } from "./QuickBooksPanel";
 import { displayDate, StatusBadge } from "./PortalWorkspace";
 import { TellSBD } from "./NextStep";
 import { QuickInstall, QuickOrder, QuickPayment } from "./ProjectWork";
@@ -23,7 +23,7 @@ export function ProjectOperations({ project, section, staff, canManage, busy, wo
     </dl>
     {staff && !payment && <p className="portal-muted">Changes save as you make them, and the client is emailed about them.</p>}
     {payment && staff && project.invoices && <div className="portal-invoice-list"><h4>QuickBooks invoices <small>Staff only</small></h4>
-      <ul>{project.invoices.map(invoice => <li key={invoice.id}><strong>Invoice {invoice.number}</strong>: {invoiceStateLabel[invoice.state]}, {money(invoice.total)}{invoice.balance > 0 && invoice.balance < invoice.total ? ` (${money(invoice.balance)} owed)` : ""}</li>)}</ul>
+      <ul>{project.invoices.map(invoice => <li key={invoice.id}><strong>Invoice {invoice.number}</strong>: {invoiceLabel(invoice)}, {money(invoice.total)}{invoice.balance > 0 && invoice.balance < invoice.total ? ` (${money(invoice.balance)} owed)` : ""}</li>)}</ul>
       <p>These set the payment status. A status you confirm by hand stays until an invoice changes. <Link href="/portal/quickbooks">Manage invoices</Link></p>
     </div>}
     {!staff && canManage && <TellSBD project={project} kinds={payment ? ["report-payment"] : ["report-delivery", "delivery-issue", "request-install"]} busy={busy} act={(_, action, data) => workflow(action, data)} />}

@@ -1,10 +1,13 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import type { QuickBooksStatus, ShownInvoice } from "@/lib/quickbooks/sync";
+import { holdsDeposit } from "@/lib/quickbooks/match";
 import { ask } from "./Ask";
 
 type Status = Omit<QuickBooksStatus, "connectedAt" | "lastSyncAt"> & { connectedAt: string | null; lastSyncAt: string | null };
-export const invoiceStateLabel: Record<ShownInvoice["state"], string> = { void: "Voided", draft: "Not sent", sent: "Sent", partial: "Partially paid", overdue: "Overdue", paid: "Paid" };
+const stateLabel: Record<ShownInvoice["state"], string> = { void: "Voided", draft: "Not sent", sent: "Sent", partial: "Partially paid", overdue: "Overdue", paid: "Paid" };
+/** An invoice's status in words, telling a deposit from the full amount. */
+export const invoiceLabel = (invoice: Pick<ShownInvoice, "state" | "deposit" | "payments">) => holdsDeposit(invoice) ? "Deposit received" : invoice.state === "paid" ? "Paid in full" : stateLabel[invoice.state];
 export const money = (amount: number) => amount.toLocaleString("en-US", { style: "currency", currency: "USD" });
 const day = (value: string) => value ? new Date(`${value}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : "None";
 const how: Record<string, string> = { names: "Matched by name", customer: "Matched by customer", staff: "Matched by SBD staff" };
@@ -41,12 +44,15 @@ function Matcher({ invoice, projects, busy, act }: { invoice: ShownInvoice; proj
 }
 function InvoiceTable({ invoices, projects, busy, act, showMatch = false }: { invoices: ShownInvoice[]; projects: Status["projects"]; busy: boolean; act: Act; showMatch?: boolean }) {
   return <div className="portal-tracker-scroll"><table>
-    <thead><tr><th scope="col">Invoice</th><th scope="col">QuickBooks customer</th><th scope="col">Status</th><th scope="col">Amount</th><th scope="col">Project</th></tr></thead>
+    <thead><tr><th scope="col">Invoice</th><th scope="col">QuickBooks customer</th><th scope="col">Status</th><th scope="col">Amount</th>{showMatch && <th scope="col">This invoice is for</th>}<th scope="col">Project</th></tr></thead>
     <tbody>{invoices.map(invoice => <tr key={invoice.id}>
       <td><strong>{invoice.number}</strong><small>{day(invoice.date)}</small></td>
       <td>{invoice.customer || "None"}</td>
-      <td>{invoiceStateLabel[invoice.state]}{invoice.due && invoice.balance > 0 && <small>Due {day(invoice.due)}</small>}</td>
+      <td>{invoiceLabel(invoice)}{invoice.due && invoice.balance > 0 && <small>Due {day(invoice.due)}</small>}</td>
       <td>{money(invoice.total)}{invoice.balance > 0 && invoice.balance < invoice.total && <small>{money(invoice.balance)} owed</small>}</td>
+      {showMatch && <td><select aria-label={`What invoice ${invoice.number} is for`} disabled={busy} value={invoice.deposit ? "deposit" : "full"} onChange={event => act({ action: "asks-for", invoiceId: invoice.id, deposit: event.target.value === "deposit" }, `Invoice ${invoice.number} now counts as ${event.target.value === "deposit" ? "a deposit" : "the full amount"}.`)}>
+        <option value="deposit">A deposit</option><option value="full">The full amount</option>
+      </select></td>}
       <td>{showMatch
         ? <>{projects.find(project => project._id === invoice.projectId)?.title || UNTICKED}{invoice.matchedBy && <small>{how[invoice.matchedBy]}</small>}<details><summary>Change</summary><Matcher key={invoice.projectId} invoice={invoice} projects={projects} busy={busy} act={act} /></details></>
         : <Matcher invoice={invoice} projects={projects} busy={busy} act={act} />}</td>
@@ -92,6 +98,7 @@ export function QuickBooksView({ status, admin, busy, act, connect }: { status: 
       <InvoiceTable invoices={status.review} {...table} />
     </>}
     {status.matched.length > 0 && <details><summary>Matched invoices ({status.counts.matched})</summary>
+      <p>The portal works out whether each invoice is for a deposit or the full amount. If one is wrong, change it here and the project&apos;s payment status follows.</p>
       <InvoiceTable invoices={status.matched} {...table} showMatch />
       {status.matched.some(invoice => invoice.marked && !invoice.emailed) && <><h3>Marked as sent by SBD</h3><ul>{status.matched.filter(invoice => invoice.marked && !invoice.emailed).map(invoice => <li key={invoice.id}>Invoice {invoice.number} <button className="secondary" disabled={busy} onClick={() => act({ action: "unmark-sent", invoiceId: invoice.id }, `Invoice ${invoice.number} is no longer marked as sent.`)}>Undo</button></li>)}</ul></>}
     </details>}
