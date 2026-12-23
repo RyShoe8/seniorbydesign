@@ -301,7 +301,8 @@ export default function PortalApp({
   useEffect(() => {
     if (shown && detailTarget) document.getElementById(detailTarget)?.scrollIntoView({ block: "start" });
   }, [shown, detailSection, detailTarget]);
-  const name = (id: string) =>
+  // Only an operator can be missing: every project has an organization.
+  const name = (id: string) => !id ? "No operator" :
     organizations.find((o) => o._id === id)?.name || id.split(":")[1];
   const canManage = (id: string) =>
     staff ||
@@ -400,12 +401,12 @@ export default function PortalApp({
             <h1>{navigation.find((n) => n[0] === tab)?.[1]}</h1>
             <p>
               {tab === "create"
-                ? "Create a project, a client company or an operator."
+                ? "Create a project, an organization or an operator."
                 : tab === "smartsheet"
                   ? "Project details come from Smartsheet and files come from SharePoint. Check here that both are up to date."
                 : tab === "quickbooks"
                   ? "Payment statuses update by themselves as invoices are sent and paid."
-                : "Manage projects and choose who can see them."}
+                : "Find any organization, operator or project, and choose who can see what."}
             </p>
           </div>
         </div>
@@ -415,8 +416,8 @@ export default function PortalApp({
       {staff && tab === "create" && (
         <nav className="portal-create-choices" aria-label="What to add">
           {[
-            ["project", "scratch", "New project", "Add a community and its request by hand."],
-            ["company", "scratch", "New company or operator", "Add an organization to invite people into."],
+            ["project", "scratch", "New project", "Add a project by hand."],
+            ["company", "scratch", "New organization or operator", "Add one so you can invite its people."],
           ].map(([kind, method, label, detail]) => (
             <Link key={label} href={`/portal/create/${kind}/${method}`} aria-current={createKind === kind && createMethod === method ? "page" : undefined}>
               <strong>{label}</strong><span>{detail}</span>
@@ -424,23 +425,23 @@ export default function PortalApp({
           ))}
         </nav>
       )}
-      {staff && tab === "create" && <p className="portal-muted">Have an export file? <Link href="/portal/create/project/import">Import projects</Link> or <Link href="/portal/create/company/import">a company</Link> from it.</p>}
-      {staff && tab === "create" && createKind === "project" && createMethod === "scratch" && <section className="portal-panel"><h2>New Remodel / Project Request</h2><p>Add the community, request details, workflow, and contact information. The project shows in the portal once Portal Visible is ticked on its Smartsheet row.</p><ProjectEditor organizations={organizations} onSaved={projectSaved} buttonLabel="Create project" /></section>}
+      {staff && tab === "create" && <p className="portal-muted">Have an export file? <Link href="/portal/create/project/import">Import projects</Link> or <Link href="/portal/create/company/import">an organization</Link> from it.</p>}
+      {staff && tab === "create" && createKind === "project" && createMethod === "scratch" && <section className="portal-panel"><h2>New project</h2><p>Add the project, its request, status and contact. The project shows in the portal once Portal Visible is ticked on its Smartsheet row.</p><ProjectEditor organizations={organizations} onSaved={projectSaved} buttonLabel="Create project" /></section>}
       {staff && tab === "create" && createKind === "company" && createMethod === "import" && (
         <section className="portal-panel">
-          <h2>Import a company</h2>
-          <p>Choose the export file, then check the name before creating the company.</p>
-          <input type="file" aria-label="Company file" accept=".json,application/json" onChange={async e => {
+          <h2>Import an organization</h2>
+          <p>Choose the export file, then check the name before creating the organization.</p>
+          <input type="file" aria-label="Organization file" accept=".json,application/json" onChange={async e => {
             const file = e.target.files?.[0];
             if (!file) return;
             try {
               if (file.size > 1_500_000) throw new Error("Choose a file smaller than 1.5 MB");
               const value = JSON.parse(await file.text());
               const company = value.companies?.[0] || value;
-              if (value.companies?.length > 1) throw new Error("Import one company at a time.");
+              if (value.companies?.length > 1) throw new Error("Import one organization at a time.");
               const name = company.name || company.companyname;
               const slug = company.slug || company.companyid;
-              if (typeof name !== "string" || typeof slug !== "string") throw new Error("This file doesn't contain a company name and ID.");
+              if (typeof name !== "string" || typeof slug !== "string") throw new Error("This file doesn't contain an organization name and ID.");
               setSource(JSON.stringify({ name, slug }));
               setMessage("");
             } catch (error) { setSource(""); setMessage(error instanceof Error ? error.message : "This file could not be read"); }
@@ -454,9 +455,9 @@ export default function PortalApp({
               const fields = Object.fromEntries(new FormData(e.currentTarget));
               run(async () => { await api("organizations", { action: "create", type: "company", ...fields }); setSource(""); router.push("/portal/organizations"); });
             }}>
-              <label>Company name<input name="name" defaultValue={company.name} required /></label>
-              <label>Company ID<input name="slug" defaultValue={company.slug} pattern="[a-z0-9]+(-[a-z0-9]+)*" required /></label>
-              <button disabled={busy}>Confirm and create company</button>
+              <label>Organization name<input name="name" defaultValue={company.name} required /></label>
+              <label>Organization ID<input name="slug" defaultValue={company.slug} pattern="[a-z0-9]+(-[a-z0-9]+)*" required /></label>
+              <button disabled={busy}>Confirm and create organization</button>
             </form>;
           })()}
         </section>
@@ -471,7 +472,7 @@ export default function PortalApp({
       )}
       {staff && <SourceTooltip projects={projects} />}
       {loading && <p>Loading your workspace…</p>}
-      {!loading && org && ["projects", "remodels", "requests", "approvals", "orders"].includes(tab) && <p className="portal-alert" role="status">Viewing {name(org)} · {scopedProjects.filter(p => !p.archived).length} projects <button className="secondary" onClick={() => changeOrganization("")}>View all organizations</button></p>}
+      {!loading && org && ["projects", "remodels", "requests", "approvals", "orders"].includes(tab) && <p className="portal-alert" role="status">Viewing {name(org)} · {scopedProjects.filter(p => !p.archived).length} projects <button className="secondary" onClick={() => changeOrganization("")}>View all projects</button></p>}
       {!loading && !selected && ["requests", "orders", "projects", "remodels"].includes(tab) && <RequestPipeline key={tab} mode={tab as "requests" | "orders" | "projects" | "remodels"} projects={scopedProjects} organizations={organizations} organizationId={org} staff={staff} onSaved={projectSaved} onChanged={load} />}
       {!loading && tab === "approvals" && <ApprovalQueue projects={scopedProjects} organizations={organizations} organizationId={org} staff={staff} />}
 
@@ -532,7 +533,7 @@ export default function PortalApp({
             <h2 className="portal-sr-only">Overview</h2>
             <dl className="portal-project-facts">
               {project.address && <div tabIndex={0} data-source={smartsheetHint("address")}><dt>Address</dt><dd>{project.address}</dd></div>}
-              <div tabIndex={0} data-source={smartsheetHint("company")}><dt>Client</dt><dd>{name(project.companyId)}</dd></div>
+              <div tabIndex={0} data-source={smartsheetHint("company")}><dt>Organization</dt><dd>{name(project.companyId)}</dd></div>
               {stateOf(project) && <div tabIndex={0} data-source={smartsheetHint("state")}><dt>State</dt><dd>{STATES[stateOf(project)]}</dd></div>}
               <div tabIndex={0} data-source={smartsheetHint("operator")}><dt>Operator</dt><dd>{name(project.operatorId)}</dd></div>
               {project.request?.assignedTo && <div tabIndex={0} data-source={smartsheetHint("request.assignedTo")}><dt>SBD project manager</dt><dd>{project.request.assignedTo}</dd></div>}
@@ -556,7 +557,7 @@ export default function PortalApp({
               <dl className="portal-request-summary">
                 {project.request?.contactName && <div tabIndex={staff ? 0 : undefined} data-source={smartsheetHint("contactName")}><dt>Primary contact</dt><dd>{project.request.contactName}</dd></div>}
                 {project.request?.contactEmail && <div data-source={smartsheetHint("contactEmail")}><dt>Contact email</dt><dd><a href={`mailto:${project.request.contactEmail}`}>{project.request.contactEmail}</a></dd></div>}
-                <div><dt>Who can approve quotes</dt><dd>{project.operatorApproval ? "Company and operator administrators" : "Company administrators"}</dd></div>
+                <div><dt>Who can approve quotes</dt><dd>{project.operatorApproval ? "Organization and operator administrators" : "Organization administrators"}</dd></div>
               </dl>
               {staff && (
                 <button
@@ -566,8 +567,8 @@ export default function PortalApp({
                     const note = await ask({
                       title: project.operatorApproval ? "Remove operator approval?" : "Let the operator approve quotes?",
                       detail: project.operatorApproval
-                        ? "Only company administrators will be able to approve quotes on this project."
-                        : "Operator administrators will be able to approve quotes on this project, as well as company administrators.",
+                        ? "Only organization administrators will be able to approve quotes on this project."
+                        : "Operator administrators will be able to approve quotes on this project, as well as organization administrators.",
                       confirm: project.operatorApproval ? "Remove approval" : "Grant approval",
                       reply: { label: "Reason, kept in the project history" },
                     });
@@ -651,7 +652,7 @@ export default function PortalApp({
                   />
                 </label>
                 <label>
-                  Company name
+                  Organization name
                   <input
                     value={r.company}
                     onChange={(e) =>
@@ -660,7 +661,7 @@ export default function PortalApp({
                   />
                 </label>
                 <label>
-                  Company ID
+                  Organization ID
                   <input
                     value={r.companyId}
                     onChange={(e) =>
@@ -739,7 +740,7 @@ export default function PortalApp({
                   <thead>
                     <tr>
                       <th>Project</th>
-                      <th>Company</th>
+                      <th>Organization</th>
                       <th>Operator</th>
                       <th>Change</th>
                     </tr>
@@ -816,7 +817,7 @@ export default function PortalApp({
       )}
       {tab === "create" && staff && createKind === "company" && createMethod === "scratch" && (
           <section className="portal-panel">
-            <h2>Create an organization</h2>
+            <h2>New organization or operator</h2>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -831,8 +832,8 @@ export default function PortalApp({
             >
               <label>
                 Type
-                <select name="type">
-                  <option value="company">Client company</option>
+                <select name="type" defaultValue={searchParams.get("type") === "operator" ? "operator" : "company"}>
+                  <option value="company">Organization</option>
                   <option value="operator">Operator</option>
                 </select>
               </label>
@@ -840,11 +841,11 @@ export default function PortalApp({
                 Name
                 <input name="name" required />
               </label>
-              <button disabled={busy}>Create organization</button>
+              <button disabled={busy}>Create</button>
             </form>
           </section>
       )}
-      {!loading && tab === "organizations" && canAccessAccountTeam && <OrganizationDirectory {...directory} />}
+      {!loading && tab === "organizations" && canAccessAccountTeam && <OrganizationDirectory name={name} {...directory} />}
     </PortalShell>
   );
 }

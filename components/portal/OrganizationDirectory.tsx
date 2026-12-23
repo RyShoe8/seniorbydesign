@@ -1,9 +1,12 @@
 "use client";
-import { placeOf, searchName, titleOf } from "@/lib/portal/names";
+import { placeOf, searchName, stateOf, STATES, statesOf, titleOf } from "@/lib/portal/names";
+import { projectPhase } from "@/lib/portal/requests";
+import { belongs, viewers } from "@/lib/portal/project-viewers";
+import { AddProjects, RemoveProject } from "./ProjectMoves";
 import { ask } from "./Ask";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Organization, Membership } from "@/lib/portal/types";
 import type { DisplayProject as Project } from "./PortalWorkspace";
 import { inviteEmails, sendInviteBatch } from "@/lib/portal/invite-batch";
@@ -35,8 +38,6 @@ type Entry = {
 };
 type Group = Props & { org: Organization; project?: Project };
 type Target = { member?: Membership; invite?: Invitation; email?: string };
-const belongs = (p: Project, id: string) =>
-  !p.archived && (p.companyId === id || p.operatorId === id);
 const matches = (q: string, ...values: unknown[]) =>
   values.join(" ").toLowerCase().includes(q.trim().toLowerCase());
 function group(props: Props, org: Organization): Group {
@@ -338,7 +339,13 @@ export function AccessDrawer({
   );
 }
 
-function People(props: Group) {
+/** The projects someone was given, cut short when there are many. "Edit access" lists them all. */
+function ProjectNames({ projects, ids }: { projects: Project[]; ids: string[] }) {
+  const names = projects.filter((p) => ids.includes(p._id)).map(titleOf);
+  return <small>{names.slice(0, 3).join(", ")}{names.length > 3 && ` and ${names.length - 3} more`}</small>;
+}
+
+function People(props: Group & { find?: string }) {
   const {
     org,
     project,
@@ -351,7 +358,7 @@ function People(props: Group) {
     reload,
   } = props;
   const [target, edit] = useState<Target | null>(null);
-  const [q, search] = useState("");
+  const [q, search] = useState(props.find || "");
   const [notice, notify] = useState("");
   const eligible = (m: Membership | Invitation) =>
     !project || !m.projectIds || m.projectIds.includes(project._id);
@@ -429,25 +436,17 @@ function People(props: Group) {
       {!people.length && !pending.length && (
         <p>{q ? "No matching people." : "No people or invitations yet."}</p>
       )}
-      {people.map((m) => (
-        <div className="access-line access-row" key={m._id}>
+      <Shortened items={people} limit={25} noun="people">
+        {(m) => <div className="access-line access-row" key={m._id}>
           <div>
             <strong>{m.fullName || m.email}</strong>
-            {m.fullName && <small>{m.email}</small>}
-            <small>{[m.position, m.phone].filter(Boolean).join(" / ")}</small>
+            <small>{[m.fullName && m.email, m.position, m.phone].filter(Boolean).join(" / ")}</small>
             <small>
               {m.active ? "Active" : "Disabled"} /{" "}
               {m.role === "admin" ? "Administrator" : "Member"} /{" "}
               {scopeText(m.projectIds)}
             </small>
-            {m.projectIds && (
-              <small>
-                {projects
-                  .filter((p) => m.projectIds!.includes(p._id))
-                  .map(titleOf)
-                  .join(", ")}
-              </small>
-            )}
+            {m.projectIds && <ProjectNames projects={projects} ids={m.projectIds} />}
           </div>
           {staff || actorId !== m.userId ? (
             <button className="secondary" onClick={() => edit({ member: m })}>
@@ -456,8 +455,8 @@ function People(props: Group) {
           ) : (
             <span>You</span>
           )}
-        </div>
-      ))}
+        </div>}
+      </Shortened>
       {pending.length > 0 && <h3>Pending invitations</h3>}
       {pending.map((i) => (
         <div key={i.email} className="access-row access-line">
@@ -468,14 +467,7 @@ function People(props: Group) {
               {i.role === "admin" ? "Administrator" : "Member"} /{" "}
               {scopeText(i.projectIds)}
             </small>
-            {i.projectIds && (
-              <small>
-                {projects
-                  .filter((p) => i.projectIds!.includes(p._id))
-                  .map(titleOf)
-                  .join(", ")}
-              </small>
-            )}
+            {i.projectIds && <ProjectNames projects={projects} ids={i.projectIds} />}
           </div>
           <div className="access-line">
             <button className="secondary" onClick={() => edit({ invite: i })}>
@@ -529,145 +521,222 @@ export function ProjectPeople(props: Props & { project: Project }) {
   );
 }
 
-const VIEWS = ["Overview", "Projects", "People & access"];
-/** The Organizations page, or one organization on it. */
-export const organizationsHref = (id = "", view = "Overview") =>
-  `/portal/organizations${id ? `?${new URLSearchParams({ account: id, ...(view === "Overview" ? {} : { view }) })}` : ""}`;
+const VIEWS = ["Projects", "People & access", "History"];
+/** The Organizations page, or one organization on it. `find` opens a tab already searched. */
+export const organizationsHref = (id = "", view = "Projects", find = "") =>
+  `/portal/organizations${id ? `?${new URLSearchParams({ account: id, ...(view === "Projects" ? {} : { view }), ...(find ? { find } : {}) })}` : ""}`;
+const projectHref = (id: string, account: string, section = "") =>
+  `/portal/projects/${encodeURIComponent(id)}?${new URLSearchParams({ from: "organizations", ...(account ? { account } : {}) })}${section}`;
 
-export default function OrganizationDirectory(props: Props) {
-  const { organizations, staff, send, reload } = props;
-  // The open organization lives in the address, so the browser's back button returns to the list.
-  const query = useSearchParams();
-  const id =
-    organizations.find((o) => o._id === query?.get("account"))?._id ||
-    (!staff && organizations.length === 1 ? organizations[0]._id : "");
-  const view = query?.get("view") || "";
-  const tab = VIEWS.includes(view) ? view : "Overview";
+type Go = (id: string, view?: string, find?: string) => void;
+/** A real address, so it can open in a new tab, that switches in place on an ordinary click. */
+function OrgLink({ to, view, find, go, children, ...rest }: { to: string; view?: string; find?: string; go: Go; children: ReactNode; className?: string; "aria-current"?: "true" }) {
+  return (
+    <a
+      {...rest}
+      href={organizationsHref(to, view, find)}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        go(to, view, find);
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+/** The first few of a long list, with a button for the rest. */
+function Shortened<T>({ items, limit, noun, children }: { items: T[]; limit: number; noun: string; children: (item: T) => ReactNode }) {
+  const [all, showAll] = useState(false);
+  return (
+    <>
+      {(all ? items : items.slice(0, limit)).map(children)}
+      {!all && items.length > limit && (
+        <button type="button" className="portal-text-button org-more" onClick={() => showAll(true)}>
+          {["Show all", items.length, noun].filter(Boolean).join(" ")}
+        </button>
+      )}
+    </>
+  );
+}
+const typeName = (org: Organization) => (org.type === "company" ? "Organization" : "Operator");
+const plural = (count: number, one: string, many = one + "s") => `${count} ${count === 1 ? one : many}`;
+
+function OrgProjects(props: Group & { go: Go; name: (id: string) => string; remove?: (project: Project) => void }) {
+  const { org, projects, organizations, members, go, name, remove } = props;
+  const isCompany = org.type === "company";
   const [q, search] = useState("");
-  const [projectId, select] = useState("");
-  const [history, show] = useState<Entry[]>([]);
-  const [notice, notify] = useState("");
-  const org = organizations.find((o) => o._id === id);
-  useEffect(() => {
-    search("");
-    select("");
-    notify("");
-    show([]);
-  }, [id, tab]);
-  function navigate(next: string, tab = "Overview") {
-    const url = organizationsHref(next, tab);
-    // Changing tabs inside an organization is not a page of its own.
-    if (next && next === id) window.history.replaceState(null, "", url);
-    else window.history.pushState(null, "", url);
-  }
-  if (!org) {
-    const found = organizations.filter((o) =>
-      matches(
-        q,
-        o.name,
-        o.type,
-        ...props.members
-          .filter((m) => m.organizationId === o._id)
-          .flatMap((m) => [m.email, m.fullName, m.phone, m.position]),
-        ...props.invitations
-          .filter((i) => i.organizationId === o._id)
-          .map((i) => i.email),
-        ...props.projects
-          .filter((p) => belongs(p, o._id))
-          .flatMap((p) => [
-            searchName(p),
-            p.request?.contactName,
-            p.request?.contactEmail,
-          ]),
-      ),
-    );
-    return (
-      <section className="org-access">
-        <div className="access-line">
+  const [by, setBy] = useState<"partner" | "state">("partner");
+  const [state, setState] = useState("");
+  // Short lists start open. A long one starts as a list of its groups.
+  const [toggled, toggle] = useState<Record<string, boolean>>({});
+  const states = statesOf(projects);
+  const found = projects.filter((p) => (!state || stateOf(p) === state) && matches(q, searchName(p), name(isCompany ? p.operatorId : p.companyId)));
+  const keyOf = (p: Project) => (by === "state" ? stateOf(p) : isCompany ? p.operatorId : p.companyId);
+  const labelOf = (key: string) => (by === "state" ? STATES[key] || "No state recorded" : name(key));
+  const groups = [...new Set(found.map(keyOf))]
+    .map((key) => ({ key, label: labelOf(key), rows: found.filter((p) => keyOf(p) === key).sort((a, b) => titleOf(a).localeCompare(titleOf(b))) }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  const filtering = !!(q.trim() || state);
+  const startOpen = filtering || groups.length === 1 || projects.length <= 12;
+  const isOpen = (key: string) => toggled[key] ?? startOpen;
+  const allOpen = groups.every((g) => isOpen(g.key));
+  if (!projects.length) return <p>{org.name} has no projects yet.</p>;
+  return (
+    <>
+      <div className="org-filters">
+        <label className="org-filter-wide">
+          Find a project
+          <input type="search" value={q} placeholder={isCompany ? "Project, city or operator" : "Project, city or organization"} onChange={(e) => { search(e.target.value); toggle({}); }} />
+        </label>
+        {(states.length > 1 || state) && (
           <label>
-            Find an organization
-            <input
-              type="search"
-              placeholder="Organization, person or project"
-              value={q}
-              onChange={(e) => search(e.target.value)}
-            />
+            State
+            <select value={state} onChange={(e) => { setState(e.target.value); toggle({}); }}>
+              <option value="">All states</option>
+              {states.map((code) => <option key={code} value={code}>{STATES[code]}</option>)}
+            </select>
           </label>
-          {staff && (
-            <Link href="/portal/create/company/scratch">
-              Create organization
-            </Link>
-          )}
+        )}
+        <label>
+          Group by
+          <select value={by} onChange={(e) => { setBy(e.target.value as typeof by); toggle({}); }}>
+            <option value="partner">{isCompany ? "Operator" : "Organization"}</option>
+            <option value="state">State</option>
+          </select>
+        </label>
+      </div>
+      <div className="access-line org-count">
+        <p role="status">
+          {filtering ? `${found.length} of ${plural(projects.length, "project")}` : plural(projects.length, "project")}
+          {by === "partner" && groups.length > 1 && ` across ${groups.length} ${isCompany ? "operators" : "organizations"}`}
+        </p>
+        {groups.length > 1 && (
+          <button type="button" className="portal-text-button" onClick={() => toggle(Object.fromEntries(groups.map((g) => [g.key, !allOpen])))}>
+            {allOpen ? "Hide all projects" : "Show all projects"}
+          </button>
+        )}
+      </div>
+      {!found.length && <p>No projects match.</p>}
+      <div>
+        {groups.map((g) => (
+          <details className="org-group" key={by + g.key} open={isOpen(g.key)}>
+            <summary
+              onClick={(e) => {
+                e.preventDefault();
+                toggle({ ...toggled, [g.key]: !isOpen(g.key) });
+              }}
+            >
+              <strong>{g.label}</strong>
+              <span>{plural(g.rows.length, "project")}</span>
+            </summary>
+            {isOpen(g.key) && (
+              <>
+                <Shortened items={g.rows} limit={25} noun="projects">
+                  {(p) => {
+                    const count = viewers(p, members).size;
+                    return (
+                      <div className={`org-project ${remove ? "can-remove" : ""}`} key={p._id}>
+                        <div>
+                          <Link href={projectHref(p._id, org._id)}>{titleOf(p)}</Link>
+                          <small>{[placeOf(p), by === "state" && name(isCompany ? p.operatorId : p.companyId)].filter(Boolean).join(" / ")}</small>
+                        </div>
+                        <span>{projectPhase(p)}</span>
+                        <Link className={count ? "" : "org-warn"} href={projectHref(p._id, org._id, "#contacts")}>
+                          {count ? `${plural(count, "person", "people")} can see it` : "No one can see it"}
+                          <span className="portal-sr-only">: {titleOf(p)}. Change who can see it</span>
+                        </Link>
+                        {remove && <button type="button" className="secondary" onClick={() => remove(p)}>Remove<span className="portal-sr-only"> {titleOf(p)} from {org.name}</span></button>}
+                      </div>
+                    );
+                  }}
+                </Shortened>
+                {by === "partner" && organizations.some((o) => o._id === g.key) && (
+                  <OrgLink className="org-jump" to={g.key} go={go}>
+                    Go to {g.label}&apos;s page →
+                  </OrgLink>
+                )}
+              </>
+            )}
+          </details>
+        ))}
+      </div>
+    </>
+  );
+}
+
+const CHANGES: Record<string, string> = {
+  "revoke-invite": "Invitation revoked",
+  membership: "Access updated",
+  invite: "Invitation sent",
+  accepted: "Invitation accepted",
+  assigned: "Project added",
+  unassigned: "Project removed",
+};
+function AccessHistory({ org, send }: { org: Organization; send: Props["send"] }) {
+  const [history, show] = useState<Entry[] | null>(null);
+  const [error, setError] = useState("");
+  const sender = useRef(send);
+  sender.current = send;
+  useEffect(() => {
+    let current = true;
+    sender.current({ action: "history", organizationId: org._id })
+      .then((result) => current && show(result.history))
+      .catch((e) => current && setError(message(e)));
+    return () => { current = false; };
+  }, [org._id]);
+  if (error) return <p role="alert">{error}</p>;
+  if (!history) return <p>Loading history…</p>;
+  if (!history.length) return <p>No access changes recorded yet.</p>;
+  return (
+    <div>
+      {history.map((h, i) => (
+        <div key={i} className="access-row">
+          {h.email} / {CHANGES[h.action]} {h.description}
+          <small>{new Date(h.at).toLocaleString()} {h.by}</small>
         </div>
-        {!found.length && <p>No matching organizations.</p>}
-        {found.map((o) => {
-          const g = group(props, o);
-          return (
-            <div key={o._id} className="portal-panel access-line">
-              <div>
-                <small>
-                  {o.type === "company" ? "Client company" : "Operator"}
-                  {!o.active && " / Inactive"}
-                </small>
-                <h3>{o.name}</h3>
-                <small>
-                  {g.projects.length} projects /{" "}
-                  {g.members.filter((m) => m.active).length} active /{" "}
-                  {g.invitations.length} invited
-                </small>
-              </div>
-              <div className="access-line">
-                <button className="secondary" onClick={() => navigate(o._id)}>
-                  Overview
-                </button>
-                <button onClick={() => navigate(o._id, "People & access")}>
-                  People &amp; access
-                </button>
-              </div>
-            </div>
-          );
-        })}
-      </section>
-    );
-  }
-  const g = group(props, org);
-  const field = org.type === "company" ? "companyId" : "operatorId";
-  const candidate = props.projects.find(
-    (p) => p._id === projectId && !p.archived && p[field] !== id,
+      ))}
+    </div>
   );
-  const previous = organizations.find((o) => o._id === candidate?.[field]);
-  const contacts = g.projects.filter(
-    (p) =>
-      p.companyId === id &&
-      p.request?.contactEmail &&
-      !g.members.some(
-        (m) => m.email.toLowerCase() === p.request?.contactEmail?.toLowerCase(),
-      ),
-  );
+}
+
+function OrganizationDetail(props: Group & { allProjects: Project[]; tab: string; find: string; go: Go; back: boolean; name: (id: string) => string }) {
+  const { org, projects, members, invitations, staff, send, reload, tab, find, go, back } = props;
+  const [notice, notify] = useState("");
+  const [inviting, invite] = useState("");
+  const [adding, add] = useState(false);
+  const [removing, remove] = useState<Project | null>(null);
+  const active = members.filter((m) => m.active);
+  const contacts = [
+    ...new Map(
+      projects
+        .filter((p) => p.companyId === org._id && p.request?.contactEmail)
+        .map((p) => [p.request!.contactEmail!.toLowerCase(), p]),
+    ),
+  ].filter(([email]) => ![...members, ...invitations].some((m) => m.email.toLowerCase() === email));
   async function change(data: object) {
     try {
-      await send({ organizationId: id, ...data });
+      await send({ organizationId: org._id, ...data });
       await reload();
-      select("");
       notify("Changes saved.");
     } catch (e) {
       notify(message(e));
     }
   }
+  const count: Record<string, number> = { Projects: projects.length, "People & access": active.length + invitations.length };
   return (
-    <section className="org-access portal-panel">
-      {(staff || organizations.length > 1) && (
-        <button className="secondary" onClick={() => navigate("")}>
-          Back to organizations
-        </button>
-      )}
+    <div className="org-detail">
+      {back && <OrgLink className="org-back" to="" go={go}>← Back to the list</OrgLink>}
       <div className="access-line">
-        <h2>{org.name}</h2>
+        <div>
+          <span className="portal-eyebrow">{typeName(org)}</span>
+          <h2>{org.name}</h2>
+        </div>
         {staff && org.active && (
           <button
             className="secondary"
             onClick={async () => {
-              const name = await ask({ title: "Rename organization", confirm: "Save name", reply: { label: "Organization name", value: org.name, maxLength: 200 } });
+              const name = await ask({ title: `Rename ${typeName(org).toLowerCase()}`, confirm: "Save name", reply: { label: `${typeName(org)} name`, value: org.name, maxLength: 200 } });
               if (name) void change({ action: "rename", name });
             }}
           >
@@ -676,172 +745,223 @@ export default function OrganizationDirectory(props: Props) {
         )}
       </div>
       {!org.active ? (
-        <p>This organization is inactive.</p>
+        <p>This {typeName(org).toLowerCase()} is inactive.</p>
       ) : (
         <>
-          <div className="access-line access-tabs">
-            {VIEWS.map((t) => (
-              <button
-                className={t === tab ? "" : "secondary"}
-                aria-pressed={t === tab}
-                key={t}
-                onClick={() => navigate(id, t)}
-              >
-                {t}
-              </button>
+          <nav className="org-tabs" aria-label={`${org.name} sections`}>
+            {VIEWS.map((view) => (
+              <OrgLink key={view} to={org._id} view={view} go={go} aria-current={view === tab ? "true" : undefined}>
+                {view}
+                {count[view] > 0 && <span>{count[view]}</span>}
+              </OrgLink>
             ))}
-          </div>
-          {notice && <p role="status">{notice}</p>}
-          {tab === "Overview" && (
-            <>
-              <p>
-                {org.type === "company" ? "Client company" : "Operator"} /{" "}
-                {g.projects.length} projects /{" "}
-                {g.members.filter((m) => m.active).length} active people /{" "}
-                {g.invitations.length} invitations
-              </p>
-              <p>
-                Choose Projects to see what belongs to this organization. Choose
-                People &amp; access to invite someone or change what they can
-                see.
-              </p>
-              {contacts.length > 0 && (
-                <>
-                  <h3>Project contacts without a membership</h3>
-                  {contacts.map((p) => (
-                    <p key={p._id}>
-                      {titleOf(p)} / {p.request?.contactName} /{" "}
-                      {p.request?.contactEmail}
-                    </p>
-                  ))}
-                </>
-              )}
-              <button
-                className="secondary"
-                onClick={async () => {
-                  try {
-                    const result = await send({
-                      action: "history",
-                      organizationId: id,
-                    });
-                    show(result.history);
-                    notify(
-                      result.history.length
-                        ? ""
-                        : "No access changes recorded yet.",
-                    );
-                  } catch (e) {
-                    notify(message(e));
-                  }
-                }}
-              >
-                View access history
-              </button>
-              {history.map((h, i) => (
-                <div key={i} className="access-row">
-                  {h.email} /{" "}
-                  {
-                    (
-                      {
-                        "revoke-invite": "Invitation revoked",
-                        membership: "Access updated",
-                        invite: "Invitation sent",
-                        accepted: "Invitation accepted",
-                        assigned: "Project added",
-                        unassigned: "Project removed",
-                      } as Record<string, string>
-                    )[h.action]
-                  }{" "}
-                  {h.description}
-                  <small>
-                    {new Date(h.at).toLocaleString()} {h.by}
-                  </small>
-                </div>
-              ))}
-            </>
-          )}
-          {tab === "People & access" && <People {...g} />}
+          </nav>
+          {notice && <p className="org-notice" role="status">{notice}</p>}
           {tab === "Projects" && (
             <>
               {staff && (
-                <details>
-                  <summary>Assign an existing project</summary>
-                  <label>
-                    Change the {org.type} to {org.name}
-                    <select
-                      value={projectId}
-                      onChange={(e) => select(e.target.value)}
-                    >
-                      <option value="">Choose a project</option>
-                      {props.projects
-                        .filter((p) => !p.archived && p[field] !== id)
-                        .map((p) => (
-                          <option value={p._id} key={p._id}>
-                            {titleOf(p)} / {placeOf(p)} /{" "}
-                            {
-                              organizations.find((o) => o._id === p[field])
-                                ?.name
-                            }
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                  {candidate && (
-                    <>
-                      <p>
-                        Moving {titleOf(candidate)} removes access through{" "}
-                        {previous?.name} and shares its existing files and
-                        history with everyone who can see all projects at{" "}
-                        {org.name}. Operator approval will turn off. For synced
-                        projects, check the owner group in Smartsheet.
-                      </p>
-                      <button
-                        onClick={async () => {
-                          if (
-                            await ask({
-                              title: "Move this project?",
-                              detail: `${titleOf(candidate)} moves from ${previous?.name} to ${org.name}.`,
-                              confirm: "Move project",
-                            })
-                          )
-                            void change({
-                              action: "assign",
-                              projectId,
-                              previousId: candidate[field],
-                              version: candidate.version,
-                            });
-                        }}
-                      >
-                        Confirm transfer
-                      </button>
-                    </>
-                  )}
-                </details>
+                <div className="access-line org-add">
+                  <p>Projects that belong to {org.name}.</p>
+                  <button onClick={() => { notify(""); add(true); }}>+ Add projects</button>
+                </div>
               )}
-              <input
-                type="search"
-                aria-label="Find projects"
-                placeholder="Find projects"
-                value={q}
-                onChange={(e) => search(e.target.value)}
-              />
-              {!g.projects.length && <p>No active projects.</p>}
-              {g.projects
-                .filter((p) => matches(q, searchName(p)))
-                .map((p) => (
-                  <div className="access-line access-row" key={p._id}>
-                    <div>
-                      <strong>{titleOf(p)}</strong>
-                      <small>{placeOf(p)}</small>
-                    </div>
-                    <Link href={`/portal/projects/${encodeURIComponent(p._id)}?${new URLSearchParams({ from: "organizations", account: id })}#contacts`}>
-                      Manage project access
-                    </Link>
-                  </div>
-                ))}
+              <OrgProjects {...props} remove={staff ? (p) => { notify(""); remove(p); } : undefined} />
+              {adding && <AddProjects {...props} projects={props.allProjects} close={(text) => { add(false); notify(text || ""); }} />}
+              {removing && <RemoveProject {...props} project={removing} close={(text) => { remove(null); notify(text || ""); }} />}
             </>
           )}
+          {tab === "People & access" && (
+            <>
+              <People {...props} find={find} />
+              {contacts.length > 0 && (
+                <div>
+                  <h3>Project contacts who have not been invited</h3>
+                  <Shortened items={contacts} limit={10} noun="contacts">
+                    {([email, p]) => (
+                      <div className="access-line access-row" key={email}>
+                        <div>
+                          <strong>{p.request?.contactName || p.request?.contactEmail}</strong>
+                          <small>{[p.request?.contactName && p.request?.contactEmail, titleOf(p)].filter(Boolean).join(" / ")}</small>
+                        </div>
+                        <button className="secondary" onClick={() => invite(p.request!.contactEmail!)}>Invite</button>
+                      </div>
+                    )}
+                  </Shortened>
+                </div>
+              )}
+              {inviting && <AccessDrawer {...props} email={inviting} close={(text) => { invite(""); notify(text || ""); }} />}
+            </>
+          )}
+          {tab === "History" && <AccessHistory org={org} send={send} />}
         </>
+      )}
+    </div>
+  );
+}
+
+/** What the right side shows before an organization is chosen: the ones that need someone to act. */
+function NeedsAttention({ groups, go }: { groups: Group[]; go: Go }) {
+  const empty = groups.filter((g) => g.org.active && g.projects.length && !g.members.some((m) => m.active) && !g.invitations.length);
+  const expired = groups
+    .filter((g) => g.org.active)
+    .map((g) => ({ ...g, invitations: g.invitations.filter((i) => new Date(i.expiresAt) < new Date()) }))
+    .filter((g) => g.invitations.length);
+  return (
+    <div className="org-detail org-start">
+      <h2>Choose an organization or operator</h2>
+      <p>Pick one from the list, or search for any organization, operator, project or person.</p>
+      {expired.length > 0 && (
+        <section>
+          <h3>Invitations that expired</h3>
+          <Shortened items={expired} limit={5} noun="">
+            {(g) => (
+              <div className="access-line access-row" key={g.org._id}>
+                <div>
+                  <strong>{g.org.name}</strong>
+                  <small>{g.invitations.slice(0, 2).map((i) => i.email).join(", ")}{g.invitations.length > 2 && ` and ${g.invitations.length - 2} more`}</small>
+                </div>
+                <OrgLink to={g.org._id} view="People & access" go={go}>Review →</OrgLink>
+              </div>
+            )}
+          </Shortened>
+        </section>
+      )}
+      {empty.length > 0 && (
+        <section>
+          <h3>No one has been invited yet</h3>
+          <Shortened items={empty} limit={5} noun="">
+            {(g) => (
+              <div className="access-line access-row" key={g.org._id}>
+                <div>
+                  <strong>{g.org.name}</strong>
+                  <small>{typeName(g.org)} / {plural(g.projects.length, "project")}</small>
+                </div>
+                <OrgLink to={g.org._id} view="People & access" go={go}>Invite people →</OrgLink>
+              </div>
+            )}
+          </Shortened>
+        </section>
+      )}
+    </div>
+  );
+}
+
+export default function OrganizationDirectory(props: Props & { /** Names organizations the viewer can't manage, such as a client's operators. */ name?: (id: string) => string }) {
+  const { organizations, staff } = props;
+  const name = props.name || ((id: string) => organizations.find((o) => o._id === id)?.name || "Not recorded");
+  // The open organization lives in the address, so the browser's back button returns to the list.
+  const query = useSearchParams();
+  const id =
+    organizations.find((o) => o._id === query?.get("account"))?._id ||
+    (!staff && organizations.length === 1 ? organizations[0]._id : "");
+  const view = query?.get("view") || "";
+  const tab = VIEWS.includes(view) ? view : "Projects";
+  const find = query?.get("find") || "";
+  const org = organizations.find((o) => o._id === id);
+  const [q, search] = useState("");
+  const [picked, pick] = useState<Organization["type"]>(org?.type || (organizations.some((o) => o.type === "company") ? "company" : "operator"));
+  const top = useRef<HTMLElement>(null);
+  const type = org?.type;
+  useEffect(() => { if (type) pick(type); }, [id, type]);
+  const go: Go = (next, tab, text) => {
+    const url = organizationsHref(next, tab, text);
+    // Changing tabs inside an organization is not a page of its own.
+    if (next && next === id) window.history.replaceState(null, "", url);
+    else {
+      window.history.pushState(null, "", url);
+      if ((top.current?.getBoundingClientRect().top ?? 0) < 0) top.current?.scrollIntoView();
+    }
+  };
+  const single = !staff && organizations.length === 1;
+  const text = q.trim();
+  const byName = (a: Organization, b: Organization) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name);
+  const ofType = (type: string) => organizations.filter((o) => o.type === type).sort(byName);
+  const listed = ofType(picked);
+  const row = (o: Organization) => {
+    const g = group(props, o);
+    const people = g.members.filter((m) => m.active).length;
+    return (
+      <OrgLink key={o._id} className="org-row" to={o._id} go={go} aria-current={o._id === id ? "true" : undefined}>
+        <strong>{o.name}</strong>
+        <small>
+          {[
+            !o.active && "Inactive",
+            plural(g.projects.length, "project"),
+            people ? plural(people, "person", "people") : g.invitations.length ? `${g.invitations.length} invited` : "no one invited",
+          ].filter(Boolean).join(" / ")}
+        </small>
+      </OrgLink>
+    );
+  };
+  function results() {
+    const orgs = organizations.filter((o) => matches(text, o.name)).sort(byName);
+    const projects = props.projects.filter((p) => organizations.some((o) => belongs(p, o._id)) && matches(text, searchName(p), p.request?.contactName, p.request?.contactEmail));
+    const people = [
+      ...props.members.map((m) => ({ key: m._id, at: m.organizationId, title: m.fullName || m.email, email: m.email, words: [m.email, m.fullName, m.phone, m.position] })),
+      ...props.invitations.map((i) => ({ key: i.organizationId + i.email, at: i.organizationId, title: i.email, email: i.email, words: [i.email, "invited"] })),
+    ].filter((p) => organizations.some((o) => o._id === p.at) && matches(text, ...p.words));
+    if (!orgs.length && !projects.length && !people.length) return <p className="org-none">Nothing matches &ldquo;{text}&rdquo;.</p>;
+    return (
+      <div key={text}>
+        {([["company", "Organizations"], ["operator", "Operators"]] as const).map(([type, label]) => {
+          const found = orgs.filter((o) => o.type === type);
+          return found.length > 0 && (
+            <div key={type}>
+              <h3>{label} <span>{found.length}</span></h3>
+              <Shortened items={found} limit={6} noun={label.toLowerCase()}>{row}</Shortened>
+            </div>
+          );
+        })}
+        {projects.length > 0 && <h3>Projects <span>{projects.length}</span></h3>}
+        <Shortened items={projects} limit={6} noun="projects">
+          {(p) => (
+            <Link key={p._id} className="org-row" href={projectHref(p._id, id)}>
+              <strong>{titleOf(p)}</strong>
+              <small>{[placeOf(p), name(p.companyId)].filter(Boolean).join(" / ")}</small>
+            </Link>
+          )}
+        </Shortened>
+        {people.length > 0 && <h3>People <span>{people.length}</span></h3>}
+        <Shortened items={people} limit={6} noun="people">
+          {(p) => (
+            <OrgLink key={p.key} className="org-row" to={p.at} view="People & access" find={p.email} go={go}>
+              <strong>{p.title}</strong>
+              <small>{name(p.at)}</small>
+            </OrgLink>
+          )}
+        </Shortened>
+      </div>
+    );
+  }
+  return (
+    <section ref={top} className={`org-access org-browser ${org ? "has-choice" : ""} ${single ? "is-single" : ""}`}>
+      {!single && (
+        <div className="org-picker">
+          {staff && <Link className="org-create" href={`/portal/create/company/scratch${picked === "operator" ? "?type=operator" : ""}`}>+ New {picked === "operator" ? "operator" : "organization"}</Link>}
+          <label>
+            Search
+            <input type="search" placeholder="Name, project or person" value={q} onChange={(e) => search(e.target.value)} />
+          </label>
+          {text ? (
+            <div className="org-list">{results()}</div>
+          ) : (
+            <>
+              <div className="org-tabs" role="group" aria-label="What to list">
+                {(["company", "operator"] as const).filter((type) => ofType(type).length).map((type) => (
+                  <button type="button" className="portal-text-button" key={type} aria-pressed={picked === type} onClick={() => pick(type)}>
+                    {type === "company" ? "Organizations" : "Operators"}<span>{ofType(type).length}</span>
+                  </button>
+                ))}
+              </div>
+              <nav className="org-list" aria-label={picked === "company" ? "Organizations" : "Operators"}>{listed.map(row)}</nav>
+            </>
+          )}
+        </div>
+      )}
+      {org ? (
+        <OrganizationDetail key={`${id} ${tab} ${find}`} {...group(props, org)} allProjects={props.projects} tab={tab} find={find} go={go} back={!single} name={name} />
+      ) : (
+        <NeedsAttention groups={[...organizations].sort(byName).map((o) => group(props, o))} go={go} />
       )}
     </section>
   );

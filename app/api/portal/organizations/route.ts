@@ -16,6 +16,7 @@ import {
   enumValue,
 } from "@/lib/portal/policy";
 import { rateLimit } from "@/lib/portal/rate-limit";
+import { pushProjectSafely } from "@/lib/smartsheet/sync";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 export async function GET() {
@@ -218,9 +219,14 @@ export async function POST(request: Request) {
         .toArray();
       return json({ history });
     }
-    if (data.action === "assign") {
+    // Unassign takes a project away from its operator. An organization can only hand a project to another one.
+    if (data.action === "assign" || data.action === "unassign") {
+      const removing = data.action === "unassign";
       if (!isStaff(actor)) throw new PortalError("SBD staff required", 403);
       const field = org.type === "company" ? "companyId" : "operatorId";
+      if (removing && field === "companyId")
+        throw new PortalError("Every project needs an organization. Move it to another one instead.");
+      const next = removing ? "" : id;
       const projectId = text(data.projectId, "Project");
       await transaction(async (session) => {
         const p = await c.projects.findOne(
@@ -230,12 +236,13 @@ export async function POST(request: Request) {
         if (!p || p.version !== data.version || p[field] !== data.previousId)
           throw new PortalError("Project changed. Refresh and try again.", 409);
         const previous = p[field];
-        if (previous === id) throw new PortalError("Project already assigned");
+        if (previous === next) throw new PortalError("Project already assigned");
+        if (removing && previous !== id) throw new PortalError("Project changed. Refresh and try again.", 409);
         await c.projects.updateOne(
           { _id: projectId },
           {
             $set: {
-              [field]: id,
+              [field]: next,
               operatorApproval: false,
               updatedAt: new Date(),
             },
@@ -268,18 +275,14 @@ export async function POST(request: Request) {
           );
         await audit.insertMany(
           [
-            { ...base, action: "assigned", description: p.name },
-            {
-              ...base,
-              organizationId: previous,
-              action: "unassigned",
-              description: p.name,
-            },
+            ...(next ? [{ ...base, action: "assigned", description: p.name }] : []),
+            ...(previous ? [{ ...base, organizationId: previous, action: "unassigned", description: p.name }] : []),
           ],
           { session },
         );
       });
-      return json({ success: true });
+      // The sheet has a column for the organization but none for the operator.
+      return json({ success: true, ...(field === "companyId" ? { ownerGroup: await pushProjectSafely(projectId) } : {}) });
     }
     async function access() {
       const role = enumValue(data.role, ["admin", "member"] as const, "Role");

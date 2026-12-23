@@ -88,14 +88,14 @@ export function QuickBooksView({ status, admin, busy, act, connect }: { status: 
     </>}
     {status.review.length > 0 && <>
       <h2>Need a project</h2>
-      <p>These name a client in the portal, but not one clear project. Clients see nothing from them until you match them.</p>
+      <p>These name an organization in the portal, but not one clear project. Clients see nothing from them until you match them.</p>
       <InvoiceTable invoices={status.review} {...table} />
     </>}
     {status.matched.length > 0 && <details><summary>Matched invoices ({status.counts.matched})</summary>
       <InvoiceTable invoices={status.matched} {...table} showMatch />
       {status.matched.some(invoice => invoice.marked && !invoice.emailed) && <><h3>Marked as sent by SBD</h3><ul>{status.matched.filter(invoice => invoice.marked && !invoice.emailed).map(invoice => <li key={invoice.id}>Invoice {invoice.number} <button className="secondary" disabled={busy} onClick={() => act({ action: "unmark-sent", invoiceId: invoice.id }, `Invoice ${invoice.number} is no longer marked as sent.`)}>Undo</button></li>)}</ul></>}
     </details>}
-    {status.other.length > 0 && <details><summary>Other QuickBooks invoices ({status.counts.other})</summary><p>These don&apos;t name a client in the portal.</p><InvoiceTable invoices={status.other} {...table} /></details>}
+    {status.other.length > 0 && <details><summary>Other QuickBooks invoices ({status.counts.other})</summary><p>These don&apos;t name an organization in the portal.</p><InvoiceTable invoices={status.other} {...table} /></details>}
     {status.ignored.length > 0 && <details><summary>Set aside ({status.counts.ignored})</summary><InvoiceTable invoices={status.ignored} {...table} /></details>}
     {[["matched", status.matched], ["review", status.review], ["other", status.other], ["ignored", status.ignored]].some(([key, list]) => status.counts[key as keyof Status["counts"]] > list.length) && <p className="portal-muted">Long lists show the newest 300 invoices.</p>}
   </>;

@@ -30,6 +30,7 @@ const sheet = {
   ],
 };
 const requests = [];
+let confirmWrites = false;
 const realFetch = global.fetch;
 global.fetch = async (url, init = {}) => {
   const target = String(url), method = init.method || "GET";
@@ -45,7 +46,7 @@ global.fetch = async (url, init = {}) => {
         row.cells.push({ columnId: change.columnId, value: change.value, displayValue: String(change.value) });
       }
     }
-    return respond({ result: [] });
+    return respond(confirmWrites ? { resultCode: 0, result: JSON.parse(init.body).map(({ id }) => ({ id })) } : { result: [] });
   }
   return new Response(JSON.stringify({ message: `Unexpected ${method} ${target}` }), { status: 400 });
 };
@@ -157,6 +158,53 @@ test("sync against the sheet's real shape", async (t) => {
     assert.deepEqual(writesTo().at(-1).body, [{ id: 3, cells: [{ columnId: phase, value: "9. Project Closeout", strict: false }] }]);
     await syncSheet();
     assert.equal(writesTo().length, count + 1, "sent once");
+  });
+
+  await t.test("moving a project changes its row's Owner Group, using only names the sheet has", async () => {
+    const { setSheetWrites } = require("../lib/smartsheet/writes.ts");
+    confirmWrites = true;
+    const owner = columns.find((col) => col.title === "Owner Group");
+    const cellNow = () => sheet.rows[2].cells.find((x) => x.columnId === owner.id).value;
+    const original = await c.projects.findOne({ "smartsheet.rowId": 3 });
+    const move = (id) => c.projects.updateOne({ _id: original._id }, { $set: { companyId: id }, $inc: { version: 1 } });
+    await c.organizations.insertMany([["company:esl", "Experience Senior Living"], ["company:nowhere", "Nowhere Living"]].map(([_id, name]) => ({ _id, type: "company", slug: _id.split(":")[1], name, active: true, version: 1, createdAt: new Date() })));
+
+    await move("company:esl");
+    let count = writesTo().length;
+    assert.equal(await pushProjectSafely(original._id), "same");
+    assert.deepEqual(writesTo().at(-1).body, [{ id: 3, cells: [{ columnId: owner.id, value: "002-Experience Senior Living", strict: false }] }], "the number is kept, and no other cell is sent");
+    await syncSheet();
+    assert.equal(writesTo().length, count + 1, "sent once");
+    assert.equal((await c.projects.findOne({ _id: original._id })).companyId, "company:esl", "the next update keeps the move");
+
+    count = writesTo().length;
+    await move("company:nowhere");
+    assert.equal(await pushProjectSafely(original._id), "no-choice");
+    await syncSheet();
+    assert.equal(writesTo().length, count, "a name the sheet does not have is never written");
+    owner.options = ["002-Experience Senior Living", "013-ReNew REIT", "044-Nowhere Living"];
+    assert.equal(await pushProjectSafely(original._id), "same");
+    assert.equal(cellNow(), "044-Nowhere Living", "a choice no row uses yet can be picked");
+
+    await setSheetWrites(false);
+    await move(original.companyId);
+    assert.equal(await pushProjectSafely(original._id), "off");
+    await syncSheet();
+    assert.equal(cellNow(), "044-Nowhere Living");
+    await setSheetWrites(true);
+    await syncSheet();
+    assert.equal(cellNow(), "013-ReNew REIT", "a move made while off is sent once it is back on");
+
+    count = writesTo().length;
+    await c.organizations.updateOne({ _id: original.companyId }, { $set: { name: "RenewREIT" } });
+    assert.equal(await pushProjectSafely(original._id), "same");
+    await c.organizations.updateOne({ _id: original.companyId }, { $set: { name: "Something Else" } });
+    await pushProjectSafely(original._id);
+    assert.equal(writesTo().length, count, "renaming an organization in the portal does not touch the sheet");
+    await c.organizations.updateOne({ _id: original.companyId }, { $set: { name: "ReNew REIT" } });
+    await c.organizations.deleteMany({ _id: { $in: ["company:esl", "company:nowhere"] } });
+    delete owner.options;
+    confirmWrites = false;
   });
 
   await t.test("every request made was a read or a cell update", () => {

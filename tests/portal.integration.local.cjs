@@ -230,7 +230,8 @@ class Browser {
     assert.equal((await customer.request(endpoint,{...edit,projectIds:[p._id],previous:JSON.stringify(["member",true,null])})).status,200);
     assert.equal((await customer.request(endpoint,{action:"history",organizationId:edit.organizationId})).value.history.length,3);
     assert.equal((await other.request(endpoint,{action:"history",organizationId:edit.organizationId})).status,403);
-    assert.equal((await customer.request(endpoint,{action:"assign",organizationId:edit.organizationId})).status,403);
+    // Only SBD staff move projects, whatever an organization's own administrator sends.
+    for(const action of ["assign","unassign"]) assert.equal((await customer.request(endpoint,{action,organizationId:edit.organizationId,projectId:p._id,previousId:p.companyId,version:p.version})).status,403);
     console.log("PASS shared access editing, revocation, stale edits and history");
     await db.collection("portalMemberships").deleteOne({ _id: scopedId });
     assert.equal((await other.request("/api/portal/files/sync")).status, 401);
@@ -407,6 +408,20 @@ class Browser {
     assert.equal((await admin.request(endpoint,{...invitation,action:"revoke-invite"})).status,200);
     assert.equal(await db.collection("accountTokens").countDocuments({organizationId:newOrg,revoked:{$ne:true}}),0);
     console.log("PASS project transfers, first member scope, failed delivery retry and revoke");
+    const held=await db.collection("portalProjects").findOne({_id:p._id});
+    assert.equal((await admin.request(endpoint,{action:"unassign",organizationId:newOrg,projectId:p._id,previousId:newOrg,version:held.version})).status,400);
+    const drop={action:"unassign",organizationId:held.operatorId,projectId:p._id,previousId:held.operatorId,version:held.version};
+    await db.collection("portalMemberships").insertOne({_id:"scoped-operator",userId:"nobody",organizationId:held.operatorId,email:"scoped@example.test",active:true,role:"member",projectIds:[p._id]});
+    assert.equal((await admin.request(endpoint,drop)).status,200);
+    assert.equal((await admin.request(endpoint,drop)).status,409);
+    const alone=await db.collection("portalProjects").findOne({_id:p._id});
+    assert.equal(alone.operatorId,""); assert.equal(alone.operatorApproval,false); assert.equal(alone.companyId,newOrg);
+    assert.deepEqual((await db.collection("portalMemberships").findOne({_id:"scoped-operator"})).projectIds,[]);
+    assert.equal((await admin.request("/api/portal/projects")).status,200);
+    assert.equal((await admin.request(endpoint,{action:"assign",organizationId:held.operatorId,projectId:p._id,previousId:"",version:alone.version})).status,200);
+    assert.equal((await db.collection("portalProjects").findOne({_id:p._id})).operatorId,held.operatorId);
+    assert.equal(await db.collection("portalAudit").countDocuments({organizationId:""}),0);
+    console.log("PASS removing a project from its operator and adding it back");
     console.log("INTEGRATION CHECKS PASSED");
   } finally {
     await client.close();

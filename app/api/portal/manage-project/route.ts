@@ -18,15 +18,15 @@ export async function POST(request: Request) {
     if (data.action === "create") {
       const id = randomUUID();
       const name = text(data.name, "Project name");
-      const companyId = text(data.companyId, "Company");
-      const operatorId = text(data.operatorId, "Operator");
+      const companyId = text(data.companyId, "Organization");
+      const operatorId = text(data.operatorId, "Operator", 300, true);
       const location = text(data.location, "Location");
       const address = text(data.address, "Address", 500);
       const summary = text(data.summary, "Summary", 4000, true);
       await transaction(async (session) => {
-        for (const [organizationId, type] of [[companyId, "company"], [operatorId, "operator"]]) {
+        for (const [organizationId, type] of [[companyId, "company"], ...(operatorId ? [[operatorId, "operator"]] : [])]) {
           if (!(await c.organizations.findOne({ _id: organizationId, type: type as "company" | "operator", active: true }, { session })))
-            throw new PortalError(`Choose an active ${type}`);
+            throw new PortalError(`Choose an active ${type === "company" ? "organization" : type}`);
         }
         const project: Project = {
           _id: id, sourceId: id, name, companyId, operatorId, location, address, summary,
@@ -97,9 +97,9 @@ export async function POST(request: Request) {
       p.location = text(data.location, "Location");
       p.address = text(data.address, "Address", 500);
       p.summary = text(data.summary, "Summary", 4000, true);
-      const operatorId = text(data.operatorId, "Operator");
+      const operatorId = text(data.operatorId, "Operator", 300, true);
       if (
-        !(await c.organizations.findOne(
+        operatorId && !(await c.organizations.findOne(
           { _id: operatorId, type: "operator", active: true },
           { session },
         ))

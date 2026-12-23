@@ -18,10 +18,10 @@ export function ProjectEditor({ project, organizations, onSaved, buttonLabel }: 
   useEffect(() => { dialog.current?.close(); setError(""); }, [project?._id]);
   const select = (name: string, label: string, options: readonly string[], value?: string) => <label data-source={smartsheetHint(name)}>{label}<select data-source={smartsheetHint(name)} name={name} defaultValue={value || options[0]}>{Array.from(new Set(value ? [value, ...options] : options)).map(option => <option key={option}>{option}</option>)}</select></label>;
   return <>
-    <button type="button" onClick={() => { setError(""); dialog.current?.showModal(); }}>{buttonLabel || (project ? "Edit project details" : "+ New request")}</button>
+    <button type="button" onClick={() => { setError(""); dialog.current?.showModal(); }}>{buttonLabel || (project ? "Edit project details" : "+ New project")}</button>
     <dialog className="portal-project-dialog" ref={dialog} aria-labelledby={`editor-title-${project?._id || "new"}`} onCancel={event => { if (busy) event.preventDefault(); }} onClick={event => { if (event.target === event.currentTarget && !busy) dialog.current?.close(); }}>
       <div className="portal-project-dialog-body">
-        <h2 id={`editor-title-${project?._id || "new"}`}>{project ? "Update Project" : "New Remodel / Project Request"}</h2>
+        <h2 id={`editor-title-${project?._id || "new"}`}>{project ? "Edit project" : "New project"}</h2>
         {error && <p className="portal-alert" role="alert">{error}</p>}
         <form key={`${project?._id || "new"}-${project?.version || 0}`} onSubmit={async event => {
           event.preventDefault(); setError(""); setBusy(true);
@@ -38,11 +38,11 @@ export function ProjectEditor({ project, organizations, onSaved, buttonLabel }: 
           <fieldset disabled={busy}>
             <fieldset className="portal-form-group"><legend>Project</legend>
               <div className="portal-request-form-grid">
-                <label data-source={smartsheetHint("companyId")}>Client<select data-source={smartsheetHint("companyId")} name="companyId" required defaultValue={project?.companyId || ""} disabled={!!project}><option value="" disabled>Choose a client</option>{organizations.filter(o => o.type === "company" && o.active).map(o => <option key={o._id} value={o._id}>{o.name}</option>)}</select></label>
-                <label data-source={smartsheetHint("name")}>Community / project<input data-source={smartsheetHint("name")} name="name" required maxLength={200} defaultValue={project?.name} />{project && titleOf(project) !== project.name && <small>Keep this exactly as it is on the sheet. The portal shows it as &ldquo;{titleOf(project)}&rdquo;.</small>}</label>
+                <label data-source={smartsheetHint("companyId")}>Organization<select data-source={smartsheetHint("companyId")} name="companyId" required defaultValue={project?.companyId || ""} disabled={!!project}><option value="" disabled>Choose an organization</option>{organizations.filter(o => o.type === "company" && o.active).map(o => <option key={o._id} value={o._id}>{o.name}</option>)}</select></label>
+                <label data-source={smartsheetHint("name")}>Project name<input data-source={smartsheetHint("name")} name="name" required maxLength={200} defaultValue={project?.name} />{project && titleOf(project) !== project.name && <small>Keep this exactly as it is on the sheet. The portal shows it as &ldquo;{titleOf(project)}&rdquo;.</small>}</label>
                 {select("type", "Project type", requestTypes, request?.type)}
                 <label data-source={smartsheetHint("location")}>Location<input data-source={smartsheetHint("location")} name="location" required defaultValue={project?.location} /></label>
-                <label data-source={smartsheetHint("operatorId")}>Operator<select data-source={smartsheetHint("operatorId")} name="operatorId" required defaultValue={project?.operatorId || ""}><option value="" disabled>Choose an operator</option>{organizations.filter(o => o.type === "operator" && o.active).map(o => <option key={o._id} value={o._id}>{o.name}</option>)}</select></label>
+                <label data-source={smartsheetHint("operatorId")}>Operator<select data-source={smartsheetHint("operatorId")} name="operatorId" defaultValue={project?.operatorId || ""}><option value="">No operator yet</option>{organizations.filter(o => o.type === "operator" && o.active).map(o => <option key={o._id} value={o._id}>{o.name}</option>)}</select></label>
                 <label data-source={smartsheetHint("address")}>Address<input data-source={smartsheetHint("address")} name="address" required maxLength={500} defaultValue={project?.address} /></label>
                 <label data-source={smartsheetHint("assignedTo")}>SBD owner<input data-source={smartsheetHint("assignedTo")} name="assignedTo" maxLength={200} defaultValue={request?.assignedTo} /></label>
                 <label data-source={smartsheetHint("receivedAt")}>Request date<input data-source={smartsheetHint("receivedAt")} name="receivedAt" type="date" required defaultValue={request?.receivedAt || today} /></label>
@@ -67,7 +67,7 @@ export function ProjectEditor({ project, organizations, onSaved, buttonLabel }: 
                 <label data-source={smartsheetHint("progressEstimate")}>Progress estimate %<input data-source={smartsheetHint("progressEstimate")} name="progressEstimate" type="number" min="0" max="100" defaultValue={request?.progressEstimate ?? 0} /></label>
               </div>
             </fieldset>
-            <fieldset className="portal-form-group"><legend>Client</legend>
+            <fieldset className="portal-form-group"><legend>Contact</legend>
               <div className="portal-request-form-grid">
                 <label data-source={smartsheetHint("contactName")}>Client contact<input data-source={smartsheetHint("contactName")} name="contactName" maxLength={200} defaultValue={request?.contactName} /></label>
                 <label data-source={smartsheetHint("contactEmail")}>Contact email<input data-source={smartsheetHint("contactEmail")} name="contactEmail" type="email" maxLength={320} defaultValue={request?.contactEmail} /></label>
@@ -80,7 +80,7 @@ export function ProjectEditor({ project, organizations, onSaved, buttonLabel }: 
               </div>
             </fieldset>
           </fieldset>
-          <div className="portal-dialog-footer"><button type="button" className="secondary" disabled={busy} onClick={() => dialog.current?.close()}>Cancel</button><button disabled={busy}>{busy ? "Saving…" : project ? "Save changes" : "Add request"}</button></div>
+          <div className="portal-dialog-footer"><button type="button" className="secondary" disabled={busy} onClick={() => dialog.current?.close()}>Cancel</button><button disabled={busy}>{busy ? "Saving…" : project ? "Save changes" : "Add project"}</button></div>
         </form>
       </div>
     </dialog>
