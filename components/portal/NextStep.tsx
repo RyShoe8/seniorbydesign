@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { Actor } from "@/lib/portal/types";
-import { currentScopes, projectAction, quoteReady } from "@/lib/portal/requests";
+import { currentScopes, orderLabel, projectAction, projectInstall, quoteReady } from "@/lib/portal/requests";
 import { quoteFiles } from "@/lib/portal/quotes";
 import { titleOf } from "@/lib/portal/names";
 import { ask } from "./Ask";
@@ -84,6 +84,12 @@ export function canDoHere(project: DisplayProject, staff: boolean) {
   if (owner !== (staff ? "sbd" : "client")) return false;
   if (staff) return section === "orders" || (["quotes", "approvals"].includes(section) && quoteFiles(project).ready.length > 0);
   return section === "payment" || section === "approvals" || (section === "presentation" && latestPresentations(project).length > 0);
+}
+/** Ordered, with an install date still ahead: nothing to do until something changes or the date arrives. */
+export function onTrack(project: DisplayProject) {
+  const install = projectInstall(project);
+  return projectAction(project, true).section === "orders" && Boolean(install && install >= new Date().toLocaleDateString("en-CA"))
+    && !["Awaiting Confirmation", "Not ordered", "Awaiting deposit"].includes(orderLabel(project));
 }
 const latestPresentations = (project: DisplayProject) => project.documents.filter((d) => d.category === "Presentations" && !d.historical && !d.removed).slice(0, 3);
 

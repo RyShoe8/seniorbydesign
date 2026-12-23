@@ -3,7 +3,7 @@ import { placeOf, searchName, titleOf } from "@/lib/portal/names";
 import { columnHint, smartsheetHint } from "@/lib/smartsheet/field-hints";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { orderLabel, orderStages, orderStatusText, paymentLabel, paymentStages, paymentStatusText, pipelineGroupIndex, pipelineGroups, projectAction, projectPhases, requestStages, sheetText, stageLabel } from "@/lib/portal/requests";
+import { orderLabel, orderStages, paymentLabel, paymentStages, pipelineGroupIndex, pipelineGroups, projectAction, projectPhases, requestStages, sheetText, stageLabel } from "@/lib/portal/requests";
 import { displayDate, type DisplayProject } from "./PortalWorkspace";
 
 /** Where a project is, in six steps anyone can read at a glance. */
@@ -112,7 +112,7 @@ export function QuickPhase({ project, onChanged }: { project: DisplayProject; on
 export function QuickOrder({ project, onChanged }: { project: DisplayProject; onChanged?: () => Promise<void> | void }) {
   const current = orderLabel(project);
   const known = (orderStages as readonly string[]).includes(current);
-  return <QuickField project={project} field="order" label="Order status" type="select" value={known ? current : ""} options={orderStages} placeholder={known ? undefined : orderStatusText(project)} onChanged={onChanged} />;
+  return <QuickField project={project} field="order" label="Order status" type="select" value={known ? current : ""} options={orderStages} placeholder={known ? undefined : "Choose status"} onChanged={onChanged} />;
 }
 export function QuickInstall({ project, onChanged }: { project: DisplayProject; onChanged?: () => Promise<void> | void }) {
   return <QuickField project={project} field="install" label="Estimated installation" type="date" value={project.install || ""} onChanged={onChanged} />;
@@ -121,7 +121,7 @@ export function QuickInstall({ project, onChanged }: { project: DisplayProject; 
 export function QuickPayment({ project, onChanged }: { project: DisplayProject; onChanged?: () => Promise<void> | void }) {
   const current = paymentLabel(project);
   const known = (paymentStages as readonly string[]).includes(current);
-  return <QuickField project={project} field="payment" label="Payment status" type="select" value={known ? current : ""} options={paymentStages} placeholder={known ? undefined : paymentStatusText(project)} onChanged={onChanged} />;
+  return <QuickField project={project} field="payment" label="Payment status" type="select" value={known ? current : ""} options={paymentStages} placeholder={known ? undefined : "Choose status"} onChanged={onChanged} />;
 }
 
 /** Sheet details for each quote on a project. Clients see only the phase and install date. */

@@ -6,13 +6,14 @@ import type { Actor } from "@/lib/portal/types";
 import { placeOf, titleOf } from "@/lib/portal/names";
 import { pipelineGroupIndex, projectAction, projectInstall } from "@/lib/portal/requests";
 import { smartsheetHint } from "@/lib/smartsheet/field-hints";
-import NextStep, { canDoHere, type Act } from "./NextStep";
+import NextStep, { canDoHere, onTrack, type Act } from "./NextStep";
 import { displayDate, type DisplayProject } from "./PortalWorkspace";
 import { ProjectSteps } from "./ProjectWork";
 import { ManagerPicker, managedBy, useManager } from "./ManagerPicker";
 
 type Props = { projects: DisplayProject[]; staff: boolean; actor: Actor | null; name: (id: string) => string; busy: boolean; act: Act; onChanged: () => Promise<void> | void; onDone: (message: string) => void };
 const href = (project: DisplayProject, section = "") => `/portal/projects/${encodeURIComponent(project._id)}?from=overview${section ? `#${section}` : ""}`;
+const finished = (project: DisplayProject) => projectAction(project, false).owner === "none";
 const soonest = (a: DisplayProject, b: DisplayProject) =>
   (projectInstall(a) || "9").localeCompare(projectInstall(b) || "9") || titleOf(a).localeCompare(titleOf(b));
 
@@ -36,24 +37,24 @@ function ClientHome({ projects, actor, busy, act, onChanged, onDone }: Props) {
   return <>
     <header className="portal-hello">
       <div><h1>{yours.length ? yours.length === 1 ? "One thing needs you" : `${yours.length} things need you` : "You're all caught up"}</h1>
-        <p>{yours.length ? "You can finish everything on this page." : "Nothing is needed from you right now. SBD will email you when something is."}</p></div>
+        <p>{yours.length ? yours.every((p) => canDoHere(p, false)) ? "You can finish everything on this page." : "Start with the first one below." : "Nothing is needed from you right now. SBD will email you when something is."}</p></div>
       <div className="portal-hello-photo"><Image src="/images/senior-living-newsletter-hero-design-sbd.jpg" alt="" fill priority sizes="(max-width: 760px) 100vw, 420px" /></div>
     </header>
     {yours.length > 0 && <section className="portal-needs" aria-label="What we need from you">{yours.map((p) => {
       const action = projectAction(p, false);
       return <article key={p._id} className="portal-need" data-source-project={p._id}>
-        <Link className="portal-need-project" href={href(p)}>{titleOf(p)}<span>{placeOf(p)}</span></Link>
-        <h2>{action.label}</h2>
-        {canDoHere(p, false) ? <NextStep project={p} staff={false} actor={actor} busy={busy} act={act} onChanged={onChanged} onDone={onDone} /> : <Link className="portal-link" href={href(p, action.section)}>{action.cta}</Link>}
+        <div><Link className="portal-need-project" href={href(p)}>{titleOf(p)}<span>{placeOf(p)}</span></Link>
+          <h2>{action.label}</h2></div>
+        <div>{canDoHere(p, false) ? <NextStep project={p} staff={false} actor={actor} busy={busy} act={act} onChanged={onChanged} onDone={onDone} /> : <Link className="portal-link" href={href(p, action.section)}>{action.cta}</Link>}</div>
       </article>;
     })}</section>}
     <section className="portal-all" aria-labelledby="home-projects">
       <h2 id="home-projects">{open.length === 1 ? "Your project" : "Your projects"} <span className="portal-count">{open.length}</span></h2>
-      {open.length ? <Some items={[...open].sort(soonest)} first={8} noun="projects">{(p) => <li key={p._id} data-source-project={p._id}>
+      {open.length ? <Some items={[...open].sort((a, b) => Number(finished(a)) - Number(finished(b)) || soonest(a, b))} first={8} noun="projects">{(p) => <li key={p._id} data-source-project={p._id}>
         <Link className="portal-line" href={href(p)}>
           <span className="portal-row-main"><strong>{titleOf(p)}</strong><span>{placeOf(p)}</span></span>
           <span className="portal-line-step"><ProjectSteps project={p} showLabel={false} /><span>{projectAction(p, false).owner === "client" ? <b>Needs you</b> : projectAction(p, false).label}</span></span>
-          <span className="portal-line-date">{projectInstall(p) ? <><small>Estimated install</small>{displayDate(projectInstall(p))}</> : null}</span>
+          <span className="portal-line-date">{projectInstall(p) && !finished(p) ? <><small>Estimated install</small>{displayDate(projectInstall(p))}</> : null}</span>
         </Link>
       </li>}</Some> : <p className="portal-empty-copy">Your projects will appear here once SBD adds them.</p>}
     </section>
@@ -64,15 +65,15 @@ function StaffHome({ projects, actor, name, busy, act, onChanged, onDone }: Prop
   const [manager, setManager] = useManager();
   const active = projects.filter((p) => !p.archived);
   const open = active.filter((p) => managedBy(p, manager, active));
-  const yours = open.filter((p) => projectAction(p, true).owner === "sbd");
+  const yours = open.filter((p) => projectAction(p, true).owner === "sbd" && !onTrack(p));
   const theirs = open.filter((p) => projectAction(p, true).owner === "client").sort(soonest);
   // The same job on several projects is quicker to do in one go. Revisions come first, then the work closest to installing.
   const jobs = [...new Set(yours.map((p) => projectAction(p, true).label))]
-    .map((label) => ({ label, items: yours.filter((p) => projectAction(p, true).label === label).sort(soonest) }))
+    .map((label) => ({ label, items: yours.filter((p) => projectAction(p, true).label === label).sort((a, b) => Number(canDoHere(b, true)) - Number(canDoHere(a, true)) || soonest(a, b)) }))
     .map(({ label, items }) => ({ label, items, rank: projectAction(items[0], true).section === "approvals" ? 99 : Math.max(...items.map(pipelineGroupIndex)) }))
     .sort((a, b) => b.rank - a.rank);
   const today = new Date().toLocaleDateString("en-CA");
-  const installs = open.filter((p) => (projectInstall(p) || "") >= today && projectAction(p, true).owner !== "none").sort(soonest).slice(0, 5);
+  const installs = open.filter((p) => (projectInstall(p) || "") >= today && projectAction(p, true).owner !== "none").sort(soonest);
   return <>
     <div className="portal-work-heading"><div><h1>To do</h1><p>{yours.length ? "Most of these can be finished right here." : "Nothing is waiting on your team."}</p></div><ManagerPicker projects={active} value={manager} onChange={setManager} /></div>
     <div className="portal-home-grid">
@@ -88,7 +89,7 @@ function StaffHome({ projects, actor, name, busy, act, onChanged, onDone }: Prop
           {theirs.length ? <Some items={theirs} first={6} noun="projects">{(p) => <li key={p._id} data-source-project={p._id}><Link className="portal-line-small" href={href(p, projectAction(p, true).section)}><strong>{titleOf(p)}</strong><span>{projectAction(p, true).label.replace(/^Waiting for the client('s)? (to )?/, (_, own) => own ? "Their " : "To ")}</span></Link></li>}</Some> : <p className="portal-empty-copy">No client decisions are outstanding.</p>}
         </section>
         {installs.length > 0 && <section className="portal-aside"><h2>Next installations</h2>
-          <ul className="portal-todo-list">{installs.map((p) => <li key={p._id} data-source-project={p._id}><Link className="portal-line-small" href={href(p, "orders")}><strong>{titleOf(p)}</strong><span data-source={smartsheetHint("projectInstall")}>{displayDate(projectInstall(p))}</span></Link></li>)}</ul>
+          <Some items={installs} first={6} noun="installations">{(p) => <li key={p._id} data-source-project={p._id}><Link className="portal-line-small" href={href(p, "orders")}><strong>{titleOf(p)}</strong><span data-source={smartsheetHint("projectInstall")}>{displayDate(projectInstall(p))}</span></Link></li>}</Some>
         </section>}
       </aside>
     </div>

@@ -25,7 +25,7 @@ import SharedFiles from "./SharedFiles";
 import { projectSections, sectionFromHash, type ProjectSection } from "./sections";
 import Section from "./ProjectSection";
 import Home from "./Home";
-import NextStep, { canDoHere, type Act } from "./NextStep";
+import NextStep, { canDoHere, onTrack, type Act } from "./NextStep";
 import { quoteFiles, quotesStatus } from "@/lib/portal/quotes";
 import Link from "next/link";
 
@@ -103,11 +103,12 @@ export default function PortalApp({
   const [openSections, setOpenSections] = useState<ProjectSection[] | null>(null);
   const [detailTarget, setDetailTarget] = useState("");
   useEffect(() => {
-    const readSection = () => {
+    const readSection = (event?: Event) => {
       const hash = decodeURIComponent(window.location.hash.slice(1));
       const { section, target } = sectionFromHash(hash);
       setOpenSections(hash ? (current) => [...new Set([...(current || []), section])] : null);
-      setDetailTarget(hash ? target || `section-${section}` : "");
+      // Arriving from another page starts at the top, where the next step is. A link inside the page goes to its part.
+      setDetailTarget(hash ? target || (event ? `section-${section}` : "") : "");
     };
     readSection();
     window.addEventListener("hashchange", readSection);
@@ -406,7 +407,7 @@ export default function PortalApp({
       projects={projects}
       name={name}
       badges={{
-        overview: projects.filter((p) => !p.archived && projectAction(p, staff).owner === (staff ? "sbd" : "client")).length,
+        overview: projects.filter((p) => !p.archived && projectAction(p, staff).owner === (staff ? "sbd" : "client") && !(staff && onTrack(p))).length,
       }}
     >
       {((staff && ["create", "smartsheet", "quickbooks"].includes(tab)) || (tab === "organizations" && canAccessAccountTeam)) && (
@@ -525,7 +526,7 @@ export default function PortalApp({
             const status: Record<ProjectSection, string> = {
               quotes: (staff && unsent && !quotesStatus(project, staff) ? `${count(unsent, "file")} ready to send` : quotesStatus(project, staff)) || "None sent yet",
               documents: staff && toApprove ? `${count(toApprove, "file")} to approve` : files ? count(files, "file") : "None yet",
-              orders: [known(paymentLabel(project)), known(orderLabel(project)), projectInstall(project) && `Install ${displayDate(projectInstall(project))}`].filter(Boolean).join(" · ") || "Not started yet",
+              orders: [known(paymentLabel(project)), known(orderLabel(project)), orderLabel(project) !== "Installed" && projectInstall(project) && `Estimated install ${displayDate(projectInstall(project))}`].filter(Boolean).join(" · ") || "Not started yet",
               photos: project.spaces?.length ? count(project.spaces.length, "space") : "None yet",
               contacts: project.request?.assignedTo ? `SBD project manager: ${project.request.assignedTo}` : "",
               overview: name(project.operatorId),
