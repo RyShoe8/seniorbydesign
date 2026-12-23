@@ -282,6 +282,7 @@ export async function sheetStatus() {
     linked: [...ticked].filter((id) => linked.has(id)).length,
     // Still linked and kept up to date, but hidden from clients because the tick was removed.
     unticked: sheet.rows.filter((row) => linked.has(row.id) && !ticked.has(row.id)).length,
+    untickedNames: projects.filter((project) => project.smartsheet && project.smartsheet.snapshot?.archived === true && !project.sheetQuoteRows?.length).map((project) => project.name).sort(),
     report: columnReport(sheet.columns),
     statusChoices: [...new Set([
       ...(findColumn(sheet.columns, ["Status"])?.options || []),

@@ -14,9 +14,8 @@ export function attached(item: Leftover) {
   ].filter(Boolean).join(", ") || "Nothing";
 }
 
-export default function Leftovers({ items, admin, busy, onRemove }: { items: Leftover[]; admin: boolean; busy: boolean; onRemove: (chosen: Leftover[]) => Promise<void> }) {
+export default function Leftovers({ items, unticked, admin, busy, onRemove }: { items: Leftover[]; unticked: string[]; admin: boolean; busy: boolean; onRemove: (chosen: Leftover[]) => Promise<void> }) {
   const [picked, setPicked] = useState<string[]>([]);
-  if (!items.length) return null;
   const chosen = items.filter((item) => picked.includes(item.id));
   async function remove() {
     if (!(await ask({ title: `Remove ${count(chosen.length, "project")}?`, detail: `${chosen.map((item) => item.name).join("; ")}. ${chosen.length === 1 ? "It leaves" : "They leave"} the portal. A copy is kept, so your website administrator can bring ${chosen.length === 1 ? "it" : "them"} back.`, confirm: "Remove" }))) return;
@@ -25,6 +24,7 @@ export default function Leftovers({ items, admin, busy, onRemove }: { items: Lef
   }
   return <section className="portal-panel" aria-labelledby="leftovers-title">
     <h2 id="leftovers-title">Projects not on the sheet</h2>
+    {!items.length ? <p>None. Every project in the portal is linked to a row on the sheet, so there is nothing to remove here.</p> : <>
     <p>These are hidden from the portal because no Smartsheet row is linked to them. {admin ? "Check each one, then remove any you don’t need." : "An SBD administrator can remove them."} To keep one, tick a row with the same community name and owner.</p>
     <div className="portal-tracker-scroll"><table>
       <thead><tr>{admin && <th scope="col"><input type="checkbox" aria-label="Choose all" checked={chosen.length === items.length} onChange={(event) => setPicked(event.target.checked ? items.map((item) => item.id) : [])} /></th>}<th scope="col">Project</th><th scope="col">Where it came from</th><th scope="col">Attached to it</th></tr></thead>
@@ -36,5 +36,7 @@ export default function Leftovers({ items, admin, busy, onRemove }: { items: Lef
       </tr>)}</tbody>
     </table></div>
     {admin && <div className="portal-actions"><button disabled={busy || !chosen.length} onClick={remove}>{chosen.length ? `Remove ${count(chosen.length, "project")}` : "Remove chosen projects"}</button></div>}
+    </>}
+    {unticked.length > 0 && <p>{unticked.length === 1 ? "1 project is" : `${unticked.length} projects are`} on the sheet but hidden, because Portal Visible is not ticked: {unticked.join("; ")}.</p>}
   </section>;
 }

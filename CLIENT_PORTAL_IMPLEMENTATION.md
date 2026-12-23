@@ -54,7 +54,9 @@ The stage shown on a linked project is the sheet's `Status` exactly as written t
 
 The results table is headed "Preview" or "Update finished", so the two cannot be confused. Rows with nothing to copy are folded away as "up to date". It also lists what a sync leaves alone: ticked rows with no Owner Group or Community Name, portal fields whose column is not on the sheet, sheet-controlled fields changed in the portal, blank cells where the portal keeps its own value, and linked rows that are no longer ticked.
 
-"Projects not on the sheet" lists projects with no linked row, where each came from and what is attached. An administrator can remove chosen ones: they move to the `portalRemovedProjects` collection, with files and history left in place. To restore one, copy it back to `portalProjects`. See `lib/portal/leftovers.ts`.
+"Projects not on the sheet" lists projects with no linked row, where each came from and what is attached. An administrator can remove chosen ones: they move to the `portalRemovedProjects` collection, with files and history left in place. To restore one, copy it back to `portalProjects`. See `lib/portal/leftovers.ts`. When there are none, the section says so, and it also names projects hidden because their row is not ticked.
+
+Warnings under "Needs attention" are saved by the last update and stay until the next one, so after a change to the status mapping, choose Update now.
 
 "Data coverage" at the top of the page counts projects that are not archived. Linked to Smartsheet means a row of its own or at least one attached quote row. SharePoint files syncing means a folder is known and the last automatic check, within a day, had no problem; an empty folder counts. The rules are in `lib/portal/coverage.ts`.
 

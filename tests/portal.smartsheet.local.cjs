@@ -252,6 +252,12 @@ test("sync against the sheet's real shape", async (t) => {
     const { removedAt, removedBy, ...kept } = await c.db.collection("portalRemovedProjects").findOne({ _id: "existing" });
     assert.deepEqual(kept, seed, "the whole project is kept");
     assert.equal(removedBy, "admin@example.test");
+    const { sheetStatus } = require("../lib/smartsheet/sync.ts");
+    const before = await c.projects.findOne({ _id: linked._id });
+    await c.projects.updateOne({ _id: linked._id }, { $set: { "smartsheet.snapshot.archived": true }, $unset: { sheetQuoteRows: "" } });
+    assert.ok((await sheetStatus()).untickedNames.includes("GA - The Phoenix"), "a project hidden by its tick is named");
+    await c.projects.replaceOne({ _id: linked._id }, before);
+    assert.ok(!(await sheetStatus()).untickedNames.includes("GA - The Phoenix"));
   });
 
   await t.test("a row removed from the sheet unlinks the project and keeps it", async () => {
