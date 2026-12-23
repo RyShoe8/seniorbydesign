@@ -85,6 +85,59 @@ test("suggestions come from quote numbers first, then the words that set a proje
   assert.equal(pick("SBD Agreement.pdf", four), null);
 });
 
+test("the real Phoenix folder: newest versions once, the other care type ruled out, and the reason that decided it", () => {
+  const { sortFiles } = require("../lib/sharepoint/shared.ts");
+  const { classifyFile, sourceUrl, SOURCE_ROOT } = require("../lib/sharepoint/files.ts");
+  const root = `${SOURCE_ROOT}/ReNew REIT/Phoenix at Lake Lanier`;
+  const project = (_id, name, quote) => ({ _id, name, scopes: [], documents: [], request: quote ? { quoteReference: quote } : undefined });
+  const sharing = [
+    project("mc", "GA - The Phoenix at Lake Lanier - MC - FF&E", "664"), project("al", "GA - The Phoenix at Lake Lanier -AL - FF&E", "689"),
+    project("cab", "GA - The Phoenix at Lake Lanier - MC BuiltIn Cabinet"), project("fee", "GA - The Phoenix at Lake Lanier -AL - (Design Fee - Carpet, Paint)"),
+  ];
+  const june = "Presentations/The Phoenix at Lake Lanier MC FFE Presentation 6-9-26.pdf", rev3 = "Presentations/The Phoenix Lake Lanier MC  FFE Presentation REV 3 .pdf";
+  const q664 = "Quotes/ReNew Reit - SBD GA - The Phoenix @ Lake Lanier REV 2 Quote 664 - 4.27.26.pdf", q664old = "Quotes/Renew Reit SBD - GA The Phoenix at Lake Lanier MC - Quote 664 - 4.27.26.pdf";
+  const paths = [
+    "_2968 LAKE LANIER FFE FLOOR PLAN - MC.pdf", "_2968 LAKE LANIER FFE FLOOR PLAN - AL-MC.pdf", "The Phoenix AL Logistics Quote.xlsx", "The Phoenix Lake Lanier MC  Window Treatment Workorder.pdf",
+    "Architectural/_2968 LAKE LANIER ALF ARCH 15 0505.pdf", "Architectural/_2968 LAKE LANIER FFE FLOOR PLAN.pdf", "Architectural/A1.pdf",
+    "Contracts/SBD FFE Agreement Phoenix Lake Lanier MC with Ex A -Executed  07.15.2026.pdf",
+    june, "Presentations/The Phoenix at Lake Lanier MC FFE Presentation Rev. 1 7-2-26.pdf", "Presentations/The Phoenix Lake Lanier MC  FFE Presentation REV 2 .pdf", rev3,
+    "Presentations/The Phoenix Lake Lanier  AL & MC  FFE Presentation REV 3.pdf", q664, q664old, "Quotes/ReNew Reit - SBD GA - The Phoenix @ Lake Lanier Art Plan.pdf",
+    "Quotes/ReNew Reit -GA The Phoenix @ Lake Lanier AL - SBD- Quote 689 6.5.26.pdf", "Share External/The Phoenix at Lake Lanier MC FFE Presentation 6-9-26.pdf",
+  ];
+  const files = paths.map((path, at) => {
+    const steps = path.split("/"), name = steps.pop();
+    return { name, url: sourceUrl(`${root}/${path}`), category: classifyFile(name, steps.join("/")).category, reason: "", size: name.includes("6-9-26") ? 500 : 1000 + at, // The original quote was touched after REV 2 was saved: the revision in the name still decides.
+      modified: path === q664old ? "2026-08-01T00:00:00Z" : "2026-07-01T00:00:00Z" };
+  });
+  const run = (id, choices = []) => {
+    const list = sortFiles(sharing.find((entry) => entry._id === id), sharing, files, choices, root);
+    return { of: (path) => list[paths.indexOf(path)], suggested: list.filter((file) => file.state === "waiting" && file.suggestion.projectId === id).map((file) => paths[list.indexOf(file)]), older: list.filter((file) => file.state === "older").length };
+  };
+  const mc = run("mc");
+  assert.deepEqual(mc.suggested, ["_2968 LAKE LANIER FFE FLOOR PLAN - MC.pdf", paths[7], rev3, q664], "9 suggestions become 4");
+  assert.equal(mc.older, 5);
+  assert.deepEqual(mc.of(june).instead, { name: files[paths.indexOf(rev3)].name, folder: "Presentations", copy: false, approved: false });
+  assert.deepEqual([mc.of(paths.at(-1)).instead.copy, mc.of(paths.at(-1)).instead.folder], [true, "Presentations"]);
+  assert.equal(mc.of(q664old).state, "older");
+  assert.equal(mc.of(rev3).suggestion.reason, "“MC” and “FF&E” in the name");
+  assert.deepEqual([mc.of("The Phoenix AL Logistics Quote.xlsx").state, mc.of("The Phoenix AL Logistics Quote.xlsx").suggestion.notFor.reason], ["elsewhere", "“AL” in the name"]);
+  assert.equal(run("al").of("The Phoenix AL Logistics Quote.xlsx").state, "waiting", "two AL projects: staff choose");
+  assert.equal(run("fee").of("The Phoenix Lake Lanier MC  Window Treatment Workorder.pdf").state, "elsewhere");
+  for (const id of ["mc", "al"]) assert.equal(run(id).of("_2968 LAKE LANIER FFE FLOOR PLAN - AL-MC.pdf").state, "waiting", "a file for both is ruled out for neither");
+  // Rejecting the newest brings the one before it forward. Rejecting a file settles its copy too.
+  const choice = (path, value) => ({ _id: path, projectId: "mc", path: `${root}/${path}`, kind: "file", choice: value, by: "s", at: new Date() });
+  assert.ok(run("mc", [choice(rev3, "rejected")]).suggested.includes("Presentations/The Phoenix Lake Lanier MC  FFE Presentation REV 2 .pdf"));
+  const copy = run("mc", [choice(june, "rejected")]).of(paths.at(-1));
+  assert.deepEqual([copy.state, copy.instead.copy], ["older", true]);
+  assert.equal(run("mc", [choice(rev3, "approved")]).of(june).instead.approved, true);
+});
+
+test("AL and IL are read as states where a project's name starts with one", () => {
+  const { suggestProject } = require("../lib/sharepoint/sort.ts");
+  const two = [{ id: "mc", name: "IL - Sugar Fork - MC", quotes: [] }, { id: "ind", name: "IL - Sugar Fork - IL", quotes: [] }];
+  assert.equal(suggestProject("IL - Sugar Fork Floor Plan.pdf", two).notFor, undefined);
+});
+
 test("files in a shared folder wait for staff", async (t) => {
   const mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
   Object.assign(process.env, { MONGODB_URI: mongo.getUri(), SHAREPOINT_TENANT_ID: "tenant", SHAREPOINT_CLIENT_ID: "app", SHAREPOINT_CLIENT_SECRET: "fake-for-tests" });
@@ -149,6 +202,21 @@ test("files in a shared folder wait for staff", async (t) => {
     await decide("fee", "approved", [folder("Carpet and Paint")]);
     assert.deepEqual(visibleDocuments((await get("fee")).documents, false).map((doc) => doc.name).sort(), ["Floor Plan.pdf", "Paint Schedule.pdf"]);
     assert.equal((await review("fee"))["Drawing.pdf"], "approved");
+  });
+  await t.test("undoing a rejected folder puts its files back in the waiting list and a copy already here comes back", async () => {
+    const folders = async () => (await reviewFiles(await get("fee"), ROOT, await folderIndex())).folders.map((entry) => [entry.name, entry.state]);
+    const before = visibleDocuments((await get("fee")).documents, false).map((doc) => doc.name).sort();
+    await decide("cab", "rejected", [folder("Carpet and Paint")]);
+    assert.equal((await review("cab"))["Floor Plan.pdf"], "rejected");
+    await decide("cab", "undo", [folder("Carpet and Paint")]);
+    assert.notEqual((await review("cab"))["Floor Plan.pdf"], "rejected");
+    await decide("fee", "rejected", [folder("Carpet and Paint")]);
+    assert.deepEqual(await folders(), [["Carpet and Paint", "rejected"]]);
+    assert.deepEqual(visibleDocuments((await get("fee")).documents, false), []);
+    await decide("fee", "undo", [folder("Carpet and Paint")]);
+    assert.deepEqual(await folders(), []);
+    assert.deepEqual(visibleDocuments((await get("fee")).documents, false).map((doc) => doc.name).sort(), before);
+    await decide("fee", "approved", [folder("Carpet and Paint")]);
   });
   await t.test("a quote the client already has can't be rejected, and nothing is half-done", async () => {
     await c.projects.updateOne({ _id: "cab" }, { $set: { scopes: [{ code: "MC", quote: "816", approval: "Approved", revision: 1, documentId: (await get("cab")).documents.find((doc) => doc.category === "Quotes").id }] } });

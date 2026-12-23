@@ -32,7 +32,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const actor = await requirePortalActor(true), data = await body(request, 300000);
-    if (data.choice !== "approved" && data.choice !== "rejected") throw new PortalError("Choose approve or reject");
+    if (data.choice !== "approved" && data.choice !== "rejected" && data.choice !== "undo") throw new PortalError("Choose approve, reject or undo");
     const project = await load(String(data.projectId || ""));
     if (!project.filesFolder) throw new PortalError("This project has no SharePoint folder yet", 409);
     const root = await checkedProjectFolder(project, project.filesFolder);

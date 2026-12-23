@@ -114,6 +114,9 @@ const CLIENT_VISIBLE: readonly string[] = ["Presentations", "Documents"];
 const rank = (rev: number | null | undefined, modified: string | undefined) => [rev ?? -1, modified || ""] as const;
 const newer = (a: readonly [number, string], b: readonly [number, string]) => a[0] !== b[0] ? a[0] > b[0] : a[1] > b[1];
 
+/** Whether `a` is a later version than `b`, by the same rule that orders versions when files are added. */
+export const newerFile = (a: ScannedFile, b: ScannedFile) => newer(rank(revisionNumber(a.name), a.modified), rank(revisionNumber(b.name), b.modified));
+
 /** Save versions oldest first. Keep private sources separate even when their filenames match. */
 export function planFiles(documents: PortalDocument[], scanned: ScannedFile[]) {
   const ingest: (ScannedFile & { hidden: boolean; replacesId?: string; family: string; sourceRev?: number })[] = [];
