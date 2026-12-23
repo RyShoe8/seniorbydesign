@@ -2,6 +2,7 @@ import { body, checkOrigin, failure, json, requirePortalActor } from "@/lib/port
 import { collections } from "@/lib/portal/db";
 import { PortalError } from "@/lib/portal/policy";
 import { ingestFile } from "@/lib/sharepoint/ingest";
+import { approveOwnFile } from "@/lib/sharepoint/shared";
 import { readSourceFile, scanFolder, sharepointConfigured } from "@/lib/sharepoint/client";
 import { requireInside } from "@/lib/sharepoint/boundary";
 import { checkedProjectFolder, syncAllFiles, syncProjectFiles } from "@/lib/sharepoint/auto";
@@ -66,6 +67,8 @@ export async function POST(request: Request) {
     requireInside(root, String(data.url || ""));
     if (data.action !== "publish") throw new PortalError("Unknown file action");
     const file = uploaded ? { bytes: Buffer.from(await uploaded.arrayBuffer()), sourceItemId: undefined, eTag: undefined } : await readSourceFile(String(data.url || ""));
-    return json(await ingestFile(id, data.version, data, file.bytes, actor, file.sourceItemId, file.eTag));
+    const result = await ingestFile(id, data.version, data, file.bytes, actor, file.sourceItemId, file.eTag);
+    await approveOwnFile(id, String(data.url), actor);
+    return json(result);
   } catch (error) { return failure(error); }
 }

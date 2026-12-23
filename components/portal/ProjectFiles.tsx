@@ -19,7 +19,7 @@ export default function ProjectFiles({ project, presentation, admin, staff = adm
       setProblem(error instanceof Error ? error.message : "Please try again");
     } finally { setBusy(""); }
   }
-  const relevant = project.documents.filter(file => presentation ? file.category === "Presentations" : file.category !== "Presentations");
+  const relevant = project.documents.filter(file => !(file.removed && file.category !== "Quotes")).filter(file => presentation ? file.category === "Presentations" : file.category !== "Presentations");
   const current = relevant.filter(file => !file.historical);
   const history = relevant.filter(file => file.historical);
   const row = (file: typeof relevant[number], earlier = false) => <li className="portal-file-card" key={file.id}>

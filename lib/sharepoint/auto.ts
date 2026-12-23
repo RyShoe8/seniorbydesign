@@ -7,6 +7,7 @@ import { changedFolders, listProjectFolders, MicrosoftError, readSourceFile, sca
 import { planFiles, SOURCE_ROOT, sourcePath, sourceUrl, type ScannedFile } from "./files";
 import { matchFolder, type FolderEntry } from "./match";
 import { ingestFile } from "./ingest";
+import { approvedFiles } from "./shared";
 
 /** Automatic imports are recorded against this name in each project's history. */
 const ROBOT: Actor = { id: "sharepoint", email: "SharePoint file sync", memberships: [] };
@@ -15,7 +16,7 @@ const MAX_BYTES = 100 * 1024 * 1024;
 export interface FileBudget { files: number; until: number }
 
 /** The folder list is read at most every few hours: listing the whole library takes many requests. */
-async function folderIndex(force = false): Promise<FolderEntry[]> {
+export async function folderIndex(force = false): Promise<FolderEntry[]> {
   const c = await collections();
   const store = c.db.collection<{ _id: string; at: Date; folders: FolderEntry[] }>("portalFileIndex");
   const saved = await store.findOne({ _id: "folders" });
@@ -34,8 +35,12 @@ export async function checkedProjectFolder(project: Project, folder: string) {
   const owner = await c.organizations.findOne({ _id: project.companyId, active: true });
   const root = projectRoot(folder, project.name, owner?.name || "");
   const others = await c.projects.find({ _id: { $ne: project._id }, archived: false, filesFolder: { $type: "string", $ne: "" } })
-    .project({ filesFolder: 1 }).toArray();
-  if (others.some(other => overlaps(root, other.filesFolder)))
+    .project<Pick<Project, "companyId" | "filesFolder">>({ filesFolder: 1, companyId: 1 }).toArray();
+  const overlapping = others.filter(other => overlaps(root, other.filesFolder!));
+  if (overlapping.some(other => other.companyId !== project.companyId))
+    throw new PortalError("This folder is used by another client's project. Choose this project's own folder.", 409);
+  // One client's projects may share a folder: staff approve which files go to which (see shared.ts).
+  if (overlapping.some(other => sourcePath(other.filesFolder!).replace(/\/+$/, "").toLowerCase() !== root.toLowerCase()))
     throw new PortalError("This folder overlaps another project. Choose a dedicated project folder.", 409);
   return root;
 }
@@ -66,13 +71,18 @@ const spent = (budget: FileBudget) => budget.files <= 0 || Date.now() > budget.u
  */
 export async function syncProjectFiles(project: Project, budget: FileBudget, index?: FolderEntry[]) {
   const c = await collections();
-  let added = 0, error = "", more = false;
+  // Taken before reading, so a decision made while files are copied is picked up by the next check.
+  const at = new Date().toISOString();
+  let added = 0, error = "", more = false, waiting = 0;
   try {
-    const found = await findFolder(project, index ?? await folderIndex());
+    index ??= await folderIndex();
+    const found = await findFolder(project, index);
     if (!found.folder) throw new PortalError(found.error || "No SharePoint folder found for this project");
-    await checkedProjectFolder(project, found.folder);
+    const root = await checkedProjectFolder(project, found.folder);
     const scanned: ScannedFile[] = await scanFolder(found.folder);
-    const plan = planFiles(project.documents, scanned);
+    const approved = await approvedFiles(project, root, scanned, index);
+    waiting = approved.waiting;
+    const plan = planFiles(project.documents, approved.files);
     for (const file of plan.ingest) {
       if (spent(budget)) { more = true; break; }
       if (file.size && file.size > MAX_BYTES) {
@@ -106,7 +116,7 @@ export async function syncProjectFiles(project: Project, budget: FileBudget, ind
     else error = problem instanceof PortalError ? problem.message : "The SharePoint folder could not be read";
   }
   await c.projects.updateOne({ _id: project._id }, {
-    $set: { filesSync: { at: new Date().toISOString(), added, more, error } },
+    $set: { filesSync: { at, added, more, error, ...(waiting ? { waiting } : {}) } },
   });
   return { project: project.name, added, more, error };
 }
@@ -200,7 +210,7 @@ export async function syncChangedFiles(limit: { files?: number; seconds?: number
     const changed = new Set(state.changed);
     for (const project of projects) {
       const folder = folderOf(project);
-      if (!project.filesSync || (folder ? paths.some((path) => inside(path, folder)) : false) ||
+      if (!project.filesSync || (project.filesDecidedAt && project.filesDecidedAt > project.filesSync.at) || (folder ? paths.some((path) => inside(path, folder)) : false) ||
         (newFolder && (!folder || (project.filesFolderAuto && !known(folder))))) changed.add(project._id);
     }
     const everything = restarted || !state.recheckedAt || Date.now() - state.recheckedAt.getTime() > RECHECK_HOURS * 3600 * 1000;

@@ -8,7 +8,10 @@ export default function SharePointMapping() {
       <li>In the portal, open the project and choose <strong>Edit project details</strong>.</li>
       <li>Paste the link into <strong>SharePoint folder</strong> and save.</li>
     </ol>
-    <p>Use the folder for that one project, not a folder that holds several. Two active projects can’t share a folder. If the sheet has a Portal Files Folder column, you can put the link there instead.</p>
+    <p>A folder for each project is simplest. If the sheet has a Portal Files Folder column, you can put the link there instead.</p>
+    <h3>When projects share a folder</h3>
+    <p>Projects of the same client can share one folder. The portal suggests which project each file belongs to, from quote numbers, file names and subfolders. Open a project’s <strong>Files</strong> to approve or reject each file or subfolder for that project. New files wait there until you decide. Projects of different clients can never share a folder.</p>
+    <p>To get good suggestions, put the quote number in the file name, or keep each project’s files in a subfolder named after it.</p>
     <h3>Where each kind of file goes</h3>
     <p>The portal sorts files by their names and subfolders. The subfolder names below are suggestions.</p>
     <div className="portal-tracker-scroll"><table><thead><tr><th scope="col">Kind of file</th><th scope="col">Where clients see it</th><th scope="col">What to do</th></tr></thead><tbody>

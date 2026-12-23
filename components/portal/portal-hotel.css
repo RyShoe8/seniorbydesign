@@ -304,3 +304,11 @@
 .portal-workspace .portal-history-date { color: var(--h-muted); }
 .portal-workspace .portal-history-with { font-weight: 600; white-space: nowrap; }
 @media (max-width: 760px) { .portal-workspace .portal-quote-history li { grid-template-columns: 1fr; } }
+/* Files waiting in a shared SharePoint folder */
+.portal-workspace .portal-shared-folder { margin-top: 26px; }
+.portal-workspace .portal-shared-folder .portal-section-title { align-items: center; }
+.portal-workspace .portal-shared-folder h3 { margin: 0; overflow-wrap: break-word; min-width: 0; }
+@media (max-width: 640px) {
+  .portal-workspace .portal-shared-folder .portal-section-title { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .portal-workspace .portal-shared-folder .portal-actions { flex-direction: row; margin: 0; }
+}
