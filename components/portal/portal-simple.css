@@ -2,7 +2,7 @@
    One idea throughout: say what is needed, put the control beside it, and keep everything else one line tall. */
 .portal-workspace .portal-notice { margin: 0 0 24px; padding: 16px 20px; background: var(--h-olive-soft); border-left: 3px solid var(--h-olive); color: var(--h-ink); font-size: 16px; font-weight: 600; }
 .portal-nav-group { padding: 26px 28px 6px 31px; font-size: 13px; color: var(--h-muted); }
-@media (min-width: 761px) and (max-height: 800px) { .portal-nav-group { padding-top: 14px; } }
+@media (min-width: 761px) and (max-height: 920px) { .portal-nav-group { padding-top: 14px; } }
 
 /* The controls that finish a step */
 .portal-do + .portal-do { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--h-line); }
@@ -173,3 +173,4 @@
 .portal-workspace .portal-account-access { padding: 14px 6px; }
 .portal-workspace .portal-account-link { justify-content: flex-start; gap: 10px; } .portal-workspace .portal-account-link[aria-current] { font-weight: 700; color: var(--h-ink); }
 .portal-app.portal-account-alone { display: block; min-height: 100vh; } .portal-account-alone .portal-content { margin: 0 auto; max-width: 860px; } .portal-account-alone .portal-back { display: block; margin: 24px 0; }
+.portal-workspace .portal-sidebar-bottom .portal-website-link { margin-bottom: 0; }

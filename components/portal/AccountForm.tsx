@@ -105,7 +105,7 @@ export default function AccountForm({
             {
               login: "Welcome back",
               reset: "Reset your password",
-              accept: newEmail ? "Confirm your new email" : "Verify your account",
+              accept: confirmed ? "Your email is changed" : newEmail ? "Confirm your new email" : "Verify your account",
             }[mode]
           }
         </h1>

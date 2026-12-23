@@ -33,7 +33,7 @@
 .portal-workspace .portal-sidebar :is(.portal-website-link, .portal-signout):hover { color: var(--h-ink); }
 
 /* Short laptop windows: tighten the menu so all of it stays in view while the page scrolls. */
-@media (min-width: 761px) and (max-height: 800px) {
+@media (min-width: 761px) and (max-height: 920px) {
   .portal-workspace .portal-sidebar { padding: 18px 0 12px; }
   .portal-workspace .portal-brand { padding-bottom: 16px; gap: 8px; }
   .portal-workspace .portal-nav-item { padding-block: 8px; min-height: 38px; }
