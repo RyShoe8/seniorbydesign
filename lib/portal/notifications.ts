@@ -4,6 +4,7 @@ import { getUsersCollection } from "../db";
 import { sendTransactionalEmail } from "../brevo";
 import { collections } from "./db";
 import { CONTACT, renderNotice, type Notice } from "./email";
+import { wantsEmail, type EmailChoice } from "./email-choices";
 import { accountOrigin } from "./origins";
 import { actionMembership, emailKey, staffRole, showsInPortal } from "./policy";
 import { quoteReady, quoteWord } from "./requests";
@@ -40,15 +41,17 @@ export const queueCollection = async () => (await collections()).db.collection<Q
 /** Set PORTAL_CLIENT_EMAILS=off to stop project emails to clients without a code change. */
 export const clientEmailsOn = () => (process.env.PORTAL_CLIENT_EMAILS || "").trim().toLowerCase() !== "off";
 
-/** Who at SBD hears about client activity: every active staff account with client portal access. */
+/** Who at SBD hears about client activity: every active staff account with client portal access that has not turned it off. */
 export async function teamRecipients(): Promise<string[]> {
   const users = await (await getUsersCollection()).find({ disabled: { $ne: true }, portalAccess: true }).toArray();
-  const staff = users.filter((user) => staffRole(user)).map((user) => emailKey(user.email));
-  // With nobody granted access yet, the site's own inbox still hears about it.
+  const staff = users.filter((user) => staffRole(user) && wantsEmail(user, "activity")).map((user) => emailKey(user.email));
+  // With nobody to tell, the site's own inbox still hears about it.
   return staff.length ? [...new Set(staff)] : [emailKey(process.env.BREVO_ADMIN_EMAIL || CONTACT)];
 }
 
-export interface ClientContact { id: string; email: string; canApprove: boolean }
+export interface ClientContact { id: string; email: string; canApprove: boolean; /** Kinds of email they turned off. */ emailsOff?: string[] }
+/** The addresses to use for an email people can turn off. */
+export const wanting = (clients: ClientContact[], choice: EmailChoice) => clients.filter((client) => wantsEmail(client, choice)).map((client) => client.email);
 /** Verified, active client accounts that can open this project. */
 /** What an email calls a project: the same clean name the portal shows. */
 export async function projectName(project: Pick<Project, "name" | "location" | "companyId">, session?: ClientSession) {
@@ -65,12 +68,12 @@ export async function projectClients(project: Project): Promise<ClientContact[]>
   const users = await (await getUsersCollection()).find({
     _id: { $in: members.map((m) => new ObjectId(m.userId)) }, disabled: { $ne: true },
     role: "external", emailVerifiedAt: { $type: "date" },
-  }).project({ email: 1 }).toArray();
+  }).project({ email: 1, emailsOff: 1 }).toArray();
   const contacts = new Map<string, ClientContact>();
   for (const user of users) {
     const id = user._id.toString(), email = String(user.email).toLowerCase();
     const memberships = members.filter((m) => m.userId === id && m.email.toLowerCase() === email);
-    if (memberships.length) contacts.set(email, { id, email, canApprove: Boolean(actionMembership({ id, email, memberships }, project, true)) });
+    if (memberships.length) contacts.set(email, { id, email, canApprove: Boolean(actionMembership({ id, email, memberships }, project, true)), ...(user.emailsOff?.length ? { emailsOff: user.emailsOff } : {}) });
   }
   return [...contacts.values()];
 }

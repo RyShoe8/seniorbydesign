@@ -1,5 +1,5 @@
 import { collections, transaction } from "./db";
-import { clientEmailsOn, deliverSafely, longDate, projectClients, projectName, queueEmails } from "./notifications";
+import { clientEmailsOn, deliverSafely, longDate, projectClients, projectName, queueEmails, wanting } from "./notifications";
 import { orderStatusText, paymentStatusText, recordedStage, sheetText } from "./requests";
 import { isComplete } from "./spaces";
 import { sharepointConfigured } from "../sharepoint/client";
@@ -57,7 +57,7 @@ export async function announceProject(projectId: string, { quiet = false } = {})
     if (prior && keys.every((key) => prior[key] === now[key])) return;
     const { lines, note } = prior ? clientChanges(prior, now) : { lines: [], note: "" };
     const tell = !quiet && !project.archived && clientEmailsOn() && (lines.length || note);
-    const to = tell ? (await projectClients(project)).map((client) => client.email) : [];
+    const to = tell ? wanting(await projectClients(project), "updates") : [];
     const title = await projectName(project);
     const queued = await transaction(async (session) => {
       // Only one of two overlapping saves announces a change.
@@ -71,7 +71,7 @@ export async function announceProject(projectId: string, { quiet = false } = {})
         intro: "Senior By Design has updated your project. Here is what changed.",
         ...(lines.length ? { listTitle: "What changed", list: lines } : {}),
         ...(note ? { note: `A note from SBD: ${note}` } : {}),
-        button: "View your project",
+        button: "View your project", optional: true,
       } }], session);
     });
     await deliverSafely(queued);
@@ -127,7 +127,7 @@ export async function announceSharedItems(until = Infinity, now = new Date()) {
       const fresh = items.filter((item) => !prior.includes(item.id));
       const settled = new Date(now.getTime() - QUIET_MINUTES * 60_000).toISOString();
       if (!fresh.length || fresh.some((item) => item.at > settled)) continue;
-      const to = clientEmailsOn() ? (await projectClients(project)).map((client) => client.email) : [];
+      const to = clientEmailsOn() ? wanting(await projectClients(project), "files") : [];
       const title = await projectName(project);
       const extra = fresh.length - MAX_LISTED;
       await transaction(async (session) => {
@@ -138,7 +138,7 @@ export async function announceSharedItems(until = Infinity, now = new Date()) {
           intro: "Senior By Design has added to your project. You can open everything below in your portal.",
           listTitle: "What's new",
           list: [...fresh.slice(0, MAX_LISTED).map((item) => item.line), ...(extra > 0 ? [`And ${extra} more`] : [])],
-          button: "View your project",
+          button: "View your project", optional: true,
         } }], session);
       });
     } catch (error) {

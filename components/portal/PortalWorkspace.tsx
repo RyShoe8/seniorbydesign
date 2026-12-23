@@ -236,6 +236,10 @@ export function PortalShell({
               Website administration <PortalIcon name="arrow" size={15} />
             </Link>
           )}
+          <Link href="/portal/account" className="portal-website-link portal-account-link" aria-current={tab === "account" ? "page" : undefined} onClick={() => setMenu(false)}>
+            <PortalIcon name="team" size={17} />
+            Account settings
+          </Link>
           <button className="portal-signout" onClick={signOut}>
             <PortalIcon name="logout" size={17} />
             Sign out
@@ -280,7 +284,7 @@ export function PortalShell({
               </summary>
               <div className="portal-account-menu-list">
                 <span>{email}</span>
-                <Link href="/account/change">Account settings</Link>
+                <Link href="/portal/account" onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}>Account settings</Link>
                 <button type="button" onClick={signOut}>Sign out</button>
               </div>
             </details>

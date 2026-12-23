@@ -10,6 +10,8 @@ export interface User {
   fullName?: string;
   position?: string;
   phone?: string;
+  /** Project emails this person turned off. Anything not listed is sent. See lib/portal/email-choices.ts. */
+  emailsOff?: string[];
   disabled?: boolean;
   adminGranted?: boolean;
   emailVerifiedAt?: Date;

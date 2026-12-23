@@ -4,7 +4,9 @@
 export type AccountEmail =
   | { kind: "staff-invite"; invitedBy?: string }
   | { kind: "client-invite"; projectScoped?: boolean; organization: string; organizationType: "company" | "operator"; role: "admin" | "member"; invitedBy?: string }
-  | { kind: "reset"; sentBy?: string };
+  | { kind: "reset"; sentBy?: string }
+  | { kind: "confirm-email"; from: string }
+  | { kind: "email-changed"; to: string };
 
 const INK = "#3f2c1f";
 const MUTED = "#6f6252";
@@ -82,6 +84,28 @@ function content(email: AccountEmail): Content {
       ignore: "Not expecting this? You can ignore this email and no account will be created.",
     };
   }
+  if (email.kind === "confirm-email")
+    return {
+      subject: "Confirm your new email address",
+      preview: "One more step to start using this email address.",
+      eyebrow: "YOUR ACCOUNT",
+      heading: "Confirm your new email address",
+      intro: `You asked to use this address for your Senior By Design account instead of ${email.from}. Nothing changes until you confirm it.`,
+      button: "Confirm this address",
+      expiry: "This personal link works once and expires in 24 hours.",
+      ignore: "Didn't ask for this? You can ignore this email and nothing will change.",
+    };
+  if (email.kind === "email-changed")
+    return {
+      subject: "Your sign-in email was changed",
+      preview: "Your Senior By Design account now uses a different email address.",
+      eyebrow: "ACCOUNT SECURITY",
+      heading: "Your sign-in email was changed",
+      intro: `Your Senior By Design account now uses ${email.to}. Sign in with that address from now on. Emails about your projects go there too.`,
+      button: "Go to sign in",
+      expiry: "",
+      ignore: "If you didn't make this change, contact us right away.",
+    };
   return {
     subject: "Reset your Senior By Design password",
     preview: "Use this link to choose a new password.",
@@ -105,7 +129,7 @@ export function renderAccountEmail(email: AccountEmail, url: string, origin: str
 }
 
 /** A project email: something changed, something needs a decision, or something was received. */
-export interface Notice { subject: string; heading: string; intro: string; listTitle?: string; list?: string[]; note?: string; button: string }
+export interface Notice { subject: string; heading: string; intro: string; listTitle?: string; list?: string[]; note?: string; button: string; /** One of the emails people can turn off. */ optional?: boolean }
 export function renderNotice(notice: Notice, url: string, origin: string, audience: "team" | "client" = "client") {
   return renderEmail({
     ...notice,
@@ -113,8 +137,8 @@ export function renderNotice(notice: Notice, url: string, origin: string, audien
     eyebrow: audience === "team" ? "CLIENT PORTAL ACTIVITY" : "SBD CLIENT PORTAL",
     expiry: "",
     ignore: audience === "team"
-      ? "This goes to the SBD team when a client acts in the portal. Reply to this email to write to the client."
-      : "You are receiving this because you have access to this project in the SBD client portal.",
+      ? "This goes to the SBD team when a client acts in the portal. Reply to this email to write to the client. You can turn these emails off under Account settings in the portal."
+      : `You are receiving this because you have access to this project in the SBD client portal.${notice.optional ? " You can turn these emails off under Account settings in the portal." : ""}`,
   }, url, origin);
 }
 

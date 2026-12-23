@@ -206,6 +206,8 @@ Settings:
 
 Every email is kept in the `portalNotifications` collection with its recipients and result. Signed-in staff can list failures at GET `/api/portal/notification-jobs` and retry one with POST and its `id`. Records from before sending was switched on have no `v` field and are never sent. The rules are in `lib/portal/notifications.ts` and `lib/portal/client-updates.ts`. Test them with `node --test tests/portal.notifications.local.cjs`.
 
+People can turn off some of these on their account page. See "Account settings".
+
 Staff notes (the sheet's `Notes`, every other sheet column including `Status Prep Notes`, and the "SBD notes" box in the portal) are never sent to client accounts.
 
 Sheet data is protected:
@@ -218,6 +220,19 @@ Sheet data is protected:
 - Quote approvals and documents stay in the portal only, because they are revision-bound client decisions.
 
 Test the sync without contacting Smartsheet: `node --test tests/portal.smartsheet.local.cjs`.
+
+## Account settings
+
+`/portal/account` is where each person, client or SBD staff, looks after their own account. It is in the sidebar and under the initials at the top right. `/account/change` opens it too; people who can't open the portal, such as staff who only manage the website, get the same page there without the portal's menu.
+
+- **Your details**: name, position and phone, as shown to SBD and the person's organization.
+- **Email address**: a link goes to the new address, and nothing changes until it is opened. It works once, for 24 hours. A newer request, a password change or signing out everywhere cancels it. The old address is told afterwards.
+- **Password**: changing it signs out every other device.
+- **Emails you get**: clients can turn off project updates and new files and photos. Staff can turn off client activity; if nobody on the team gets it, it goes to the SBD inbox. Quotes to review, answers to a person's own requests, receipts and account emails are always sent. Choices are in the user's `emailsOff`, and the list is in `lib/portal/email-choices.ts`.
+- **Your access**: read only.
+- **Sign out**, here or on every device.
+
+Test it with `node --test tests/portal.account.local.cjs`.
 
 ## Settings
 

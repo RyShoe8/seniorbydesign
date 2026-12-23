@@ -14,6 +14,7 @@ import { ProjectEditor } from "./ProjectEditor";
 import OrganizationDirectory, { organizationsHref } from "./OrganizationDirectory";
 import SmartsheetPanel from "./SmartsheetPanel";
 import QuickBooksPanel from "./QuickBooksPanel";
+import AccountSettings from "./AccountSettings";
 import ProjectFiles from "./ProjectFiles";
 import PhotoSpaces from "./PhotoSpaces";
 import { ProjectPeople } from "./OrganizationDirectory";
@@ -393,7 +394,7 @@ export default function PortalApp({
       title={
         project
           ? titleOf(project)
-          : tab === "create" ? "Add new" : navigation.find((n) => n[0] === tab)?.[1] || "Home"
+          : tab === "create" ? "Add new" : tab === "account" ? "Account settings" : navigation.find((n) => n[0] === tab)?.[1] || "Home"
       }
       email={actor?.email || ""}
       organization={
@@ -489,7 +490,7 @@ export default function PortalApp({
         </div>
       )}
       {staff && <SourceTooltip projects={projects} />}
-      {loading && <p>Loading your workspace…</p>}
+      {loading && tab !== "account" && <p>Loading your workspace…</p>}
       {!loading && org && ["overview", "projects", "remodels", "requests", "orders"].includes(tab) && <p className="portal-alert" role="status">Viewing {name(org)} · {scopedProjects.filter(p => !p.archived).length} projects <button className="secondary" onClick={() => changeOrganization("")}>View all projects</button></p>}
       {!loading && !selected && ["requests", "orders", "projects", "remodels"].includes(tab) && <RequestPipeline key={tab} mode={tab as "requests" | "orders" | "projects" | "remodels"} projects={scopedProjects} organizations={organizations} organizationId={org} staff={staff} onSaved={projectSaved} onChanged={load} />}
       {!loading && tab === "overview" && <Home projects={scopedProjects} staff={staff} actor={actor} name={name} busy={busy} act={act} onChanged={load} onDone={setNotice} />}
@@ -855,6 +856,7 @@ export default function PortalApp({
             </form>
           </section>
       )}
+      {tab === "account" && <AccountSettings onSaved={() => { load().catch((e) => setMessage(e.message)); }} />}
       {!loading && tab === "organizations" && canAccessAccountTeam && <OrganizationDirectory name={name} {...directory} />}
     </PortalShell>
   );
