@@ -9,7 +9,7 @@ export const careTypes = [
   { code: "IL", label: "Independent Living" },
 ] as const;
 
-type QuoteFile = Pick<PortalDocument, "id" | "name" | "category" | "historical" | "removed" | "sourceModified" | "ingestedAt">;
+type QuoteFile = Pick<PortalDocument, "id" | "name" | "category" | "historical" | "removed" | "skipped" | "sourceModified" | "ingestedAt">;
 /** Quote files SBD has not sent, newest first: found in SharePoint or uploaded, and not already a quote's current document. */
 export function quoteFiles<D extends QuoteFile>(project: { documents: D[]; scopes: Pick<Scope, "documentId">[] }) {
   const sent = new Set(project.scopes.map((scope) => scope.documentId));
@@ -17,6 +17,12 @@ export function quoteFiles<D extends QuoteFile>(project: { documents: D[]; scope
   const unsent = project.documents.filter((doc) => doc.category === "Quotes" && !doc.historical && !sent.has(doc.id))
     .sort((a, b) => at(b).localeCompare(at(a)));
   return { ready: unsent.filter((doc) => !doc.removed), removed: unsent.filter((doc) => doc.removed) };
+}
+
+/** Staff skipped the quote files that were waiting, so there is nothing to send until another file arrives. */
+export function quotesSkipped(project: Parameters<typeof quoteFiles>[0]) {
+  const { ready, removed } = quoteFiles(project);
+  return !ready.length && removed.some((doc) => doc.skipped);
 }
 
 type Known = Pick<Project, "scopes" | "request"> & { sheetQuoteRows?: { quote: string; name: string }[] };

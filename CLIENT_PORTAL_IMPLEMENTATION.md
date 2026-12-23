@@ -91,6 +91,8 @@ The rules are in `lib/sharepoint/files.ts` (sorting and versions) and `lib/share
 
 Orders already placed with an install date still ahead are left off the staff list and shown under "Next installations". They come back once the date has passed.
 
+Staff can skip a quote file they don't want to send. Once every waiting file on a project is skipped, the project leaves the list until another quote file, or a new version, arrives. A project whose client asked for changes stays.
+
 There is no separate Approvals page. `/portal/approvals` opens the first page.
 
 ## Quotes
@@ -98,7 +100,7 @@ There is no separate Approvals page. `/portal/approvals` opens the first page.
 Everything happens on a project's Quotes section.
 
 1. "Quote files" lists every quote found in the project's SharePoint folder or uploaded there, newest first. A file is a quote when its name or folder says "quote" or "proposal". Only SBD staff see the list.
-2. "Send to client" asks whether it is the first budget or the final quote, for the quote number and what it covers, both filled in where they can be worked out, then shares the file and emails the clients who can approve it. Using the number of an existing quote sends the file as its next revision. "Remove" takes a file off the list without touching SharePoint, and can be undone.
+2. "Send to client" asks whether it is the first budget or the final quote, for the quote number and what it covers, both filled in where they can be worked out, then shares the file and emails the clients who can approve it. Using the number of an existing quote sends the file as its next revision. "Skip" takes a file off the list without sending it or touching SharePoint. "Put back" under "Skipped files" undoes it.
 3. The quote shows "Waiting on client", then "Approved" or "Changes requested". The SBD team is emailed about either decision.
 
 The sheet's `Status` is not changed by any of this.
