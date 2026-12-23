@@ -142,9 +142,9 @@
 .portal-workspace .portal-welcome p { margin: 0; font-size: 16px; line-height: 1.7; color: var(--h-body); max-width: 340px; }
 
 /* Sign in */
-.portal-app:has(.portal-login:not(.portal-account-settings)) { padding: 0; display: grid; grid-template-columns: 1.15fr 1fr; background: var(--h-ivory); }
-.portal-app:has(.portal-login:not(.portal-account-settings))::before { content: ""; background: url("/images/senior-living-portfolio-index-design-sbd.jpg") center / cover; }
-.portal-login:not(.portal-account-settings) { width: min(100% - 48px, 400px); margin: auto; background: none; border: 0; padding: 24px 0; }
+.portal-app:has(.portal-login) { padding: 0; display: grid; grid-template-columns: 1.15fr 1fr; background: var(--h-ivory); }
+.portal-app:has(.portal-login)::before { content: ""; background: url("/images/senior-living-portfolio-index-design-sbd.jpg") center / cover; }
+.portal-login { width: min(100% - 48px, 400px); margin: auto; background: none; border: 0; padding: 24px 0; }
 .portal-login h1 { text-align: center; font-size: 42px; margin-bottom: 26px; }
 .portal-login form > button { width: 100%; }
 .portal-login :is(input) { border: 0; border-bottom: 1px solid var(--h-gold); background: transparent; }
@@ -192,7 +192,7 @@
 .portal-workspace .portal-file-icon { background: var(--h-teal-soft); color: var(--h-teal); border-radius: 0; }
 
 @media (max-width: 860px) {
-  .portal-app:has(.portal-login:not(.portal-account-settings)) { grid-template-columns: 1fr; grid-template-rows: 30vh 1fr; }
+  .portal-app:has(.portal-login) { grid-template-columns: 1fr; grid-template-rows: 30vh 1fr; }
   .portal-workspace .portal-content { padding-top: 24px; }
   .portal-queue-grid { gap: 26px; }
   .portal-welcome { grid-template-columns: 1fr; margin-bottom: 28px; } .portal-welcome-photo { order: -1; min-height: 190px; } .portal-welcome-copy { padding: 26px 22px; }

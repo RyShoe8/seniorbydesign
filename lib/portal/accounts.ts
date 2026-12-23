@@ -1,6 +1,6 @@
 import { randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
-import { ObjectId } from "mongodb";
+import { ObjectId, type ClientSession } from "mongodb";
 import { getUsersCollection } from "../db";
 import { sendTransactionalEmail } from "../brevo";
 import { collections, transaction } from "./db";
@@ -21,7 +21,10 @@ import type { Actor, MembershipRole } from "./types";
 interface AccountToken {
   _id: string;
   email: string;
-  kind: "invite" | "reset";
+  kind: "invite" | "reset" | "email";
+  /** For an email change: whose account, and the sessionVersion it was asked under. */
+  userId?: string;
+  sessionVersion?: number;
   organizationId?: string;
   role?: MembershipRole;
   projectIds?: string[];
@@ -149,7 +152,7 @@ export async function acceptToken(
     usedAt: { $exists: false },
     expiresAt: { $gt: new Date() },
   });
-  if (!preview) throw new PortalError("Invalid or expired link");
+  if (!preview || !["invite", "reset"].includes(preview.kind)) throw new PortalError("Invalid or expired link");
   const profileFields = preview.kind === "invite" ? {
     fullName: text(profile?.fullName, "Full name", 150),
     position: text(profile?.position, "Position", 150),
@@ -317,4 +320,82 @@ export async function acceptToken(
     // The form signs the person in straight away, so it needs to know who they are and where they belong.
     return { success: true, email: token.email, staff: Boolean(token.staff) };
   });
+}
+
+const emailTokens = async () => (await collections()).db.collection<AccountToken>("accountTokens");
+const waitingFor = (userId: string) => ({ kind: "email" as const, userId, revoked: { $ne: true }, usedAt: { $exists: false }, expiresAt: { $gt: new Date() } });
+/** Checked before the link is sent and again when it is used. */
+async function addressTaken(email: string, userId: ObjectId, session?: ClientSession) {
+  return Boolean(await (await getUsersCollection()).findOne({ _id: { $ne: userId }, $expr: { $eq: [{ $toLower: "$email" }, email] } }, { session }));
+}
+const TAKEN = "Another account already uses that email address";
+
+/** The new address a person still has to confirm, if any. */
+export async function pendingEmail(user: { _id: ObjectId; sessionVersion?: number }) {
+  const token = await (await emailTokens()).findOne({ ...waitingFor(user._id.toString()), sessionVersion: user.sessionVersion || 0, delivery: "sent" });
+  return token?.email || "";
+}
+export async function cancelEmailChange(userId: string) {
+  await (await emailTokens()).updateMany(waitingFor(userId), { $set: { revoked: true } });
+}
+/**
+ * Sends a link to the new address. The account keeps its old one until that link is used, so a typing
+ * mistake can't lock anyone out, and project emails only ever go to an address its owner has proved.
+ */
+export async function requestEmailChange(user: { _id: ObjectId; email: string; sessionVersion?: number }, email: string, staff: boolean) {
+  if (email === emailKey(user.email)) throw new PortalError("That is already your email address");
+  if (await addressTaken(email, user._id)) throw new PortalError(TAKEN, 409);
+  const origin = accountOrigin(staff ? "staff" : "client");
+  if (!origin) throw new PortalError("Account email origin is not configured", 503);
+  const userId = user._id.toString(), raw = randomBytes(32).toString("hex"), tokens = await emailTokens();
+  await cancelEmailChange(userId);
+  await tokens.insertOne({
+    _id: hash(raw), email, kind: "email", userId, sessionVersion: user.sessionVersion || 0, staff, createdBy: userId,
+    createdAt: new Date(), expiresAt: new Date(Date.now() + 24 * 60 * 60000), delivery: "pending",
+  });
+  const url = new URL("/account/accept", origin);
+  url.hash = raw;
+  const { subject, html, text: plain } = renderAccountEmail({ kind: "confirm-email", from: user.email }, url.href, origin);
+  try {
+    await sendTransactionalEmail([{ email }], subject, html, plain);
+    await tokens.updateOne({ _id: hash(raw) }, { $set: { delivery: "sent" } });
+  } catch {
+    await tokens.updateOne({ _id: hash(raw) }, { $set: { delivery: "failed", revoked: true } });
+    throw new PortalError("The confirmation email could not be sent, so your email has not changed. Please try again.", 503);
+  }
+}
+/** Uses the link. Every session ends, because the address is what people sign in with. */
+export async function confirmEmailChange(raw: string) {
+  if (!/^[a-f0-9]{64}$/.test(raw)) throw new PortalError("Invalid or expired link");
+  const { memberships, db } = await collections();
+  const tokens = await emailTokens(), users = await getUsersCollection();
+  const changed = await transaction(async (session) => {
+    const token = await tokens.findOneAndUpdate(
+      { _id: hash(raw), kind: "email", revoked: { $ne: true }, usedAt: { $exists: false }, expiresAt: { $gt: new Date() } },
+      { $set: { usedAt: new Date() } }, { session, returnDocument: "before" },
+    );
+    if (!token?.userId) throw new PortalError("Invalid or expired link");
+    // The same lock invitations take, so an invitation can't create this address at the same moment.
+    await db.collection<{ _id: string; version: number }>("portalLocks")
+      .updateOne({ _id: `identity:${token.email}` }, { $inc: { version: 1 } }, { upsert: true, session });
+    const _id = new ObjectId(token.userId);
+    const user = await users.findOne({ _id, disabled: { $ne: true } }, { session });
+    // A password change or signing out everywhere since then cancels the request.
+    if (!user || (user.sessionVersion || 0) !== token.sessionVersion) throw new PortalError("Invalid or expired link");
+    if (await addressTaken(token.email, _id, session)) throw new PortalError(TAKEN, 409);
+    await users.updateOne({ _id }, { $set: {
+      email: token.email, emailVerifiedAt: new Date(), updatedAt: new Date(),
+      // The first administrators are known by their address, so moving to a new one must not cost them the role.
+      ...(staffRole(user) === "admin" ? { adminGranted: true } : {}),
+    }, $inc: { sessionVersion: 1 } }, { session });
+    await memberships.updateMany({ userId: token.userId }, { $set: { email: token.email } }, { session });
+    return { email: token.email, from: user.email, staff: Boolean(token.staff) };
+  });
+  const origin = accountOrigin(changed.staff ? "staff" : "client");
+  if (origin) {
+    const { subject, html, text: plain } = renderAccountEmail({ kind: "email-changed", to: changed.email }, new URL("/account/login", origin).href, origin);
+    // The change is already made; a failed notice must not make it look otherwise.
+    await sendTransactionalEmail([{ email: changed.from }], subject, html, plain).catch(() => console.error("Email change notice failed"));
+  }
+  return { email: changed.email, staff: changed.staff };
 }

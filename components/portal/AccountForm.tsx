@@ -11,13 +11,14 @@ import "./portal-hotel.css";
 export default function AccountForm({
   mode,
 }: {
-  mode: "login" | "reset" | "accept" | "change";
+  mode: "login" | "reset" | "accept";
 }) {
   const [invitation, setInvitation] = useState(false);
+  /** The link confirms a new sign-in address, and what happened once it was used. */
+  const [newEmail, setNewEmail] = useState(""), [confirmed, setConfirmed] = useState(false);
   const [profile, setProfile] = useState({ fullName: "", position: "", phone: "" });
   const [email, setEmail] = useState(""),
     [password, setPassword] = useState(""),
-    [current, setCurrent] = useState(""),
     [token, setToken] = useState(""),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
@@ -26,7 +27,7 @@ export default function AccountForm({
     if (mode === "accept") {
       const raw = location.hash.slice(1);
       setToken(raw);
-      fetch("/api/account", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "inspect", token: raw }) }).then(async r => { const d = await r.json(); if (!r.ok) throw new Error(d.error); setInvitation(d.invitation); }).catch(e => setMessage(e.message));
+      fetch("/api/account", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "inspect", token: raw }) }).then(async r => { const d = await r.json(); if (!r.ok) throw new Error(d.error); setInvitation(d.invitation); setNewEmail(d.newEmail || ""); }).catch(e => setMessage(e.message));
       history.replaceState(null, "", location.pathname);
     }
   }, [mode]);
@@ -53,16 +54,22 @@ export default function AccountForm({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            action: mode === "change" ? "change-password" : mode,
+            action: newEmail ? "confirm-email" : mode,
             email,
             password,
-            currentPassword: current,
             token,
             ...profile,
           }),
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error);
+        if (newEmail) {
+          // Every session has ended, so the next step is signing in with the new address.
+          await signOut({ redirect: false });
+          setConfirmed(true);
+          setMessage(`Done. Sign in with ${newEmail} from now on.`);
+          return;
+        }
         if (mode === "accept") {
           // Verified: go straight in, with no second trip to the sign-in page.
           const home = data.staff ? "/admin" : "/portal";
@@ -76,7 +83,6 @@ export default function AccountForm({
           data.message || "Your account is ready. You can now sign in.",
         );
         setPassword("");
-        if (mode === "change") await signOut({ redirect: false });
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Please try again.");
@@ -99,8 +105,7 @@ export default function AccountForm({
             {
               login: "Welcome back",
               reset: "Reset your password",
-              accept: "Verify your account",
-              change: "Change password",
+              accept: newEmail ? "Confirm your new email" : "Verify your account",
             }[mode]
           }
         </h1>
@@ -109,7 +114,8 @@ export default function AccountForm({
             {message}
           </p>
         )}
-        <form onSubmit={submit}>
+        {newEmail && !confirmed && <p>Use <strong>{newEmail}</strong> to sign in and to get your project emails.</p>}
+        {!confirmed && <form onSubmit={submit}>
           {["login", "reset"].includes(mode) && (
             <label>
               Email
@@ -127,18 +133,7 @@ export default function AccountForm({
             <label>Position<input autoComplete="organization-title" required value={profile.position} onChange={e => setProfile({ ...profile, position: e.target.value })} maxLength={150} /></label>
             <label>Phone number (optional)<input type="tel" autoComplete="tel" value={profile.phone} onChange={e => setProfile({ ...profile, phone: e.target.value })} maxLength={50} /></label>
           </>}
-          {mode === "change" && (
-            <label>
-              Current password
-              <PasswordInput
-                autoComplete="current-password"
-                value={current}
-                onChange={(e) => setCurrent(e.target.value)}
-                required
-              />
-            </label>
-          )}
-          {mode !== "reset" && (
+          {mode !== "reset" && !newEmail && (
             <label>
               {mode === "login" ? "Password" : mode === "accept" ? "Choose a password (at least 8 characters)" : "New password (at least 8 characters)"}
               <PasswordInput
@@ -152,25 +147,19 @@ export default function AccountForm({
               />
             </label>
           )}
-          {mode === "accept" && (
+          {mode === "accept" && !newEmail && (
             <p className="portal-muted">
               Already have an account? Sign in first, then reopen the invitation
               link. Existing members can leave the password blank.
             </p>
           )}
           <button disabled={busy}>
-            {busy ? "Please wait…" : { login: "Sign in", reset: "Send reset link", accept: invitation ? "Accept invitation" : "Save new password", change: "Change password" }[mode]}
+            {busy ? "Please wait…" : { login: "Sign in", reset: "Send reset link", accept: newEmail ? "Confirm this address" : invitation ? "Accept invitation" : "Save new password" }[mode]}
           </button>
-        </form>
+        </form>}
         <div className="portal-actions">
-          {mode === "change" ? (
-            <button type="button" className="secondary" onClick={() => history.back()}>Back</button>
-          ) : (
-            <>
-              {mode !== "login" && <Link href="/account/login">Back to sign in</Link>}
-              {mode !== "reset" && <Link href="/account/reset">Forgot password?</Link>}
-            </>
-          )}
+          {mode !== "login" && <Link href="/account/login">{confirmed ? "Sign in" : "Back to sign in"}</Link>}
+          {mode !== "reset" && !newEmail && <Link href="/account/reset">Forgot password?</Link>}
         </div>
       </div>
     </div>

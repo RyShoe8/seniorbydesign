@@ -9,11 +9,18 @@ import {
 } from "@/lib/portal/server";
 import {
   acceptToken,
+  cancelEmailChange,
+  confirmEmailChange,
   issueToken,
+  pendingEmail,
+  requestEmailChange,
   validEmail,
   passwordValue,
 } from "@/lib/portal/accounts";
 import { rateLimit } from "@/lib/portal/rate-limit";
+import { accountAccess } from "@/lib/portal/account-access";
+import { canAccessPortalPreview } from "@/lib/portal/access";
+import { choicesFor, wantsEmail, type EmailChoice } from "@/lib/portal/email-choices";
 import { getUsersCollection } from "@/lib/db";
 import { PortalError, staffRole, text } from "@/lib/portal/policy";
 export const dynamic = "force-dynamic";
@@ -27,9 +34,9 @@ export async function POST(request: Request) {
       if (!/^[a-f0-9]{64}$/.test(token)) throw new PortalError("Invalid or expired link");
       await rateLimit(`inspect:${hash(token)}`, 30);
       const { db } = await collections();
-      const entry = await db.collection<{ _id: string; kind: string; revoked?: boolean; usedAt?: Date; expiresAt: Date }>("accountTokens").findOne({ _id: hash(token), revoked: { $ne: true }, usedAt: { $exists: false }, expiresAt: { $gt: new Date() } });
+      const entry = await db.collection<{ _id: string; kind: string; email: string; revoked?: boolean; usedAt?: Date; expiresAt: Date }>("accountTokens").findOne({ _id: hash(token), revoked: { $ne: true }, usedAt: { $exists: false }, expiresAt: { $gt: new Date() } });
       if (!entry) throw new PortalError("Invalid or expired link");
-      return json({ invitation: entry.kind === "invite" });
+      return json({ invitation: entry.kind === "invite", ...(entry.kind === "email" ? { newEmail: entry.email } : {}) });
     }
     if (data.action === "reset") {
       const email = validEmail(data.email);
@@ -91,13 +98,21 @@ export async function POST(request: Request) {
           $inc: { sessionVersion: 1 },
         },
       );
-      return json({ message: "Password changed. Please sign in again." });
+      return json({ message: "Your password is changed." });
     }
     if (data.action === "me") {
       const actor = await requireActor();
       const user = await (await getUsersCollection()).findOne({ _id: new ObjectId(actor.id) });
       if (!user) throw new PortalError("Please sign in", 401);
-      return json({ email: user.email, fullName: user.fullName || "", position: user.position || "", phone: user.phone || "", staff: !!staffRole(user) });
+      const staff = !!staffRole(user);
+      // Staff without the Portal box, and people with no organization, get no project emails to choose from.
+      const choices = canAccessPortalPreview(actor) ? choicesFor(staff) : [];
+      return json({
+        email: user.email, fullName: user.fullName || "", position: user.position || "", phone: user.phone || "", staff,
+        pendingEmail: await pendingEmail({ _id: user._id, sessionVersion: user.sessionVersion }),
+        emails: Object.fromEntries(choices.map((choice) => [choice, wantsEmail(user, choice)])),
+        access: await accountAccess(actor),
+      });
     }
     if (data.action === "update-profile") {
       const actor = await requireActor();
@@ -124,16 +139,32 @@ export async function POST(request: Request) {
         !(await bcrypt.compare(data.currentPassword, user.password))
       )
         throw new PortalError("Current password is incorrect");
-      if (email === user.email.toLowerCase()) throw new PortalError("That is already your email address");
-      const taken = await users.findOne({ _id: { $ne: user._id }, $expr: { $eq: [{ $toLower: "$email" }, email] } });
-      if (taken) throw new PortalError("Another account already uses that email address", 409);
-      await users.updateOne(
-        { _id: user._id },
-        { $set: { email, updatedAt: new Date() }, $inc: { sessionVersion: 1 } },
+      await requestEmailChange(user, email, !!staffRole(user));
+      return json({ message: `We sent a link to ${email}. Open it to finish the change.` });
+    }
+    if (data.action === "cancel-email-change") {
+      await cancelEmailChange((await requireActor()).id);
+      return json({ message: "Your email stays as it is." });
+    }
+    if (data.action === "confirm-email") {
+      await rateLimit(`token:${String(data.token).slice(0, 64)}`, 10);
+      return json(await confirmEmailChange(String(data.token)));
+    }
+    if (data.action === "email-choice") {
+      const actor = await requireActor();
+      await rateLimit(`choices:${actor.id}`, 60);
+      const choice = data.choice as EmailChoice;
+      if (!choicesFor(!!actor.role).includes(choice) || typeof data.on !== "boolean") throw new PortalError("Choose one of the emails listed");
+      await (await getUsersCollection()).updateOne(
+        { _id: new ObjectId(actor.id) },
+        data.on ? { $pull: { emailsOff: choice }, $set: { updatedAt: new Date() } } : { $addToSet: { emailsOff: choice }, $set: { updatedAt: new Date() } },
       );
-      const { memberships } = await import("@/lib/portal/db").then((m) => m.collections());
-      await memberships.updateMany({ userId: actor.id }, { $set: { email } });
-      return json({ message: "Email changed. Please sign in again with your new email." });
+      return json({ message: "Saved." });
+    }
+    if (data.action === "sign-out-everywhere") {
+      const actor = await requireActor();
+      await (await getUsersCollection()).updateOne({ _id: new ObjectId(actor.id) }, { $inc: { sessionVersion: 1 }, $set: { updatedAt: new Date() } });
+      return json({ message: "Signed out on every device." });
     }
     throw new PortalError("Unknown account action");
   } catch (error) {
