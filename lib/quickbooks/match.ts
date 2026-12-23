@@ -96,19 +96,36 @@ export function invoiceState({ total, balance, due, sent }: InvoiceFacts, today:
   if (due && due < today) return "overdue";
   return balance < total ? "partial" : "sent";
 }
-/** An invoice asking for a deposit, as opposed to one that takes an earlier deposit off the total. */
+const NOT_A_DEPOSIT = /\b(less|minus|credit|balance|final)\b|\bdeposit\s+(applied|received|paid)\b/i;
+/** Payment terms on an invoice for the full amount, such as "A 50% deposit is required to begin". */
+const DEPOSIT_TERMS = /\b(requir\w*|refundable|terms|before|prior|upon|begin|start|due)\b/i;
+const asksForDeposit = (text: string) => /\bdeposit\b/i.test(text) && !NOT_A_DEPOSIT.test(text);
+/** An invoice asking only for a deposit, as opposed to one for the full amount that mentions a deposit or takes one off. */
 export function isDeposit(invoice: QboInvoice) {
-  const lines = invoice.Line || [];
-  const text = [invoice.CustomerMemo?.value, invoice.PrivateNote, ...lines.flatMap((line) => [line.Description, line.SalesItemLineDetail?.ItemRef?.name])].filter(Boolean).join(" \n ");
-  return /\bdeposit\b/i.test(text) && !/\b(less|minus|credit|balance|final)\b/i.test(text) &&
-    !/\bdeposit\s+(applied|received|paid|credit)\b/i.test(text) && !lines.some((line) => (line.Amount || 0) < 0);
+  // QuickBooks adds a subtotal line of its own, which says nothing about what is charged.
+  const lines = (invoice.Line || []).filter((line) => line.DetailType !== "SubTotalLineDetail");
+  if (lines.some((line) => (line.Amount || 0) < 0)) return false;
+  const text = (line: (typeof lines)[number]) => [line.SalesItemLineDetail?.ItemRef?.name, line.Description].filter(Boolean).join(" ");
+  const charges = lines.filter((line) => line.Amount).map(text);
+  if (charges.some((charge) => /\bdeposit\b/i.test(charge))) return charges.every(asksForDeposit);
+  const notes = [invoice.CustomerMemo?.value, invoice.PrivateNote, ...lines.filter((line) => !line.Amount).map(text)].filter(Boolean).join(" \n ");
+  return asksForDeposit(notes) && !DEPOSIT_TERMS.test(notes);
+}
+/** How many times money has come in on an invoice, counting a deposit entered on the invoice itself. */
+export function paymentCount(invoice: QboInvoice) {
+  return (invoice.LinkedTxn || []).filter(({ TxnType }) => TxnType === "Payment").length + (Number(invoice.Deposit) > 0 ? 1 : 0);
+}
+export interface PaidInvoice { state: InvoiceState; deposit: boolean; payments: number }
+/** The money received is a deposit: a deposit invoice paid in full, or the first part payment on an invoice for the full amount. */
+export function holdsDeposit({ state, deposit, payments }: PaidInvoice) {
+  return deposit ? state === "paid" : state === "partial" && payments <= 1;
 }
 /** The project's payment status, or null while no invoice has gone out. Uses the portal's own payment words. */
-export function projectPayment(invoices: { state: InvoiceState; deposit: boolean }[]) {
+export function projectPayment(invoices: PaidInvoice[]) {
   const issued = invoices.filter(({ state }) => state !== "void" && state !== "draft");
   if (!issued.length) return null;
   if (issued.some(({ state }) => state === "overdue")) return "Overdue";
-  if (issued.every(({ state }) => state === "paid"))
-    return issued.every(({ deposit }) => deposit) ? "Deposit received" : "Paid";
+  if (issued.every(holdsDeposit)) return "Deposit received";
+  if (issued.every(({ state }) => state === "paid")) return "Paid";
   return issued.some(({ state }) => state === "paid" || state === "partial") ? "Partially paid" : "Deposit requested";
 }
