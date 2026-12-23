@@ -38,7 +38,7 @@ export async function checkedProjectFolder(project: Project, folder: string) {
     .project<Pick<Project, "companyId" | "filesFolder">>({ filesFolder: 1, companyId: 1 }).toArray();
   const overlapping = others.filter(other => overlaps(root, other.filesFolder!));
   if (overlapping.some(other => other.companyId !== project.companyId))
-    throw new PortalError("This folder is used by another client's project. Choose this project's own folder.", 409);
+    throw new PortalError("This folder is used by another organization's project. Choose this project's own folder.", 409);
   // One client's projects may share a folder: staff approve which files go to which (see shared.ts).
   if (overlapping.some(other => sourcePath(other.filesFolder!).replace(/\/+$/, "").toLowerCase() !== root.toLowerCase()))
     throw new PortalError("This folder overlaps another project. Choose a dedicated project folder.", 409);

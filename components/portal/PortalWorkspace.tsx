@@ -392,18 +392,18 @@ export function PortalPortfolio({
         {staff && organizations.length > 1 && <label className="portal-org-filter">
           <span>Viewing</span>
           <select
-            aria-label="Filter by organization"
+            aria-label="Filter by organization or operator"
             value={org}
             onChange={(e) => setOrg(e.target.value)}
           >
-            <option value="">All organizations</option>
-            {organizations.map((o) => (
-              <option key={o._id} value={o._id}>
-                {o.name}
-              </option>
+            <option value="">All organizations and operators</option>
+            {([["company", "Organizations"], ["operator", "Operators"]] as const).map(([type, label]) => (
+              <optgroup key={type} label={label}>
+                {organizations.filter((o) => o.type === type).map((o) => <option key={o._id} value={o._id}>{o.name}</option>)}
+              </optgroup>
             ))}
           </select>
-          <small role="status"><span>{org ? name(org) : "All organizations"} · </span>{scopeProjects.length} {scopeProjects.length === 1 ? "project" : "projects"}</small>
+          <small role="status"><span>{org ? name(org) : "All organizations and operators"} · </span>{scopeProjects.length} {scopeProjects.length === 1 ? "project" : "projects"}</small>
         </label>}
       </div>}
       {overview && <WorkQueue projects={scopeProjects} staff={staff} name={name} organizationId={org} />}
@@ -499,7 +499,7 @@ export function PortalPortfolio({
           {!filtered.length && (
             <div className="portal-calm-state">
               <h3>No matching projects</h3>
-              <p>Try a different search or organization.</p>
+              <p>Try a different search, organization or operator.</p>
             </div>
           )}
         </section>

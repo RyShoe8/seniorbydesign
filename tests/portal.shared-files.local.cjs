@@ -310,7 +310,7 @@ test("files in a shared folder wait for staff", async (t) => {
     await assert.rejects(checkedProjectFolder(stranger, url), /must match this project and its owner/);
     // Even if the owner's name were similar enough to match the folder.
     await c.organizations.insertOne({ _id: "twin", name: "Renew REIT Partners", type: "company", active: true });
-    await assert.rejects(checkedProjectFolder({ ...stranger, companyId: "twin" }, url), /another client's project/);
+    await assert.rejects(checkedProjectFolder({ ...stranger, companyId: "twin" }, url), /another organization's project/);
     await c.projects.insertOne({ ...stranger, companyId: "twin" });
     const { shared } = await reviewFiles(await get("cab"), ROOT, await folderIndex());
     assert.deepEqual(shared.map((other) => other.id).sort(), ["fee", "main"]);

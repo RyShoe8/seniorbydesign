@@ -2,7 +2,7 @@ export default function SharePointMapping() {
   return <section aria-label="SharePoint files">
     <p>Each project has its own SharePoint folder. Files saved in that folder, or in its subfolders, appear on that project in the portal.</p>
     <h3>Choose the project’s folder</h3>
-    <p>The portal looks for a folder that matches the project and client names. If it can’t find one clear match, set it yourself:</p>
+    <p>The portal looks for a folder that matches the project and organization names. If it can’t find one clear match, set it yourself:</p>
     <ol>
       <li>In SharePoint, open <strong>SBD Files, Shared Documents, Comm - Remodels</strong> and copy the link to the project’s folder.</li>
       <li>In the portal, open the project and choose <strong>Edit project details</strong>.</li>
@@ -10,7 +10,7 @@ export default function SharePointMapping() {
     </ol>
     <p>A folder for each project is simplest. If the sheet has a Portal Files Folder column, you can put the link there instead.</p>
     <h3>When projects share a folder</h3>
-    <p>Projects of the same client can share one folder. The portal suggests which project each file belongs to, from quote numbers, file names and subfolders. Open a project’s <strong>Files</strong> to approve or reject each file or subfolder for that project. New files wait there until you decide. Projects of different clients can never share a folder.</p>
+    <p>Projects of the same organization can share one folder. The portal suggests which project each file belongs to, from quote numbers, file names and subfolders. Open a project’s <strong>Files</strong> to approve or reject each file or subfolder for that project. New files wait there until you decide. Projects of different clients can never share a folder.</p>
     <p>To get good suggestions, put the quote number in the file name, or keep each project’s files in a subfolder named after it.</p>
     <h3>Where each kind of file goes</h3>
     <p>The portal sorts files by their names and subfolders. The subfolder names below are suggestions.</p>

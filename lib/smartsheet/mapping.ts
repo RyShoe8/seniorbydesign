@@ -141,13 +141,13 @@ export const FIELD_MAP: MappedField[] = [
     write: (project, value) => { project.name = required(value, "Project name"); },
   },
   {
-    key: "company", label: "Company", columns: ["Owner Group"], pullOnly: true,
+    key: "company", label: "Organization", columns: ["Owner Group"], pullOnly: true,
     parse: (value) => (value === null ? null : ownerName(String(value)) || null),
     read: (project, ctx) => (project.companyId ? ctx.orgName(project.companyId) : null),
     write: (project, value, ctx) => {
       const name = required(value, "Owner Group");
       const id = ctx.orgId(name, "company");
-      if (project.companyId && project.companyId !== id) throw new PortalError("Company can only be changed in the portal");
+      if (project.companyId && project.companyId !== id) throw new PortalError("Organization can only be changed in the portal");
       project.companyId = id;
       // The sheet has no operator column; each company starts as its own operator, changeable in the portal.
       project.operatorId ||= ctx.orgId(name, "operator");

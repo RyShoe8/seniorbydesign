@@ -553,12 +553,13 @@ function Shortened<T>({ items, limit, noun, children }: { items: T[]; limit: num
       {(all ? items : items.slice(0, limit)).map(children)}
       {!all && items.length > limit && (
         <button type="button" className="portal-text-button org-more" onClick={() => showAll(true)}>
-          Show all {items.length} {noun}
+          {["Show all", items.length, noun].filter(Boolean).join(" ")}
         </button>
       )}
     </>
   );
 }
+const typeName = (org: Organization) => (org.type === "company" ? "Organization" : "Operator");
 const plural = (count: number, one: string, many = one + "s") => `${count} ${count === 1 ? one : many}`;
 /** Everyone who can open a project, through its client or its operator. */
 const viewers = (p: Project, members: Membership[]) =>
@@ -589,7 +590,7 @@ function OrgProjects(props: Group & { go: Go; name: (id: string) => string }) {
       <div className="org-filters">
         <label className="org-filter-wide">
           Find a project
-          <input type="search" value={q} placeholder={isCompany ? "Project, city or operator" : "Project, city or client"} onChange={(e) => { search(e.target.value); toggle({}); }} />
+          <input type="search" value={q} placeholder={isCompany ? "Project, city or operator" : "Project, city or organization"} onChange={(e) => { search(e.target.value); toggle({}); }} />
         </label>
         {(states.length > 1 || state) && (
           <label>
@@ -603,7 +604,7 @@ function OrgProjects(props: Group & { go: Go; name: (id: string) => string }) {
         <label>
           Group by
           <select value={by} onChange={(e) => { setBy(e.target.value as typeof by); toggle({}); }}>
-            <option value="partner">{isCompany ? "Operator" : "Client"}</option>
+            <option value="partner">{isCompany ? "Operator" : "Organization"}</option>
             <option value="state">State</option>
           </select>
         </label>
@@ -611,7 +612,7 @@ function OrgProjects(props: Group & { go: Go; name: (id: string) => string }) {
       <div className="access-line org-count">
         <p role="status">
           {filtering ? `${found.length} of ${plural(projects.length, "project")}` : plural(projects.length, "project")}
-          {by === "partner" && groups.length > 1 && ` across ${groups.length} ${isCompany ? "operators" : "clients"}`}
+          {by === "partner" && groups.length > 1 && ` across ${groups.length} ${isCompany ? "operators" : "organizations"}`}
         </p>
         {groups.length > 1 && (
           <button type="button" className="portal-text-button" onClick={() => toggle(Object.fromEntries(groups.map((g) => [g.key, !allOpen])))}>
@@ -707,7 +708,7 @@ function AssignProject({ org, all, organizations, change }: { org: Organization;
         <>
           <label>
             Which project?
-            <input type="search" value={q} placeholder={`Project, city or current ${org.type === "company" ? "client" : "operator"}`} onChange={(e) => search(e.target.value)} />
+            <input type="search" value={q} placeholder={`Project, city or current ${org.type === "company" ? "organization" : "operator"}`} onChange={(e) => search(e.target.value)} />
           </label>
           {q.trim() && !found.length && <p>No projects match.</p>}
           {found.slice(0, 8).map((p) => (
@@ -787,17 +788,17 @@ function OrganizationDetail(props: Group & { allProjects: Project[]; tab: string
   const count: Record<string, number> = { Projects: projects.length, "People & access": active.length + invitations.length };
   return (
     <div className="org-detail">
-      {back && <OrgLink className="org-back" to="" go={go}>← All organizations</OrgLink>}
+      {back && <OrgLink className="org-back" to="" go={go}>← Back to the list</OrgLink>}
       <div className="access-line">
         <div>
-          <span className="portal-eyebrow">{org.type === "company" ? "Client" : "Operator"}</span>
+          <span className="portal-eyebrow">{typeName(org)}</span>
           <h2>{org.name}</h2>
         </div>
         {staff && org.active && (
           <button
             className="secondary"
             onClick={async () => {
-              const name = await ask({ title: "Rename organization", confirm: "Save name", reply: { label: "Organization name", value: org.name, maxLength: 200 } });
+              const name = await ask({ title: `Rename ${typeName(org).toLowerCase()}`, confirm: "Save name", reply: { label: `${typeName(org)} name`, value: org.name, maxLength: 200 } });
               if (name) void change({ action: "rename", name });
             }}
           >
@@ -806,7 +807,7 @@ function OrganizationDetail(props: Group & { allProjects: Project[]; tab: string
         )}
       </div>
       {!org.active ? (
-        <p>This organization is inactive.</p>
+        <p>This {typeName(org).toLowerCase()} is inactive.</p>
       ) : (
         <>
           <nav className="org-tabs" aria-label={`${org.name} sections`}>
@@ -862,12 +863,12 @@ function NeedsAttention({ groups, go }: { groups: Group[]; go: Go }) {
     .filter((g) => g.invitations.length);
   return (
     <div className="org-detail org-start">
-      <h2>Choose an organization</h2>
-      <p>Pick one from the list, or search for any organization, project or person.</p>
+      <h2>Choose an organization or operator</h2>
+      <p>Pick one from the list, or search for any organization, operator, project or person.</p>
       {expired.length > 0 && (
         <section>
           <h3>Invitations that expired</h3>
-          <Shortened items={expired} limit={5} noun="organizations">
+          <Shortened items={expired} limit={5} noun="">
             {(g) => (
               <div className="access-line access-row" key={g.org._id}>
                 <div>
@@ -883,12 +884,12 @@ function NeedsAttention({ groups, go }: { groups: Group[]; go: Go }) {
       {empty.length > 0 && (
         <section>
           <h3>No one has been invited yet</h3>
-          <Shortened items={empty} limit={5} noun="organizations">
+          <Shortened items={empty} limit={5} noun="">
             {(g) => (
               <div className="access-line access-row" key={g.org._id}>
                 <div>
                   <strong>{g.org.name}</strong>
-                  <small>{g.org.type === "company" ? "Client" : "Operator"} / {plural(g.projects.length, "project")}</small>
+                  <small>{typeName(g.org)} / {plural(g.projects.length, "project")}</small>
                 </div>
                 <OrgLink to={g.org._id} view="People & access" go={go}>Invite people →</OrgLink>
               </div>
@@ -939,7 +940,6 @@ export default function OrganizationDirectory(props: Props & { /** Names organiz
         <strong>{o.name}</strong>
         <small>
           {[
-            text && (o.type === "company" ? "Client" : "Operator"),
             !o.active && "Inactive",
             plural(g.projects.length, "project"),
             people ? plural(people, "person", "people") : g.invitations.length ? `${g.invitations.length} invited` : "no one invited",
@@ -958,8 +958,15 @@ export default function OrganizationDirectory(props: Props & { /** Names organiz
     if (!orgs.length && !projects.length && !people.length) return <p className="org-none">Nothing matches &ldquo;{text}&rdquo;.</p>;
     return (
       <div key={text}>
-        {orgs.length > 0 && <h3>Organizations <span>{orgs.length}</span></h3>}
-        <Shortened items={orgs} limit={6} noun="organizations">{row}</Shortened>
+        {([["company", "Organizations"], ["operator", "Operators"]] as const).map(([type, label]) => {
+          const found = orgs.filter((o) => o.type === type);
+          return found.length > 0 && (
+            <div key={type}>
+              <h3>{label} <span>{found.length}</span></h3>
+              <Shortened items={found} limit={6} noun={label.toLowerCase()}>{row}</Shortened>
+            </div>
+          );
+        })}
         {projects.length > 0 && <h3>Projects <span>{projects.length}</span></h3>}
         <Shortened items={projects} limit={6} noun="projects">
           {(p) => (
@@ -985,23 +992,23 @@ export default function OrganizationDirectory(props: Props & { /** Names organiz
     <section ref={top} className={`org-access org-browser ${org ? "has-choice" : ""} ${single ? "is-single" : ""}`}>
       {!single && (
         <div className="org-picker">
-          {staff && <Link className="org-create" href="/portal/create/company/scratch">+ Create organization</Link>}
+          {staff && <Link className="org-create" href="/portal/create/company/scratch">+ Add new</Link>}
           <label>
             Search
-            <input type="search" placeholder="Organization, project or person" value={q} onChange={(e) => search(e.target.value)} />
+            <input type="search" placeholder="Name, project or person" value={q} onChange={(e) => search(e.target.value)} />
           </label>
           {text ? (
             <div className="org-list">{results()}</div>
           ) : (
             <>
-              <div className="org-tabs" role="group" aria-label="Which organizations to list">
+              <div className="org-tabs" role="group" aria-label="What to list">
                 {(["company", "operator"] as const).filter((type) => ofType(type).length).map((type) => (
                   <button type="button" className="portal-text-button" key={type} aria-pressed={picked === type} onClick={() => pick(type)}>
-                    {type === "company" ? "Clients" : "Operators"}<span>{ofType(type).length}</span>
+                    {type === "company" ? "Organizations" : "Operators"}<span>{ofType(type).length}</span>
                   </button>
                 ))}
               </div>
-              <nav className="org-list" aria-label={picked === "company" ? "Clients" : "Operators"}>{listed.map(row)}</nav>
+              <nav className="org-list" aria-label={picked === "company" ? "Organizations" : "Operators"}>{listed.map(row)}</nav>
             </>
           )}
         </div>
