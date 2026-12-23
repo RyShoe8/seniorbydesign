@@ -23,7 +23,7 @@ function Matcher({ invoice, projects, busy, act }: { invoice: ShownInvoice; proj
   const [projectId, setProjectId] = useState(invoice.projectId || (invoice.candidates.length === 1 ? invoice.candidates[0] : ""));
   const [always, setAlways] = useState(false);
   const likely = projects.filter(project => invoice.candidates.includes(project._id)), rest = projects.filter(project => !likely.includes(project));
-  const option = (project: Status["projects"][number]) => <option key={project._id} value={project._id}>{project.name}{project.archived ? " (hidden from clients)" : ""}</option>;
+  const option = (project: Status["projects"][number]) => <option key={project._id} value={project._id}>{project.title}{project.archived ? " (hidden from clients)" : ""}</option>;
   return <div className="portal-invoice-match">
     <select aria-label={`Project for invoice ${invoice.number}`} value={projectId} onChange={event => setProjectId(event.target.value)}>
       <option value="">Choose a project</option>
@@ -48,14 +48,14 @@ function InvoiceTable({ invoices, projects, busy, act, showMatch = false }: { in
       <td>{invoiceStateLabel[invoice.state]}{invoice.due && invoice.balance > 0 && <small>Due {day(invoice.due)}</small>}</td>
       <td>{money(invoice.total)}{invoice.balance > 0 && invoice.balance < invoice.total && <small>{money(invoice.balance)} owed</small>}</td>
       <td>{showMatch
-        ? <>{projects.find(project => project._id === invoice.projectId)?.name || UNTICKED}{invoice.matchedBy && <small>{how[invoice.matchedBy]}</small>}<details><summary>Change</summary><Matcher key={invoice.projectId} invoice={invoice} projects={projects} busy={busy} act={act} /></details></>
+        ? <>{projects.find(project => project._id === invoice.projectId)?.title || UNTICKED}{invoice.matchedBy && <small>{how[invoice.matchedBy]}</small>}<details><summary>Change</summary><Matcher key={invoice.projectId} invoice={invoice} projects={projects} busy={busy} act={act} /></details></>
         : <Matcher invoice={invoice} projects={projects} busy={busy} act={act} />}</td>
     </tr>)}</tbody>
   </table></div>;
 }
 
 export function QuickBooksView({ status, admin, busy, act, connect }: { status: Status; admin: boolean; busy: boolean; act: Act; connect: () => void }) {
-  const names = new Map(status.projects.map(project => [project._id, project.name]));
+  const names = new Map(status.projects.map(project => [project._id, project.title]));
   const table = { projects: status.projects, busy, act };
   if (!status.connected) return <>
     <p>{status.configured ? "QuickBooks is ready to connect. A QuickBooks administrator signs in on Intuit's page and approves it. The portal only reads invoices and customers." : "QuickBooks is not set up yet. The keys from the Intuit app need to be added to the website's settings first."}</p>

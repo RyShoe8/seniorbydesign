@@ -1,4 +1,5 @@
 "use client";
+import { placeOf, searchName, titleOf } from "@/lib/portal/names";
 import type { DisplaySpace } from "@/lib/portal/spaces";
 import type { ShownInvoice } from "@/lib/quickbooks/sync";
 import { smartsheetHint, type SheetSource } from "@/lib/smartsheet/field-hints";
@@ -13,13 +14,16 @@ import type { Project, Organization, SheetQuoteRow } from "@/lib/portal/types";
 export type DisplayProject = Omit<Project, "documents" | "spaces" | "smartsheet" | "sheetQuoteRows" | "quickbooks"> & {
   /** QuickBooks invoices matched to this project. Staff only. */
   invoices?: ShownInvoice[];
+  /** The name people read, and the state taken out of it. `name` stays as the sheet has it. */
+  title?: string;
+  state?: string;
   documents: (Omit<Project["documents"][number], "url"> & { sourceLocation?: string })[];
   spaces?: DisplaySpace[];
   smartsheetDetails?: Record<string, string>;
   /** Which Smartsheet cell each value came from. Staff only. */
   sheetSource?: SheetSource;
   /** Clients receive these without `rowId` and `details`. */
-  sheetQuoteRows?: (Pick<SheetQuoteRow, "quote" | "name" | "install" | "projectPhase" | "status"> & Partial<Pick<SheetQuoteRow, "rowId" | "rowNumber" | "rowUrl" | "details">>)[];
+  sheetQuoteRows?: (Pick<SheetQuoteRow, "quote" | "name" | "install" | "projectPhase" | "status"> & { title?: string } & Partial<Pick<SheetQuoteRow, "rowId" | "rowNumber" | "rowUrl" | "details">>)[];
 };
 export function PortalIcon({
   name,
@@ -334,7 +338,7 @@ export function PortalPortfolio({
     .sort((a, b) => a.install!.localeCompare(b.install!));
   const filtered = scopeProjects.filter(
     (p) =>
-      `${p.name} ${p.location} ${p.scopes.map((s) => s.quote).join(" ")}`
+      `${searchName(p)} ${p.scopes.map((s) => s.quote).join(" ")}`
         .toLowerCase()
         .includes(search.toLowerCase()) &&
       (filter === "all" ||
@@ -346,7 +350,7 @@ export function PortalPortfolio({
   );
   const overview = view === "overview";
   const libraries = view !== "documents" ? [] : scopeProjects
-    .map((p) => ({ project: p, docs: p.documents.filter((d) => `${d.name} ${d.category} ${p.name} ${p.location}`.toLowerCase().includes(search.toLowerCase())) }))
+    .map((p) => ({ project: p, docs: p.documents.filter((d) => `${d.name} ${d.category} ${searchName(p)}`.toLowerCase().includes(search.toLowerCase())) }))
     .filter(({ docs }) => docs.length);
   const welcomeName = org ? name(org) : organizations.find(o => o.type === "company")?.name || "your workspace";
   const headings: Record<string, [string, string]> = {
@@ -415,8 +419,8 @@ export function PortalPortfolio({
                     <strong>{install!.slice(8)}</strong>
                   </span>
                   <span className="portal-row-main">
-                    <strong data-source={smartsheetHint("name")}>{p.name}</strong>
-                    <span><span data-source={smartsheetHint("location")}>{p.location}</span> · <span data-source={smartsheetHint("projectInstall")}>Estimated</span></span>
+                    <strong data-source={smartsheetHint("name")}>{titleOf(p)}</strong>
+                    <span><span data-source={smartsheetHint("location")}>{placeOf(p)}</span> · <span data-source={smartsheetHint("projectInstall")}>Estimated</span></span>
                   </span>
                 </button>
               ))}
@@ -475,10 +479,10 @@ export function PortalPortfolio({
                   <p className="portal-property-owner" data-source={smartsheetHint("company")}>{name(p.companyId)}</p>
                   {p.archived ? <StatusBadge value="Archived" /> : <WaitingBadge project={p} staff={staff} />}
                 </div>
-                <h3 data-source={smartsheetHint("name")}>{p.name}</h3>
+                <h3 data-source={smartsheetHint("name")}>{titleOf(p)}</h3>
                 <p className="portal-property-location" data-source={smartsheetHint("location")}>
                   <PortalIcon name="pin" size={14} />
-                  {p.location}
+                  {placeOf(p)}
                 </p>
                 <ProjectSteps project={p} />
                 <p className="portal-card-next-step">{projectAction(p, staff).label}</p>
@@ -516,8 +520,8 @@ export function PortalPortfolio({
               {scopeProjects.map((p) => (
                 <tr key={p._id} data-source-project={p._id}>
                   <td>
-                    <strong data-source={smartsheetHint("name")}>{p.name}</strong>
-                    <small data-source={smartsheetHint("location")}>{p.location}</small>
+                    <strong data-source={smartsheetHint("name")}>{titleOf(p)}</strong>
+                    <small data-source={smartsheetHint("location")}>{placeOf(p)}</small>
                   </td>
                   <td data-source={smartsheetHint("payment")}>
                     <StatusBadge value={paymentStatusText(p)} />
@@ -530,7 +534,7 @@ export function PortalPortfolio({
                     <button
                       className="portal-text-button"
                       onClick={() => open(p._id)}
-                      aria-label={`Open ${p.name}`}
+                      aria-label={`Open ${titleOf(p)}`}
                     >
                       <PortalIcon name="arrow" />
                     </button>
@@ -557,8 +561,8 @@ export function PortalPortfolio({
               <details className="portal-library-project" data-source-project={p._id} key={`${p._id}-${search ? "found" : "all"}`} open={Boolean(search) || libraries.length === 1}>
                 <summary>
                   <span className="portal-row-main">
-                    <strong data-source={smartsheetHint("name")}>{p.name}</strong>
-                    <span>{p.location}</span>
+                    <strong data-source={smartsheetHint("name")}>{titleOf(p)}</strong>
+                    <span>{placeOf(p)}</span>
                   </span>
                   <span className="portal-library-count">{docs.filter((d) => !d.historical).length} {docs.filter((d) => !d.historical).length === 1 ? "file" : "files"}</span>
                 </summary>

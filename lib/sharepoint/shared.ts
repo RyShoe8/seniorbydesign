@@ -2,6 +2,7 @@
  * Folders shared by several projects of one client. No file reaches a project from a shared folder until
  * staff approve it there. A choice can cover one file or a whole folder; the closest one to the file wins.
  */
+import { projectTitle } from "../portal/names";
 import { createHash } from "crypto";
 import { collections, transaction } from "../portal/db";
 import { PortalError, showsInPortal } from "../portal/policy";
@@ -76,7 +77,8 @@ export async function reviewFiles(project: Project, root: string, index: FolderE
   if (!others.length) return { shared: [], files: [], at: null };
   const saved = await (await folderStore()).findOne({ _id: lower(root) });
   const choices = await (await choiceStore()).find({ projectId: { $in: sharing.map((entry) => entry._id) } }).toArray();
-  return { shared: others.map(({ _id, name }) => ({ id: _id, name })), files: sortFiles(project, sharing, saved?.files || [], choices, root), at: saved?.at.toISOString() || null };
+  const company = await (await collections()).organizations.findOne({ _id: project.companyId });
+  return { shared: others.map((other) => ({ id: other._id, name: projectTitle(other, company?.name) })), files: sortFiles(project, sharing, saved?.files || [], choices, root), at: saved?.at.toISOString() || null };
 }
 
 /** A file a person added to a project themselves needs no second approval. */

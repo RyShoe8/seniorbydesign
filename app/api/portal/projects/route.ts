@@ -1,3 +1,5 @@
+import { type Project } from "@/lib/portal/types";
+import { projectState, projectTitle } from "@/lib/portal/names";
 import { collections } from "@/lib/portal/db";
 import { failure, json, requirePortalActor } from "@/lib/portal/server";
 import { canRead, isStaff } from "@/lib/portal/policy";
@@ -22,7 +24,6 @@ export async function GET() {
               $or: [{ companyId: { $in: ids } }, { operatorId: { $in: ids } }],
             },
       )
-      .sort({ name: 1 })
       .toArray();
     const projects = candidates.filter(project => canRead(actor, project));
     const orgIds = [
@@ -34,13 +35,15 @@ export async function GET() {
       .toArray();
     const invoices = isStaff(actor) ? await projectInvoices() : new Map();
     const orgName = (id: string) => organizations.find((org) => org._id === id)?.name ?? null;
+    const shownName = (p: Pick<Project, "name" | "location" | "companyId">) => ({ title: projectTitle(p, orgName(p.companyId) ?? ""), state: projectState(p) });
     return json({
       actor,
       // Sync bookkeeping is internal and can hold staff-only values such as quoted amounts.
       projects: projects.map(({ spaces, smartsheet, sheetQuoteRows, clientNotified, quickbooks, filesFolder, filesFolderAuto, filesSync, filesDecidedAt, ...p }) => ({
         ...p,
+        ...shownName(p),
         spaces: visibleSpaces(spaces, isStaff(actor)),
-        ...(sheetQuoteRows ? { sheetQuoteRows: isStaff(actor) ? sheetQuoteRows : sheetQuoteRows.map(clientQuoteRow) } : {}),
+        ...(sheetQuoteRows ? { sheetQuoteRows: sheetQuoteRows.map((row) => ({ ...(isStaff(actor) ? row : clientQuoteRow(row)), title: projectTitle({ name: row.name, location: p.location }, orgName(p.companyId) ?? "") })) } : {}),
         ...(isStaff(actor) && smartsheet?.details ? { smartsheetDetails: smartsheet.details } : {}),
         ...(isStaff(actor) && invoices.has(p._id) ? { invoices: invoices.get(p._id) } : {}),
         ...(isStaff(actor) && smartsheet ? { sheetSource: sheetSource({ ...p, smartsheet, filesFolder }, orgName) } : {}),
@@ -54,7 +57,7 @@ export async function GET() {
           if (isStaff(actor)) { try { sourceLocation = sourcePath(url); } catch { /* Legacy portal file, not a SharePoint source. */ } }
           return { ...d, ...(sourceLocation ? { sourceLocation } : {}), ...(isStaff(actor) ? { removed, sharepointPending } : {}) };
         }),
-      })),
+      })).sort((a, b) => a.title.localeCompare(b.title)),
       organizations,
     });
   } catch (error) {

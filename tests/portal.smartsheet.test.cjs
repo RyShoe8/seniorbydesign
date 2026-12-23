@@ -143,7 +143,7 @@ test("internal notes and sheet status never reach client accounts", () => {
   const route = fs.readFileSync(path.join(__dirname, "../app/api/portal/projects/route.ts"), "utf8");
   assert.match(route, /quotedAmount, internalNotes, notes, \.\.\.request/);
   assert.match(route, /isStaff\(actor\) && smartsheet\?\.details/);
-  assert.match(route, /isStaff\(actor\) \? sheetQuoteRows : sheetQuoteRows\.map\(clientQuoteRow\)/);
+  assert.match(route, /isStaff\(actor\) \? row : clientQuoteRow\(row\)/);
 });
 test("row details list what people see on the row, for staff lookup", () => {
   const details = rowDetails(row({ "Purchase Order": "24, 3021", Architect: "Lantz", "Portal Visible": true, Xmas: "" }), columns);
@@ -197,12 +197,13 @@ test("every choice in the live sheet's Status dropdown is understood, numbered o
   }
 });
 
-test("the stage people read is the sheet's Status, word for word", () => {
+test("the stage people read is the sheet's Status with its shorthand spelled out, and the stored text is untouched", () => {
   const { stageLabel, projectPhase: shownStage } = require("../lib/portal/requests.ts");
-  for (const status of ["4. Quoted/ Pend Approval", "Prep for Install", "RUSH", "8. On Hold"]) {
+  for (const [status, words] of Object.entries({ "1. Prospect": "Prospect", "3. NTQ - Need to Quote": "Need to quote", "4. Quoted/ Pend Approval": "Quoted / Pending approval", "7. Invoiced / NP": "Invoiced / Not paid", "9. Ord / Paid": "Ordered / Paid", "13. Completed": "Completed", "Prep for Install": "Preparing for install", RUSH: "Rush", "8. On Hold": "On Hold", "FFE Pres": "FF&E presentation", "New/Other": "New / Other" })) {
     const { project } = reconcile({ project: ingested().project, snapshot: ingested().snapshot, row: sheetRow({ Status: status }), columns, ctx });
-    assert.equal(stageLabel(project), status);
-    assert.equal(shownStage(project), status);
+    assert.equal(project.request.sheetStatus, status);
+    assert.equal(stageLabel(project), words);
+    assert.equal(shownStage(project), words);
   }
   // A project that is not on the sheet still shows the stage set in the portal.
   assert.equal(stageLabel({ request: { stage: "Scoping" } }), "Scoping");

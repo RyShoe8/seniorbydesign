@@ -21,7 +21,7 @@ const render = (component, props) => renderToStaticMarkup(React.createElement(co
 test("SBD tracker structure matches the example's tables and Details routing", () => {
   const html = render(RequestPipeline, { projects: [project], organizations, staff: true, mode: "requests", onSaved() {} });
   assert.match(html, /<table/);
-  assert.match(html, /Client \/ Community<\/th><th scope="col">Current stage<\/th><th scope="col">Quotes<\/th><th scope="col">Order \/ Installation<\/th>/);
+  assert.match(html, /Client \/ Community<\/th><th scope="col" class="portal-tracker-state">State<\/th><th scope="col">Current stage<\/th><th scope="col">Quotes<\/th><th scope="col">Order \/ Installation<\/th>/);
   assert.match(html, /\?from=requests/);
   assert.match(html, /#approvals/);
   assert.match(html, /New request/);
@@ -57,7 +57,7 @@ test("quote details show phase and install to clients, and notes and budgets onl
   const row = { quote: "664", name: "GA - Phoenix - MC", install: "2026-11-18", projectPhase: "8. Procurement" };
   const client = render(QuoteRows, { project: { ...project, sheetQuoteRows: [row] }, staff: false });
   assert.match(client, /Quote 664/);
-  assert.match(client, /8\. Procurement/);
+  assert.match(client, /Procurement/);
   assert.match(client, /Nov 18, 2026/);
   assert.doesNotMatch(client, /Staff only|All Smartsheet details|SBD owner/);
   const staff = render(QuoteRows, { project: { ...project, sheetQuoteRows: [{ ...row, rowId: 1, details: { Status: "Paid", Notes: "internal", "Approved Budget": "$138,317" } }] }, staff: true });
@@ -299,4 +299,17 @@ test("an approved quote stops asking the client to review it", () => {
   const { projectAction } = require("../lib/portal/requests.ts");
   const done = { ...project, scopes: [{ ...project.scopes[0], approval: "Approved" }], request: { ...project.request, stage: "Awaiting Approval" } };
   assert.equal(projectAction(done, true).owner, "sbd"); assert.match(projectAction(done, false).label, /Quote approved/);
+});
+test("projects show a clean name and state, while the sheet's own name stays in the edit form", () => {
+  const { ProjectEditor } = require("../components/portal/ProjectEditor.tsx");
+  const sheetName = "MI - American House - Livonia - Renew Reit";
+  const michigan = { ...project, name: sheetName, title: "American House - Livonia", state: "MI", location: "Livonia, MI" };
+  const georgia = { ...project, _id: "community-b", name: "GA - The Phoenix", title: "The Phoenix", state: "GA", location: "" };
+  const list = render(RequestPipeline, { projects: [michigan, georgia], organizations, staff: false, mode: "projects", onSaved() {} });
+  assert.match(list, />American House - Livonia<\/a>/);
+  assert.doesNotMatch(list, /MI - American/);
+  assert.match(list, /<option value="GA">Georgia<\/option><option value="MI">Michigan<\/option>/);
+  assert.match(list, /<abbr title="Michigan"[^>]*>MI<\/abbr>/);
+  // Saving the form must never send the clean name to Smartsheet.
+  assert.ok(render(ProjectEditor, { project: michigan, organizations, onSaved() {} }).includes(`name="name" required="" maxLength="200" value="${sheetName}"`));
 });

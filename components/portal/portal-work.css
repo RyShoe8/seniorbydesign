@@ -357,3 +357,9 @@
 .portal-invoice-list { padding-top: 18px; }
 .portal-invoice-list a { text-decoration: underline; }
 .portal-invoice-list ul { margin: 8px 0; padding-left: 20px; }
+/* The state is two letters, so its room goes to the project's name. */
+.portal-workspace .portal-simple-tracker abbr { text-decoration: none; }
+@media (min-width: 1001px) {
+  .portal-workspace .portal-simple-tracker .portal-tracker-state { width: 84px; min-width: 0; }
+  .portal-workspace .portal-simple-tracker th:first-child { width: 24%; }
+}
