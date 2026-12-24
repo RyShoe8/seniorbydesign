@@ -102,4 +102,12 @@ test("quote uploads", async (t) => {
     const { planFiles } = require("../lib/sharepoint/files.ts");
     assert.equal(planFiles(list, list.map((doc) => ({ name: doc.name, url: doc.url, category: "Quotes", reason: "", eTag: doc.sourceETag }))).ingest.length, 0);
   });
+  await t.test("a quote sent before it was saved is still offered for saving", async () => {
+    const { quoteFiles } = require("../lib/portal/quotes.ts");
+    const sent = { id: "q1", category: "Quotes", historical: false, sharepointPending: true };
+    const lists = (doc) => { const { ready, unsaved } = quoteFiles({ documents: [doc], scopes: [{ documentId: "q1" }] }); return [ready.length, unsaved.length]; };
+    assert.deepEqual(lists(sent), [0, 1]);
+    assert.deepEqual(lists({ ...sent, id: "q2" }), [1, 0], "one not sent yet is only listed with the files to send");
+    assert.deepEqual(lists({ ...sent, sharepointPending: undefined }), [0, 0]);
+  });
 });
