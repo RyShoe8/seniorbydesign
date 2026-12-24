@@ -9,14 +9,18 @@ export const careTypes = [
   { code: "IL", label: "Independent Living" },
 ] as const;
 
-type QuoteFile = Pick<PortalDocument, "id" | "name" | "category" | "historical" | "removed" | "skipped" | "sourceModified" | "ingestedAt">;
+type QuoteFile = Pick<PortalDocument, "id" | "name" | "category" | "historical" | "removed" | "skipped" | "sourceModified" | "ingestedAt" | "sharepointPending">;
 /** Quote files SBD has not sent, newest first: found in SharePoint or uploaded, and not already a quote's current document. */
 export function quoteFiles<D extends QuoteFile>(project: { documents: D[]; scopes: Pick<Scope, "documentId">[] }) {
   const sent = new Set(project.scopes.map((scope) => scope.documentId));
   const at = (doc: QuoteFile) => doc.sourceModified || doc.ingestedAt || "";
   const unsent = project.documents.filter((doc) => doc.category === "Quotes" && !doc.historical && !sent.has(doc.id))
     .sort((a, b) => at(b).localeCompare(at(a)));
-  return { ready: unsent.filter((doc) => !doc.removed), removed: unsent.filter((doc) => doc.removed) };
+  return {
+    ready: unsent.filter((doc) => !doc.removed), removed: unsent.filter((doc) => doc.removed),
+    // Sent or replaced before the portal could save them to SharePoint.
+    unsaved: project.documents.filter((doc) => doc.sharepointPending && !unsent.includes(doc)),
+  };
 }
 
 /** Staff skipped the quote files that were waiting, so there is nothing to send until another file arrives. */

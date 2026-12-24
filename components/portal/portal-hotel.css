@@ -244,6 +244,8 @@
 .portal-workspace .portal-quote-files > .portal-section-title p { margin: 4px 0 0; }
 .portal-workspace .portal-project-detail .portal-quote-files h3 { font-size: 26px; margin: 0; }
 .portal-workspace .portal-quote-files .portal-actions { margin: 0; }
+.portal-workspace .portal-quote-files .portal-quote-unsaved { margin-top: 28px; }
+.portal-workspace .portal-quote-files .portal-quote-unsaved h4 { margin: 0 0 10px; font-size: 18px; }
 .portal-workspace .portal-quote-file { font-weight: 700; overflow-wrap: anywhere; color: var(--h-ink); }
 .portal-workspace .portal-quote-files .portal-file-card-actions { align-items: center; }
 .portal-workspace .portal-quote-files label.portal-quote-upload.portal-quote-upload { position: relative; display: inline-flex; align-items: center; justify-content: center; margin: 0; min-height: 48px; padding: 0 22px; background: var(--h-walnut-2); color: #fff !important; font-size: 14px !important; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }

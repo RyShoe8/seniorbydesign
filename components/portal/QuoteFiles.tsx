@@ -57,7 +57,7 @@ export function SendQuote({ project, file, onSent, onClose }: { project: Display
 export default function QuoteFiles({ project, onChanged }: { project: DisplayProject; onChanged: () => Promise<void> | void }) {
   const [sending, setSending] = useState<QuoteFile | null>(null);
   const [working, setWorking] = useState(""), [message, setMessage] = useState(""), [problem, setProblem] = useState("");
-  const { ready, removed } = quoteFiles(project);
+  const { ready, removed, unsaved } = quoteFiles(project);
   const run = async (label: string, work: () => Promise<string>) => {
     setWorking(label); setMessage(""); setProblem("");
     try { const done = await work(); await onChanged(); setMessage(done); }
@@ -72,13 +72,14 @@ export default function QuoteFiles({ project, onChanged }: { project: DisplayPro
     const { savedToSharePoint, problem: reason } = await post("quotes", { action: "upload", projectId: project._id, pathname, name: file.name });
     return savedToSharePoint ? `${file.name} was added and saved to SharePoint.` : `${file.name} was added here, but not to SharePoint. ${reason}`;
   });
+  const saveButton = (file: QuoteFile) => file.sharepointPending && <button type="button" className="secondary" disabled={!!working} onClick={() => run("Saving…", async () => { await post("quotes", { action: "save-to-sharepoint", projectId: project._id, documentId: file.id }); return `${file.name} was saved to SharePoint.`; })}>Save to SharePoint<span className="portal-sr-only"> {file.name}</span></button>;
   const row = (file: QuoteFile) => <li className="portal-file-card" key={file.id}>
     <div className="portal-file-card-copy" tabIndex={0} data-source={file.sharepointPending ? "Portal: Uploaded here. Not saved to SharePoint yet." : file.sourceLocation ? `SharePoint: ${file.sourceLocation}` : "Portal: No SharePoint source path is recorded for this file."}>
       <a className="portal-quote-file" href={`/api/portal/documents?project=${encodeURIComponent(project._id)}&document=${encodeURIComponent(file.id)}`} target="_blank" rel="noopener noreferrer">{file.name}<span className="portal-sr-only"> (opens in a new tab)</span></a>
       <span>{file.sharepointPending ? "Not in SharePoint yet" : [file.sourceModified && `Updated ${shortDate(file.sourceModified)}`, (file.revision || 1) > 1 && `Version ${file.revision}`].filter(Boolean).join(" · ") || "Quote file"}</span>
     </div>
     <div className="portal-file-card-actions">
-      {file.sharepointPending && <button type="button" className="secondary" disabled={!!working} onClick={() => run("Saving…", async () => { await post("quotes", { action: "save-to-sharepoint", projectId: project._id, documentId: file.id }); return `${file.name} was saved to SharePoint.`; })}>Save to SharePoint<span className="portal-sr-only"> {file.name}</span></button>}
+      {saveButton(file)}
       {file.removed
         ? <button type="button" className="secondary" disabled={!!working} onClick={() => run("Working…", async () => { await act(project, "restore-quote-file", { documentId: file.id }); return `${file.name} is back on the list.`; })}>Put back<span className="portal-sr-only"> {file.name}</span></button>
         : <>
@@ -101,6 +102,10 @@ export default function QuoteFiles({ project, onChanged }: { project: DisplayPro
     {!!project.filesSync?.waiting && <p className="portal-quote-notice">{project.filesSync.waiting === 1 ? "1 file is" : `${project.filesSync.waiting} files are`} waiting for approval, because this project shares its SharePoint folder. Approve the ones for this project under Files.</p>}
     {ready.length ? <ul className="portal-file-list">{ready.map(row)}</ul> : <div className="portal-files-empty"><strong>No quote files waiting to be sent</strong><p>Save the quote in the project&apos;s SharePoint folder with &quot;Quote&quot; in its name and it will appear here in a minute or two, or upload it now.</p></div>}
     {removed.length > 0 && <details className="portal-file-history"><summary>Skipped files ({removed.length})</summary><ul className="portal-file-list">{removed.map(row)}</ul></details>}
+    {unsaved.length > 0 && <div className="portal-quote-unsaved"><h4>Sent quotes not in SharePoint yet</h4><ul className="portal-file-list">{unsaved.map(file => <li className="portal-file-card" key={file.id}>
+      <div className="portal-file-card-copy"><a className="portal-quote-file" href={`/api/portal/documents?project=${encodeURIComponent(project._id)}&document=${encodeURIComponent(file.id)}`} target="_blank" rel="noopener noreferrer">{file.name}<span className="portal-sr-only"> (opens in a new tab)</span></a><span>Saving it to SharePoint doesn&apos;t change what the client sees.</span></div>
+      <div className="portal-file-card-actions">{saveButton(file)}</div>
+    </li>)}</ul></div>}
     {sending && <SendQuote key={sending.id} project={project} file={sending} onClose={() => setSending(null)} onSent={async text => { await onChanged(); setMessage(text); setProblem(""); }} />}
   </section>;
 }
