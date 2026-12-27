@@ -1,6 +1,6 @@
 # V2 deployment
 
-Public design and builder-driven brochure are isolated under /v2 and /v2/experience. Existing public pages/components remain at their original routes. The brochure uses the same designGuideContent collection and admin builder, including all text/image fields, ordering, contact data, and existing-content switches. Both hero CTA labels and destinations follow the builder. Admin preview opens /v2/experience.
+The V2 design is the live public site. Its pages are at the normal paths (/, /portfolio, /experience and so on), the old /v2 pages have been removed, and every /v2 link redirects to the live page. The brochure uses the designGuideContent collection and the admin builder, including all text/image fields, ordering, contact data, and existing-content switches. Admin preview opens /experience?draft=1.
 
 /v2 (including descendants), /portal, and /account return X-Robots-Tag: noindex, nofollow, noarchive. V2 pages also emit noindex metadata; robots.txt excludes these paths. V2 is absent from the sitemap. This is indexing control, not access control. Portal authentication still applies at /portal.
 

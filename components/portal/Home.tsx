@@ -82,8 +82,8 @@ function StaffHome({ projects, actor, name, busy, act, onChanged, onDone }: Prop
       <div>{asked.length > 0 && <section className="portal-job" aria-label="Reply to the client">
         <h2>Reply to the client <span className="portal-count">{asked.length}</span></h2>
         <Some items={asked} first={4} noun="projects">{(p) => <li key={p._id} className="portal-job-row" data-source-project={p._id}>
-          <Link className="portal-row-main" href={href(p, "activity")}><strong data-source={smartsheetHint("name")}>{titleOf(p)}</strong><span data-source={smartsheetHint("company")}>{name(p.companyId)}</span></Link>
-          <div className="portal-job-do"><span>{p.openReports!.map(activityLabel).join(", ")}</span><Link className="portal-link secondary" href={href(p, "activity")}>Read and reply<span className="portal-sr-only"> about {titleOf(p)}</span></Link></div>
+          <Link className="portal-row-main" href={href(p, "activity")}><strong data-source={smartsheetHint("name")}>{titleOf(p)}</strong><span data-source={smartsheetHint("company")}>{name(p.companyId)}</span><span>{p.openReports!.map(activityLabel).join(", ")}</span></Link>
+          <div className="portal-job-do"><Link className="portal-link secondary" href={href(p, "activity")}>Read and reply<span className="portal-sr-only"> about {titleOf(p)}</span></Link></div>
         </li>}</Some>
       </section>}
       {jobs.map(({ label, items }) => <section key={label} className="portal-job" aria-label={label}>
