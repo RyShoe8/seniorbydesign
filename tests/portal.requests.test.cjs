@@ -230,6 +230,22 @@ test("Requests & Quotes: SBD/client workflow, revision safety, isolation and pri
     assert.equal(visible.request.quotedAmount, undefined);
     assert.equal(visible.request.contactName, "Client contact");
 
+    await collections.projects.updateOne({ _id: projectId }, { $set: { archived: false, companyId: "company:a", operatorId: "operator:a", payment: "Awaiting Payment", paymentDetail: "Deposit requested" } });
+    // A client's message stays on the staff list, and in the history, until SBD answers it.
+    const listed = async as => { actor = as; return (await (await projects.GET()).json()).projects.find(p => p._id === projectId); };
+    ok(await action(customer, "delivery-issue", { note: "A chair arrived damaged" }));
+    ok(await action(customer, "report-payment", { note: "Payment sent" }));
+    await collections.events.insertMany(Array.from({ length: 120 }, (_, n) => ({ _id: `sync-${n}`, projectId, action: "files-imported", at: new Date(Date.now() + 60000 + n), note: "Files added" })));
+    assert.deepEqual((await listed(staff)).openReports.sort(), ["delivery-issue", "report-payment"]);
+    assert.equal((await listed(customer)).openReports, undefined, "clients don't receive the staff list");
+    actor = staff;
+    const activity = await (await workflow.GET(new Request(`http://localhost/api/portal/workflow?project=${projectId}`))).json();
+    const issue = (activity.events || activity).find(e => e.action === "delivery-issue");
+    assert.ok(issue, "an unanswered message is still in the history after a long file sync");
+    await collections.projects.updateOne({ _id: projectId }, { $set: { payment: "Paid", paymentDetail: "Paid" } });
+    assert.deepEqual((await listed(staff)).openReports, ["delivery-issue"], "recording the payment settles the payment message");
+    ok(await action(staff, "resolve-report", { requestId: issue._id, resolution: "accepted", note: "A new chair is on its way" }));
+    assert.equal((await listed(staff)).openReports, undefined);
   } finally { await client.close(); await mongo.stop(); }
 });
 

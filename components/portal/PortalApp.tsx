@@ -32,7 +32,7 @@ import Link from "next/link";
 
 import { ProjectSteps, WaitingBadge } from "./ProjectWork";
 import { ProjectOperations, ReportReply } from "./ProjectWorkflow";
-import { needsDecision, needsRevision, orderLabel, paymentLabel, projectAction, projectInstall } from "@/lib/portal/requests";
+import { clientReports, needsDecision, needsRevision, orderLabel, paymentLabel, projectAction, projectInstall } from "@/lib/portal/requests";
 import { ProjectMilestones } from "./ProjectMilestones";
 import { signOut } from "next-auth/react";
 import type {
@@ -602,13 +602,7 @@ export default function PortalApp({
                 </div>
                 {staff &&
                   !e.resolution &&
-                  [
-                    "report-payment",
-                    "report-delivery",
-                    "delivery-issue",
-                    "request-install",
-                    "request-changes",
-                  ].includes(e.action) && (
+                  [...clientReports, "request-changes"].includes(e.action) && (
                     <ReportReply busy={busy} send={(resolution, note) => workflow("resolve-report", { requestId: e._id, resolution, note })} />
                   )}
               </div>

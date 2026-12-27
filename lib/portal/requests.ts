@@ -124,6 +124,9 @@ export function normalizedOrder(value: string): Project["order"] {
   return ["Received", "Installed"].includes(value) ? "Delivered" : ["POs placed", "Vendor acknowledgments", "In production", "In transit", "Partially received"].includes(value) ? "Ordered" : "Awaiting Confirmation";
 }
 
+/** What a client can tell SBD from the portal. Each one stays open until staff reply. */
+export const clientReports = ["report-payment", "report-delivery", "delivery-issue", "request-install"];
+
 export type WaitingOn = "sbd" | "client" | "none";
 /** Who holds the next move, in the words each audience needs. */
 export function projectAction(project: WorkflowProject, staff: boolean): { owner: WaitingOn; label: string; cta: string; section: string } {

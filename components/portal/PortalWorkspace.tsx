@@ -19,6 +19,8 @@ export type DisplayProject = Omit<Project, "documents" | "spaces" | "smartsheet"
   documents: (Omit<Project["documents"][number], "url"> & { sourceLocation?: string })[];
   spaces?: DisplaySpace[];
   smartsheetDetails?: Record<string, string>;
+  /** What clients have told SBD that nobody has answered yet. Staff only. */
+  openReports?: string[];
   /** Which Smartsheet cell each value came from. Staff only. */
   sheetSource?: SheetSource;
   /** Clients receive these without `rowId` and `details`. */

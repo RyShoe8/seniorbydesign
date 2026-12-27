@@ -3,7 +3,7 @@ import { projectState, projectTitle } from "@/lib/portal/names";
 import { collections } from "@/lib/portal/db";
 import { failure, json, requirePortalActor } from "@/lib/portal/server";
 import { canRead, isStaff } from "@/lib/portal/policy";
-import { clientQuoteRow } from "@/lib/portal/requests";
+import { clientQuoteRow, clientReports, paymentReceived } from "@/lib/portal/requests";
 import { projectInvoices } from "@/lib/quickbooks/sync";
 import { sourcePath } from "@/lib/sharepoint/files";
 import { visibleSpaces } from "@/lib/portal/spaces";
@@ -34,6 +34,13 @@ export async function GET() {
       .project({ _id: 1, name: 1, type: 1 })
       .toArray();
     const invoices = isStaff(actor) ? await projectInvoices() : new Map();
+    // Client messages SBD has not answered yet. A payment message is settled once the payment is recorded.
+    const reports = new Map<string, string[]>();
+    if (isStaff(actor)) {
+      const open = c.events.find({ action: { $in: clientReports }, resolution: { $exists: false } }, { projection: { projectId: 1, action: 1 } });
+      for await (const { projectId, action } of open) reports.set(projectId, [...(reports.get(projectId) || []), action]);
+    }
+    const openReports = (p: Project) => [...new Set(reports.get(p._id))].filter((action) => action !== "report-payment" || !paymentReceived(p));
     const orgName = (id: string) => organizations.find((org) => org._id === id)?.name ?? null;
     const shownName = (p: Pick<Project, "name" | "location" | "companyId">) => ({ title: projectTitle(p, orgName(p.companyId) ?? ""), state: projectState(p) });
     return json({
@@ -49,6 +56,7 @@ export async function GET() {
         ...(isStaff(actor) && smartsheet?.details ? { smartsheetDetails: smartsheet.details } : {}),
         ...(isStaff(actor) && invoices.has(p._id) ? { invoices: invoices.get(p._id) } : {}),
         ...(isStaff(actor) && smartsheet ? { sheetSource: sheetSource({ ...p, milestones, smartsheet, filesFolder }, orgName) } : {}),
+        ...(isStaff(actor) && openReports(p as Project).length ? { openReports: openReports(p as Project) } : {}),
         ...(isStaff(actor) && filesFolder ? { filesFolder } : {}),
         ...(isStaff(actor) && filesSync ? { filesSync: { at: filesSync.at, added: filesSync.added, more: filesSync.more, error: filesSync.error, waiting: filesSync.waiting || 0, shared: filesSync.shared === true } } : {}),
         request: p.request ? (isStaff(actor) ? p.request : (({ quotedAmount, internalNotes, notes, ...request }) => request)(p.request)) : undefined,
