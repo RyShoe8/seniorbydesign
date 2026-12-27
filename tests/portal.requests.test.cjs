@@ -230,5 +230,66 @@ test("Requests & Quotes: SBD/client workflow, revision safety, isolation and pri
     assert.equal(visible.request.quotedAmount, undefined);
     assert.equal(visible.request.contactName, "Client contact");
 
+    await collections.projects.updateOne({ _id: projectId }, { $set: { archived: false, companyId: "company:a", operatorId: "operator:a", payment: "Awaiting Payment", paymentDetail: "Deposit requested" } });
+    // A client's message stays on the staff list, and in the history, until SBD answers it.
+    const listed = async as => { actor = as; return (await (await projects.GET()).json()).projects.find(p => p._id === projectId); };
+    ok(await action(customer, "delivery-issue", { note: "A chair arrived damaged" }));
+    ok(await action(customer, "report-payment", { note: "Payment sent" }));
+    await collections.events.insertMany(Array.from({ length: 120 }, (_, n) => ({ _id: `sync-${n}`, projectId, action: "files-imported", at: new Date(Date.now() + 60000 + n), note: "Files added" })));
+    assert.deepEqual((await listed(staff)).openReports.sort(), ["delivery-issue", "report-payment"]);
+    assert.equal((await listed(customer)).openReports, undefined, "clients don't receive the staff list");
+    actor = staff;
+    const activity = await (await workflow.GET(new Request(`http://localhost/api/portal/workflow?project=${projectId}`))).json();
+    const issue = (activity.events || activity).find(e => e.action === "delivery-issue");
+    assert.ok(issue, "an unanswered message is still in the history after a long file sync");
+    await collections.projects.updateOne({ _id: projectId }, { $set: { payment: "Paid", paymentDetail: "Paid" } });
+    assert.deepEqual((await listed(staff)).openReports, ["delivery-issue"], "recording the payment settles the payment message");
+    ok(await action(staff, "resolve-report", { requestId: issue._id, resolution: "accepted", note: "A new chair is on its way" }));
+    assert.equal((await listed(staff)).openReports, undefined);
   } finally { await client.close(); await mongo.stop(); }
+});
+
+test("staff team assignments are admin-only and independent of access", async () => {
+  const mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
+  const client = await new MongoClient(mongo.getUri()).connect();
+  try {
+    const db = client.db("staff-test");
+    const users = db.collection("users");
+    const original = { email: "glenn@sbdid.com", role: "admin", portalAccess: false, sessionVersion: 3, position: "Existing title" };
+    const id = (await users.insertOne({ ...original })).insertedId.toString();
+    const external = (await users.insertOne({ role: "external" })).insertedId.toString();
+    let actor = { id, role: "team" };
+    const filename = path.resolve(__dirname, "../app/api/admin/users/route.ts");
+    const route = new Module(filename);
+    const deps = {
+      "@/lib/portal/server": {
+        requireActor: async () => actor, body: request => request.json(),
+        json: data => Response.json(data),
+        failure: error => Response.json({ error: error.message }, { status: error.status || 500 }),
+      },
+      "@/lib/db": { getUsersCollection: async () => users },
+      "@/lib/portal/db": { collections: async () => ({ db }) },
+      "@/lib/portal/accounts": {}, "@/lib/portal/rate-limit": {}, "@/lib/portal/policy": policy,
+      "@/lib/staff-teams": require("../lib/staff-teams.ts"),
+    };
+    route.require = key => deps[key] || Module.createRequire(filename)(key);
+    require.extensions[".ts"](route, filename);
+    const put = data => route.exports.PUT(new Request("http://localhost/api/admin/users", { method: "PUT", body: JSON.stringify({ id, ...data }) }));
+    const assignment = { team: "arch", title: "Design Coordinator", lead: "Sample Lead" };
+    assert.equal((await put({ assignment })).status, 403);
+    actor = { id, role: "admin" };
+    assert.equal((await put({ assignment, role: "team" })).status, 400);
+    assert.equal((await put({ assignment: { ...assignment, team: "constructor" } })).status, 400);
+    assert.equal((await put({ assignment, id: external })).status, 404);
+    assert.equal((await put({ assignment })).status, 200);
+    const { users: staff } = await (await route.exports.GET()).json();
+    assert.deepEqual(staff[0].assignment, assignment);
+    assert.equal((await put({ assignment: { team: "studio", title: "", lead: "" } })).status, 200);
+    assert.equal((await users.findOne({ email: original.email })).assignment.team, "studio");
+    assert.equal((await put({ assignment: null })).status, 200);
+    assert.deepEqual(await users.findOne({ email: original.email }, { projection: { _id: 0, updatedAt: 0 } }), original);
+  } finally {
+    await client.close();
+    await mongo.stop();
+  }
 });

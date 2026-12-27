@@ -21,6 +21,12 @@ export default function HeroCarousel({
   const [paused, setPaused] = useState(false);
   const [held, setHeld] = useState(false);
   const activeRef = useRef(0);
+  // Leave the connection to the first photo, then load the rest well before the first change.
+  const [loadRest, setLoadRest] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setLoadRest(true), INTERVAL_MS / 4);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const goTo = (next: number) => {
     const current = activeRef.current;
@@ -66,14 +72,14 @@ export default function HeroCarousel({
             aria-label={`${index + 1} of ${slides.length}`}
             aria-hidden={index !== active}
           >
-            <SeoImage
+            {(index === 0 || loadRest || index === active) && <SeoImage
               src={slide.src}
               alt={slide.alt}
               fill
               priority={index === 0}
               sizes={sizes}
               style={slide.position ? { objectPosition: slide.position } : undefined}
-            />
+            />}
           </div>
         ))}
       </div>

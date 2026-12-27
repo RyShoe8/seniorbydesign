@@ -13,7 +13,7 @@ import {
   PortalError,
   text,
 } from "@/lib/portal/policy";
-import { requestStages, requestTypes, presentationStages } from "@/lib/portal/requests";
+import { clientReports, requestStages, requestTypes, presentationStages } from "@/lib/portal/requests";
 import { careTypes, quoteFiles } from "@/lib/portal/quotes";
 import { checkCanOrder, operationalFields } from "@/lib/portal/project-fields";
 import { visibleEvents } from "@/lib/portal/visibility";
@@ -28,13 +28,14 @@ export async function GET(request: Request) {
     const project = await c.projects.findOne({ _id: id });
     if (!project || !canRead(actor, project))
       throw new PortalError("Project not found", 404);
-    // The latest activity, plus every quote decision and sheet status change however long ago: file syncs would push them out.
+    // The latest activity, plus every quote decision, unanswered client message and sheet status change however long ago: file syncs would push them out.
     const [recent, decisions] = await Promise.all([
       c.events.find({ projectId: id }).sort({ at: -1 }).limit(100).toArray(),
       c.events.find({
         projectId: id,
         $or: [
           { action: { $in: ["submit-request", "send-quote", "add-quote", "bind-quote", "approve", "request-changes", "reopen"] } },
+          { action: { $in: clientReports }, resolution: { $exists: false } },
           { action: "smartsheet-sync", before: { $ne: null }, $expr: { $ne: ["$before.request.sheetStatus", "$after.request.sheetStatus"] } },
         ],
       }).sort({ at: -1 }).limit(200).toArray(),
@@ -283,12 +284,7 @@ export async function POST(request: Request) {
           );
         project.operatorApproval = data.value;
       } else if (
-        [
-          "report-payment",
-          "report-delivery",
-          "delivery-issue",
-          "request-install",
-        ].includes(action)
+        clientReports.includes(action)
       ) {
         if (!note)
           throw new PortalError(
@@ -308,13 +304,7 @@ export async function POST(request: Request) {
             _id: String(data.requestId),
             projectId: id,
             action: {
-              $in: [
-                "report-payment",
-                "report-delivery",
-                "delivery-issue",
-                "request-install",
-                "request-changes",
-              ],
+              $in: [...clientReports, "request-changes"],
             },
             resolution: { $exists: false },
           },

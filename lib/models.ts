@@ -9,6 +9,7 @@ export interface User {
   portalAccess?: boolean;
   fullName?: string;
   position?: string;
+  assignment?: import("./staff-teams").Assignment;
   phone?: string;
   /** Project emails this person turned off. Anything not listed is sent. See lib/portal/email-choices.ts. */
   emailsOff?: string[];

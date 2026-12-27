@@ -6,6 +6,7 @@ import type { Actor } from "@/lib/portal/types";
 import { placeOf, titleOf } from "@/lib/portal/names";
 import { pipelineGroupIndex, projectAction, projectInstall } from "@/lib/portal/requests";
 import { smartsheetHint } from "@/lib/smartsheet/field-hints";
+import { activityLabel } from "./activity";
 import NextStep, { canDoHere, offToDo, type Act, type Done } from "./NextStep";
 import { displayDate, type DisplayProject } from "./PortalWorkspace";
 import { ProjectSteps } from "./ProjectWork";
@@ -67,6 +68,7 @@ function StaffHome({ projects, actor, name, busy, act, onChanged, onDone }: Prop
   const open = active.filter((p) => managedBy(p, manager, active));
   const yours = open.filter((p) => projectAction(p, true).owner === "sbd" && !offToDo(p));
   const theirs = open.filter((p) => projectAction(p, true).owner === "client").sort(soonest);
+  const asked = open.filter((p) => p.openReports?.length).sort(soonest);
   // The same job on several projects is quicker to do in one go. Revisions come first, then the work closest to installing.
   const jobs = [...new Set(yours.map((p) => projectAction(p, true).label))]
     .map((label) => ({ label, items: yours.filter((p) => projectAction(p, true).label === label).sort((a, b) => Number(canDoHere(b, true)) - Number(canDoHere(a, true)) || soonest(a, b)) }))
@@ -75,9 +77,16 @@ function StaffHome({ projects, actor, name, busy, act, onChanged, onDone }: Prop
   const today = new Date().toLocaleDateString("en-CA");
   const installs = open.filter((p) => (projectInstall(p) || "") >= today && projectAction(p, true).owner !== "none").sort(soonest);
   return <>
-    <div className="portal-work-heading"><div><h1>To do</h1><p>{yours.length ? "Most of these can be finished right here." : "Nothing is waiting on your team."}</p></div><ManagerPicker projects={active} value={manager} onChange={setManager} /></div>
+    <div className="portal-work-heading"><div><h1>To do</h1><p>{asked.length || yours.length ? "Most of these can be finished right here." : "Nothing is waiting on your team."}</p></div><ManagerPicker projects={active} value={manager} onChange={setManager} /></div>
     <div className="portal-home-grid">
-      <div>{jobs.map(({ label, items }) => <section key={label} className="portal-job" aria-label={label}>
+      <div>{asked.length > 0 && <section className="portal-job" aria-label="Reply to the client">
+        <h2>Reply to the client <span className="portal-count">{asked.length}</span></h2>
+        <Some items={asked} first={4} noun="projects">{(p) => <li key={p._id} className="portal-job-row" data-source-project={p._id}>
+          <Link className="portal-row-main" href={href(p, "activity")}><strong data-source={smartsheetHint("name")}>{titleOf(p)}</strong><span data-source={smartsheetHint("company")}>{name(p.companyId)}</span><span>{p.openReports!.map(activityLabel).join(", ")}</span></Link>
+          <div className="portal-job-do"><Link className="portal-link secondary" href={href(p, "activity")}>Read and reply<span className="portal-sr-only"> about {titleOf(p)}</span></Link></div>
+        </li>}</Some>
+      </section>}
+      {jobs.map(({ label, items }) => <section key={label} className="portal-job" aria-label={label}>
         <h2>{label} <span className="portal-count">{items.length}</span></h2>
         <Some items={items} first={4} noun="projects">{(p) => <li key={p._id} className="portal-job-row" data-source-project={p._id}>
           <Link className="portal-row-main" href={href(p, projectAction(p, true).section)}><strong data-source={smartsheetHint("name")}>{titleOf(p)}</strong><span data-source={smartsheetHint("company")}>{name(p.companyId)}</span></Link>

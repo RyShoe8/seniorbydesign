@@ -138,6 +138,8 @@ Test the rules with `node --test tests/portal.steps.test.cjs`.
 
 Each project page is one page with six sections that open and close: Quotes, Files, Order & payment, Before & after photos, People & history, and Project details. A closed section still shows its status. Above them is the next step, with its buttons, and the project's progress. Links made for earlier tabs (`#approvals`, `#presentation`, `#payment`, `#activity`, `#quote-…`) still open the right section; the mapping is in `components/portal/sections.ts`.
 
+When a client reports a payment, a delivery or a delivery issue, or asks for an installation date, the project is listed under "Reply to the client" at the top of the staff To do page until staff answer it in People & history. A payment message also clears once the payment is recorded. The history keeps every unanswered message, however old.
+
 Each project has a Before & after photos section, where SBD staff add spaces (any area, such as a dining room or courtyard) with a before view and an after view.
 
 - A space is shown to clients as soon as it is saved with both photos. With only one, staff see it and clients don't.
